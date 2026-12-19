@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,7 @@ window.ready = true
 
 
 def prepare(folder, compiler):
+    compiler = shutil.which(compiler) or compiler
     version = subprocess.check_output([compiler, "--version"], text=True).splitlines()[0]
     if "6.0.10 " not in version:
         raise RuntimeError("Use the tested 6.0.10 Emscripten SDK for this diagnostic")

@@ -61,6 +61,24 @@ class StudyTests(unittest.TestCase):
                 phone_review.compile_check()
             invoke.assert_not_called()
 
+    def test_optional_wasm_check_uses_resolved_windows_compiler_and_discards_output(self):
+        compiler = r"C:\QA tools\emsdk\em++.bat"
+
+        def compile_driver(args, check):
+            self.assertTrue(check)
+            self.assertEqual(args[0], compiler)
+            self.assertIn("-sMEMORY64=2", args)
+            self.assertIn("-sSTANDALONE_WASM", args)
+            self.target = Path(args[-1])
+            self.target.write_bytes(b"test")
+
+        with patch("shutil.which", return_value=compiler), \
+                patch("subprocess.check_output", return_value="emcc 6.0.10 (fixture)") as version, \
+                patch("subprocess.run", side_effect=compile_driver):
+            self.assertEqual(phone_review.compile_check(), "dGVzdA==")
+        version.assert_called_once_with([compiler, "--version"], text=True)
+        self.assertFalse(self.target.exists())
+
     def test_lfs_pointer_is_not_packaged_as_an_image(self):
         self.row.write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
         with self.assertRaisesRegex(ValueError, "git lfs pull"):

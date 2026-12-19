@@ -4,6 +4,7 @@ import base64
 import csv
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -63,12 +64,14 @@ def worksheets(folder):
 
 def compile_check():
     """A small standalone course-logic check. No engine, renderer or remote service."""
-    version = subprocess.check_output(["em++", "--version"], text=True).splitlines()[0]
+    # On Windows the compiler entry point is normally em++.bat.
+    compiler = shutil.which("em++") or "em++"
+    version = subprocess.check_output([compiler, "--version"], text=True).splitlines()[0]
     if SDK not in version.split():
         raise RuntimeError(f"Use Emscripten {SDK} for the optional offline test")
     with tempfile.TemporaryDirectory(prefix="gh-test-") as directory:
         target = Path(directory) / "check.wasm"
-        subprocess.run(["em++", "-std=c++17", "-O2", "-Werror", "-Wall", "-Wextra", "-sMEMORY64=2",
+        subprocess.run([compiler, "-std=c++17", "-O2", "-Werror", "-Wall", "-Wextra", "-sMEMORY64=2",
                         "-sSTANDALONE_WASM", "--no-entry", "-fno-exceptions", "-fno-rtti",
                         "-sEXPORTED_FUNCTIONS=_PhoneCheck", "-sINITIAL_MEMORY=2MB", "-I" + str(CORE),
                         str(ROOT / "tools/tests/phone_check.cpp"), "-o", str(target)], check=True)

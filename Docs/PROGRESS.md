@@ -42,7 +42,7 @@ The owner reduced physical testing to the Galaxy S24 FE and an iPhone 15 Pro or 
 
 ### Verified locally
 
-- **99 local tests passed** including 16 build and preparation tests, 19 package tests and 12 phone capture tests. The standalone C++ runner also passed six checks on each of four existing layouts. AddressSanitizer and UndefinedBehaviorSanitizer passed the course logic tests. The corrected clock made all 15 tide changes in 90 simulated minutes.
+- **100 local tests passed** including 16 build and preparation tests, 19 package tests and 12 phone capture tests. Tested Windows compiler path resolution with a fixture. The actual compiler here runs under Linux. The standalone C++ runner also passed six checks on each of four existing layouts. AddressSanitizer and UndefinedBehaviorSanitizer passed the course logic tests. The corrected clock made all 15 tide changes in 90 simulated minutes.
 - Emscripten 6.0.10 compiled the shared C++ logic and a separate test-only browser driver with `MEMORY64=2`. Chromium 156 and Linux WebKit 26.5 each matched 1,200 control layouts, 480 study HUD cases and 480 course HUD cases. Fixed overlap at 150% UI scale. Verified both storage paths, manual restore, interrupted startup, synthetic GPU errors and an interruption without a paused game tick. These are desktop browser tests with synthetic inputs.
 - The read-only inspection and attempted cook both stopped at the missing UE installation. Source preparation and the command plan succeeded. `web-check --phone` exited 1 on the missing release tree. The synthetic split package met 64 MiB for both routes at 8/32 planned reads, then failed at 68,157,511 BC bytes. The file and header boundary tests passed. No deployment took place.
 
