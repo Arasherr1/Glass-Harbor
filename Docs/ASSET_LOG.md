@@ -12,3 +12,14 @@
 | SHA-256 | `5f4b109e3e503202de2d85df2bf97543c7c331eeb995fb9400d35fb775f82335` |
 
 The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the open path to a clock tower with a luminous tide gauge, with a skybridge above, stairs to the flooded city on the left and warm food service on the right. See the [generation prompt](Reference/01-Lantern-Row.prompt.txt) and [art targets](ART_TARGETS.md).
+
+## GH-REF-02 · Kettle & Static, wide interior
+
+| Field | Record |
+| --- | --- |
+| File | [02-Kettle-and-Static.png](Reference/02-Kettle-and-Static.png), 1672 × 941 RGB, 3,177,459 bytes |
+| Source | OpenAI image generation, 19 December 2026, using GH-REF-01 as the visual input. [Creative prompt](Reference/02-Kettle-and-Static.prompt.txt). |
+| Decision | Owner approved option B, wide room and open quay. Option A remains a local study. |
+| Use | [Art direction](ART_TARGETS.md) and public project documentation only. |
+| Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review commercial rights and disclosure before distributed game use. |
+| SHA-256 | `5f07ab9ae92621f8097cd236dff4957a89a2e4f2fa50edfa385a7b086d73796f` |

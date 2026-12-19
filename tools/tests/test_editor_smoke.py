@@ -1,5 +1,6 @@
 """Run from the project root with python -B -m unittest discover -s tools/tests."""
 
+from configparser import ConfigParser
 import json
 import os
 from pathlib import Path
@@ -50,6 +51,13 @@ class SmokeTests(unittest.TestCase):
         self.assertIn(f"-ExecutePythonScript={smoke.SCRIPT}", editor)
         self.assertIn(str(smoke.PROJECT), editor)
         self.assertNotIn("-nullrhi", editor)
+
+    def test_game_title(self):
+        config = ConfigParser()
+        config.read(smoke.ROOT / "Config/DefaultGame.ini", encoding="utf-8")
+        project = config["/Script/EngineSettings.GeneralProjectSettings"]
+        self.assertEqual(project["ProjectName"], "Glass Harbor")
+        self.assertRegex(project["ProjectDisplayedTitle"], r'^NSLOCTEXT\("[^"]+",\s*"[^"]+",\s*"Glass Harbor"\)$')
 
     def test_current_evidence(self):
         self.image.write_bytes(png_fixture())

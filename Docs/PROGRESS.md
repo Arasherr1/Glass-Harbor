@@ -1,5 +1,11 @@
 # Progress
 
+## 19 December 2026 · Kettle & Static shot 02
+
+- Confirmed **Glass Harbor** as the game name and explicitly set the Unreal window title. C++ continues to use the module name `GlassHarbor`. All nine local checks passed. Visual confirmation needs a UE5 host.
+- The owner approved [B, wide room and open quay](Reference/02-Kettle-and-Static.png). Added the [art targets](ART_TARGETS.md) and [source record](ASSET_LOG.md). The sightline to the clock and the path past Varga still need a blockout check.
+- Next in the visual sequence is Stilt Market, with low and high tide studies for review.
+
 ## 19 December 2026 · Project setup and Lantern Row shot 01
 
 ### Done

@@ -1,10 +1,12 @@
-# Shot 01 · Lantern Row at night
+# Glass Harbor · Art targets
+
+## Shot 01 · Lantern Row at night
 
 [![Approved concept B, with stairs on the left and Kettle & Static on the right](Reference/01-Lantern-Row.png)](Reference/01-Lantern-Row.png)
 
 The player should see where to eat, how to descend and where to read the tide in the first few seconds. The overhead walkway should suggest another route before the player looks up.
 
-## Camera and landmarks
+### Camera and landmarks
 
 The reference measures 1672 × 941 px. Start with a 16:9 camera at 1.65 m, a 28 mm full-frame equivalent lens (about 65° horizontal field of view) and a level horizon. These are proposed camera settings. Match the shot without changing the player's chosen FOV during gameplay.
 
@@ -18,7 +20,7 @@ For review, capture the same spot without the HUD. Measure coordinates from the 
 | Kettle & Static | Name and steam icon in the upper right, 66–91% across and 14–40% down. Keep all letters legible. |
 | Wayfinding | Aim the walk toward 47% across and 60% down. Keep 44–60% across the bottom third clear of fixed props. Preserve the stairs on the left. |
 
-## Color, light and weather
+### Color, light and weather
 
 The values below come from the approved PNG. The ranges are proposed comparison tolerances for a future SDR capture at Medium settings. Use 8-bit display RGB and luma Y′ = 0.2126 R + 0.7152 G + 0.0722 B. Sample each rectangle from its top-left pixel up to, but excluding, its bottom-right pixel. Scale coordinates with the frame.
 
@@ -35,10 +37,44 @@ For the swatches, take each channel's median over the matching pixels. Orange us
 
 Fog contrast and reflected brightness are screen measurements. Set physical fog density and material roughness in UE5 after the first matching in-engine capture. Lock exposure for the comparison and check both tide states. Steam should move clear of the sign and the active gauge.
 
-## Set dressing and movement
+### Set dressing and movement
 
 - **Port edge.** Keep one chained bollard in the foreground, a stair rail, a tarp with one heater and three workers, and three distant cranes.
 - **Bar edge.** Include the entrance ramp, about four visible stools, a cluster of cases and netted buoys. Make the wall's flood marks agree with the tower scale.
 - **Center.** Place one courier in the middle distance. Let people cross the route without blocking it. Check that the stairs, counter entrance and tower remain visible when crowds change.
 
-Use this shot as a review reference only. Shots 02–06 remain open.
+## Shot 02 · Kettle & Static
+
+[![Approved concept B, looking past the counter and booth toward the quay](Reference/02-Kettle-and-Static.png)](Reference/02-Kettle-and-Static.png)
+
+Rook enters a working noodle bar. Oyelaran is waiting. Captain Varga can see who comes in, and the walk to the terminal takes Rook past her table. The first conversation should feel private until the player notices the captain.
+
+### Frame and movement
+
+Match the rear dining alcove at standing eye level. Start with a 24 mm full-frame equivalent lens. Keep the room large enough to walk past the stools while patrons sit. The opening in the left third frames the same quay, bridge and clock as shot 01.
+
+| Landmark | Target from the top left, within 3 percentage points |
+| --- | --- |
+| Oyelaran | Face near (87%, 38%). Use the amber counter lights to separate her from the cookware. |
+| Varga | Profile near (9%, 47%). Keep her in the shadow of the left booth with a thin pink edge light. Maintain a clear view across the aisle. |
+| Halo lease terminal | Cyan eye at (43%, 44%) on the right jamb of the exit. Leave room to interact without trapping a passing NPC. |
+| Clock and gauge | Clock center at (34%, 29%). Cyan gauge reaching 45% down the frame. Check the view against the exterior layout in blockout. |
+| Aisle | Keep the lower center at 32–51% across clear. Turn left toward the exit or right to face the broker. |
+
+### Light and surface checks
+
+Use the same 1672 × 941 sampling method, swatch masks and SDR output as shot 01. Measurements come from the PNG. Ranges are starting tolerances.
+
+| Feature | Measured | Target |
+| --- | --- | --- |
+| Exposure | Median Y′ 38.7, 1.59% of frame at 200 or higher | Median 34–45. Limit bright areas to 1–2.5%. |
+| Warm fixtures | Orange `#F08735`, 2.52% | 2–3.2%. Use a row of cage lamps, a hood light and counter lighting. |
+| Sign | Magenta `#E43286`, 0.62% | 0.4–0.9%. Keep lettering above the right counter and reflections on the aisle. |
+| Navigation | Cyan `#4FB4D6`, 0.22% | 0.1–0.35%. Reserve the clearest cyan shapes for the terminal and tide gauge. |
+| Outdoor haze | Cranes (275, 271)–(511, 439), median `#3F6E87`, Y′ standard deviation 26.8 | Aim for 22–33. The fog ends at the threshold. |
+| Kitchen steam | Pot plume (1013, 354)–(1143, 468), median Y′ 74.4 | Keep the median between 65 and 85. Confine steam to the hood and keep the two faces clear. |
+| Floor reflections | Aisle (512, 681)–(884, 911), median Y′ 58.1 and 95th percentile 176.3 | Target a ratio of 2.6–3.5. Break the reflections with worn tile seams and drains. |
+
+### Set dressing
+
+Use one hammered copper hood, a large enamel kettle, a cook lifting noodles, at least three empty round red stools and a small group of dockworkers. Place a lamp and cup at Varga's booth. Preserve a clear path from the terminal to the quay. Check dialogue framing with the largest subtitles enabled. The courier outside is background traffic at this story beat.
