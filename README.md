@@ -22,10 +22,15 @@ Follow the [UE5 editor check](Docs/EDITOR.md) for prerequisites. With `UE_ROOT` 
 
 Without an engine, run `python tools/harbor.py local` with Python 3.10+ and a C++17 compiler. This tests the shared command and save logic on a standalone host. Use `python -B -m unittest discover -s tools/tests -v` for the full local suite.
 
+## Phone control study
+
+The experimental UE 5.9 browser target is in preparation. Run `python -B tools/harbor.py phone-review` and open the printed `phone.html` in landscape. Try the proposed touch layout on the approved Lantern Row still. The study runs locally and has no playable UE level. See [Galaxy S24 FE setup and device testing](Docs/MOBILE.md#control-study) for the USB instructions and blank recording sheets.
+
 ## Project documents
 
 - [Game design document](Docs/GDD.md) · [Ten-line brief and open decisions](Docs/BRIEF.md)
 - [Progress and next milestone](Docs/PROGRESS.md) · [Working agreement](AGENTS.md)
 - [Test tools and output](Docs/TOOLS.md) · [Map plans](Docs/TestMaps.svg) · [Editor setup](Docs/EDITOR.md)
+- [Web and phone decisions](Docs/MOBILE.md) · [Browser adapter contract](Web/Phone/README.md)
 - [Approved art and offline viewer](Docs/Reference/README.md) · [Art targets](Docs/ART_TARGETS.md) · [Asset log](Docs/ASSET_LOG.md)
 - [Milestone prompts](Docs/Astra_Prompts.md) · [Repository and release plan](Docs/Repo_Setup.md)

@@ -1,5 +1,47 @@
 # Progress
 
+## 19 December 2026 · UE 5.9 web target viability (owner decision)
+
+### Decision
+
+**APPROVED by the project owner.** The Unreal Engine 5.9 web target (WebAssembly and WebGPU) is viable and approved as the lighter release target. Prompt 12W (phone playability) may proceed.
+
+### Hosting model
+
+- The web build runs on the player's own device (WebAssembly and WebGPU in the browser), on desktop and on phones. There is no GPU server, no Pixel Streaming, no cloud rendering and no backend.
+- Cloudflare only serves static files on the free plan: Pages for the site and loader, R2 for large files. Pages documents 25 MiB per file and 20,000 files per site, so large content is split or served from R2.
+- Saves stay on the device.
+
+### Basis and limits
+
+- Epic ships the web as an experimental platform in UE 5.9. This is a decision to proceed, not a measured result.
+- Nothing is verified on hardware yet. The current host has no UE install, no GPU and no phone. No web cook, browser run or phone test exists.
+- `EngineAssociation` is still empty and no exact UE 5.9 build is recorded. Record the build, and whether it is a Launcher or source build, before the first web cook. Check the release notes and known issues for that exact build.
+
+### Scope
+
+Windows PC stays the primary target. The approved PC art targets and the GDD scope are unchanged. Phones are a lower-quality tier. Touch scope, any visual downgrade and the frame-rate target each need a separate owner approval with before and after numbers.
+
+## 19 December 2026 · Prompt 12W phone preparation
+
+### Done
+
+- Read the owner's web decision above. Added [GDD section 12](GDD.md#12-web-and-phone) and the [phone plan](MOBILE.md) with the current Epic evidence, free hosting limits, art differences, acceptance proposals and a device protocol for the owner's Galaxy S24 FE. The Windows targets and seven approved PNGs are unchanged.
+- Added an offline [control study](MOBILE.md#control-study) on the Lantern Row still. It exports the layout data and blank device, frame and memory worksheets. The [browser companion](../Web/Phone/README.md) handles touch events, recovery cards, pausing and local saves through a project-owned adapter contract. It has no connection to an installed Unreal runtime yet.
+- Added [offline package and recording checks](TOOLS.md#phone-and-web-checks-without-unreal). The phone profile reports frame times, draw calls, whole-tab and Wasm peaks, growth, a ten-minute traverse and separate first and fifteenth minutes. Missing counters prevent a pass.
+
+### Local evidence
+
+- **78 tests passed** on Linux, including all 40 earlier tests, 7 touch tests, 3 study tests, 11 phone performance tests and 17 package tests. The standalone C++ host passed six checks on each of four layouts.
+- Chromium and WebKit each matched 1,200 layout combinations. Tested rotation, late safe-area changes, the save dialog, IndexedDB, backup import and export, and simulated interruptions and GPU failures. Chromium also exercised simultaneous movement, steering and firing. These are desktop test engines, synthetic touch and a simulated game adapter.
+- The [package check](MOBILE.md#check-a-package) accepted a synthetic 20,000-file tree and rejected 20,001 files, a file one byte above 25 MiB and an over-budget cold start. The real check exited 1 because `Packaged/Web/Pages` is absent. No release has passed. No deployment took place.
+
+### Decisions and next checks
+
+1. Await separate owner approval for [touch, reduced phone visuals and a 30 FPS phone target](MOBILE.md#owner-review). All three remain proposals. Preserve the PC criteria.
+2. The owner has no exact UE 5.9 build installed. [Record the build and SDK](MOBILE.md#pin-the-engine-before-cooking), recheck every issue for that revision and verify the stock loader. The current guide requires isolation even with single-thread defaults. Verify the actual headers and raw R2 ranges. Prompt 11W and `WEB_RELEASE.md` are missing, so the 64 MiB startup and 8/32 R2 read limits are provisional.
+3. Connect gameplay input, serialization, UI, telemetry and a real map. Cook Shipping for BC and ASTC and inspect the two local staging trees. This host has no Unreal, GPU or phone. WebGPU game rendering, frame rate, memory, heat, cache, saves under real interruptions and touch comfort remain unverified. The owner will [test on hardware](MOBILE.md#device-protocol).
+
 ## 19 December 2026 · Prompt 2 test tooling
 
 ### Done

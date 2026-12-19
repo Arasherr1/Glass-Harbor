@@ -65,3 +65,7 @@ The project owner approved both states on 19 December 2026. OpenAI image generat
 | --- | --- | --- | --- |
 | [Travel](Reference/06A-Halo.png) | GH-REF-04 and [prompt](Reference/06A-Halo.prompt.txt) | 2,951,803 | `30abc9d19568b5f047387df454a2504a767bd481c74e613edb9f278f1ef7ef90` |
 | [Scan](Reference/06B-Halo.png) | GH-REF-03 and [prompt](Reference/06B-Halo.prompt.txt) | 3,243,057 | `7696f2691ff144d84797def6d6fb32bc05fb05c3f65c4bc508c9f55cbfa59935` |
+
+## Phone control study
+
+The local [control study](MOBILE.md#control-study) embeds the unchanged GH-REF-01 still for layout review only. The touch icons are original inline vector paths in [controls.mjs](../Web/Phone/controls.mjs). The optional audio check synthesizes a short tone locally. These add no LFS objects, third-party assets or cooked content. The study and its sample dialogue are excluded from the game release.

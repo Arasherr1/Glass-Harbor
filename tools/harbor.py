@@ -15,13 +15,22 @@ from tools.harbor_tools.contracts import local_checks, local_script
 from tools.harbor_tools.launcher import launch, new_run, write_json
 from tools.harbor_tools.layouts import layouts
 from tools.harbor_tools.perf import summarize
+from tools.harbor_tools import phone_perf, phone_review, touch
 from tools.harbor_tools.plans import render
+from tools.harbor_tools.web_package import inspect as inspect_package
 
 
 def frame_count(text):
     count = int(text)
     if not 1 <= count <= 36000:
         raise argparse.ArgumentTypeError("frame count must be between 1 and 36000")
+    return count
+
+
+def capture_count(text):
+    count = int(text)
+    if count < 1:
+        raise argparse.ArgumentTypeError("frame count must be positive")
     return count
 
 
@@ -32,17 +41,29 @@ def command(text):
     return text.strip()
 
 
+def profile_args(parser):
+    parser.add_argument("--device-profile", choices=("desktop", "phone"), default="desktop")
+    parser.add_argument("--tier", choices=tuple(phone_perf.PHONE_LIMITS), help="phone preset (default low)")
+    parser.add_argument("--memory", type=Path, help="separate elapsed_s,tab_mib,wasm_mib CSV")
+
+
 def parser_for(maps):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list", help="list named points and cameras")
     sub.add_parser("plans", help="write scaled SVG plans from the test layouts")
+    sub.add_parser("phone-review", help="write an offline control study and the shared touch JSON")
     local = sub.add_parser("local", help="compile and run fixture logic without Unreal")
     local.add_argument("map", nargs="?", choices=list(maps), help="default: test all maps")
     local.add_argument("--cmd", action="append", type=command,
                        help="run a custom script on the specified map, repeatable")
     summary = sub.add_parser("summarize", help="read a previously captured frames.csv")
     summary.add_argument("csv", type=Path)
+    profile_args(summary)
+    package = sub.add_parser("web-check", help="validate static output offline, without uploading")
+    package.add_argument("pages", type=Path, help="Pages output directory")
+    package.add_argument("--r2", type=Path, help="sibling R2 staging tree with a local r2-plan.json")
+    package.add_argument("--stock", action="store_true", help="require stock UE 5.9 loader headers and Wasm")
     for action, description in {
         "maps": "generate the four uncooked UE test levels",
         "play": "open an interactive test session",
@@ -59,23 +80,73 @@ def parser_for(maps):
         subparser.add_argument("--dry-run", action="store_true", help="print commands without writing files")
         subparser.set_defaults(cmd=[], camera="Entry", warmup=120, frames=300)
         if action not in ("test", "verify", "maps"):
-            subparser.add_argument("map", choices=list(maps))
+            choices = list(maps)
+            if action == "perf":
+                choices.extend(k for k in phone_perf.PHONE_SCENES if k not in maps)
+            subparser.add_argument("map", choices=choices)
             subparser.add_argument("--cmd", action="append", type=command, help="one gh command, repeatable")
         if action in ("shot", "perf"):
             subparser.add_argument("camera", nargs="?", default="Entry")
         if action in ("shot", "perf", "verify"):
             subparser.add_argument("--warmup", type=frame_count, default=120)
-        if action in ("perf", "verify"):
+        if action == "perf":
+            profile_args(subparser)
+            subparser.add_argument("--capture", type=Path, help="phone frame CSV, analyzed without an editor")
+            subparser.add_argument("--frames", type=capture_count, default=None)
+        if action == "verify":
             subparser.add_argument("--frames", type=frame_count, default=300)
     return parser
+
+
+def phone_capture(options):
+    scene = getattr(options, "map", None)
+    tier = options.tier or "low"
+    if scene:
+        if scene not in phone_perf.PHONE_SCENES:
+            raise ValueError("Phone capture scenes: " + ", ".join(phone_perf.PHONE_SCENES))
+        if options.dry_run:
+            print(json.dumps(phone_perf.contract(tier, scene), indent=2))
+            return
+        if options.cmd or options.fresh or options.camera != "Entry" or options.skip_build:
+            raise ValueError("Phone analysis reads a recording and cannot execute editor options.")
+        path = options.capture
+    else:
+        path = options.csv
+    if not path:
+        raise ValueError("Supply --capture frames.csv from the phone or use --dry-run for the CSV schema.")
+    report = phone_perf.analyze(path, tier=tier, memory=options.memory, scene=scene,
+                                expected=getattr(options, "frames", None))
+    print(json.dumps(report, indent=2, allow_nan=False))
+    if not report["complete"]:
+        raise RuntimeError("Incomplete phone readings. See incomplete_counters above.")
+    if not report["within_budget"]:
+        raise RuntimeError("Phone budget exceeded. See over_budget above.")
 
 
 def main(argv=None):
     maps = layouts()
     options = parser_for(maps).parse_args(argv)
+    if options.action in ("perf", "summarize"):
+        if options.device_profile == "phone":
+            return phone_capture(options)
+        if options.memory or options.tier or getattr(options, "capture", None):
+            raise ValueError("Use --device-profile phone with --capture, --memory or --tier.")
+        if options.action == "perf":
+            if options.map not in maps:
+                raise ValueError("Desktop perf requires a fixture map. Run the list command.")
+            if options.frames and options.frames > 36_000:
+                raise ValueError("Desktop frame count must be between 1 and 36000")
+            options.frames = options.frames or 300
     if options.action == "list":
         for name, m in maps.items():
             print(f"{name}   points: {', '.join(m['points'])}   cameras: {', '.join(m['cameras'])}")
+    elif options.action == "phone-review":
+        folder = new_run()
+        write_json(folder / "touch.json", touch.spec())
+        phone_review.worksheets(folder)
+        page = folder / "phone.html"
+        page.write_text(phone_review.render(), encoding="utf-8")
+        print(f"Offline control study (no Unreal runtime): {page}")
     elif options.action == "plans":
         path = new_run() / "TestMaps.svg"
         path.write_text(render(maps), encoding="utf-8")
@@ -92,6 +163,11 @@ def main(argv=None):
             selected = {options.map: maps[options.map]} if options.map else maps
             results = local_checks(folder, selected)
             write_json(folder / "local-tests.json", {"host": "standalone", "checks": results})
+    elif options.action == "web-check":
+        report = inspect_package(options.pages, r2=options.r2, stock=options.stock)
+        print(json.dumps(report, indent=2))
+        if not report["ok"]:
+            raise RuntimeError("Static package preflight failed. See errors above.")
     elif options.action == "summarize":
         report = summarize(options.csv)
         print(json.dumps(report, indent=2))

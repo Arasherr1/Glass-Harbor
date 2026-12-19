@@ -364,3 +364,17 @@ If time runs short, cut from the bottom of Should first.
 3. When to add Persian localization (the text pipeline is ready for it, right-to-left needs its own pass)?
 4. Which gamepad and test PC will be used for validation?
 5. Final minimum spec after the first real performance captures.
+
+## 12. Web and Phone
+
+The [owner approved](PROGRESS.md) a second, experimental release target. Unreal Engine 5.9 runs locally in desktop and phone browsers through WebAssembly and WebGPU. The free Cloudflare plan serves static files through Pages and R2. Play is single-player. Saves stay on the device with file export and import. There is no account, backend or remote rendering.
+
+Windows remains primary. Sections 1–11 and all [PC art targets](ART_TARGETS.md) still apply to the Windows slice. The story, quests, endings, combat rules and both tides are unchanged. The web target decision gives permission to investigate feasibility. A specific engine revision, Shipping cook and physical-device results are still missing.
+
+Three phone proposals await separate owner decisions.
+
+1. Add landscape touch to the two input families in section 9. Keep the desktop bindings. The regular layout uses a 112 px stick, 64 px Fire button and 48 px minimum targets.
+2. Test the mobile forward renderer with reduced lighting, reflections, weather and crowd detail. From the 1080p, 40-person PC scene, test Low at up to 960 × 540 with 12 full-detail people and Medium at up to 1280 × 720 with 20. Keep 40 gameplay identities. See the [shot-by-shot differences](MOBILE.md#differences-to-check-against-the-art-targets).
+3. Test 30 FPS on phones with p99 at or below 40 ms and no traversal frames above 50 ms. Retain the recommended PC target of 60 FPS and p99 below 25 ms.
+
+See the [phone plan and test protocol](MOBILE.md) for the complete control map, budgets, browser limits and evidence required for acceptance.
