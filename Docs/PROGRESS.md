@@ -1,5 +1,11 @@
 # Progress
 
+## 19 December 2026 · Salt Saints clinic shot 05
+
+- The owner approved [B, double-height ambulance hall](Reference/05-Salt-Saints-Clinic.png). Five approved PNGs total 16,091,682 bytes in Git LFS.
+- The approved view separates the case, Teo and the Warden. The curtain path, hazard, upper gallery and fallback access to the case still require playable validation.
+- Next in the visual sequence is the first-person weapon, hands and Halo HUD. The [editor check](EDITOR.md) remains pending on a UE5 host.
+
 ## 19 December 2026 · Skybridge Vista shot 04
 
 - The owner approved [B, garden and harbor panorama](Reference/04-Skybridge-Vista.png). Four approved PNGs total 13,066,367 bytes in Git LFS.

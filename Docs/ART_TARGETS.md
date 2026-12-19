@@ -152,3 +152,38 @@ Measurements use the full original image. For a 16:9 comparison, subtract 35.7 p
 ### Set dressing
 
 Use one wall box, two prominent caged lamps, a pair of heavy truss uprights, one run of overhead cables, a torn streamer and a row of planters above the gate. Leave the long right sightline clear of solid panels. At least three layers of lights should read between the player and the water. Check the run at sprint speed as well as from the still camera.
+
+## Shot 05 · Salt Saints clinic
+
+[![The Warden Drone Prime patrols a double-height ambulance hall, with Doc Teo beside the case and a gallery above.](Reference/05-Salt-Saints-Clinic.png)](Reference/05-Salt-Saints-Clinic.png)
+
+From the entrance, the player should understand who guards the case, who might help and where to move. Frame the case between the drone and Teo. Leave a clear sightline past the central station to the lift, with the same broken-ring clinic symbol seen from Stilt Market.
+
+### Routes and framing
+
+Start on the entry landing, one short flight above the floor, with a standing camera and a 24 mm full-frame equivalent lens. Check these positions within three percentage points of the reference frame.
+
+| Landmark | Screen position and use |
+| --- | --- |
+| Warden Drone Prime | Amber eye near (36%, 32%). The lift fans silhouette against the windows. Keep the optical unit, shield and exposed core visually distinct in play. |
+| Case and Teo | Seal at (55%, 54%) and Teo's face at (64%, 44%). Stage the conversation from the right of the station so Rook can see both. |
+| Left bays | An aisle at 25–38% across leads behind three curtains. Use curtains to break sightlines. Reserve ballistic cover for hard cases and the treatment island. |
+| Terminal and cable | Panel at (85%, 44%) above a visible arc at (86%, 63%). Let the player read the hazard before entering the puddle. |
+| Gallery and exit | Right stairs lead to a gallery above the terminal. The cross at (43%, 21%) marks the lift. Keep a route behind the station and another behind the curtains. |
+
+### Light and surface checks
+
+Use the 1672 × 941 SDR sampling method from shot 01. Keep the brightest warm points on the task light, seal and drone optic. Sunburst emblems on the curtains and coat should identify the Salt Saints even with color filters on.
+
+| Feature | Measured | Initial target |
+| --- | --- | --- |
+| Exposure | Median Y′ 48.7, bright coverage 1.22% | Median 43–55. Keep 0.8–1.7% at 200 or above. |
+| Warm fixtures | Orange `#DE923B`, 0.77% | 0.5–1.1%. Separate the case from the cabinet with a horizontal amber seal and raised carry handle. |
+| Clinical lighting | Cyan `#61BCD3`, 0.25%. Mint `#3FC0AC`, 0.11% | Aim for 0.15–0.4% cyan and 0.05–0.2% mint. Reserve the cross for the exit. |
+| Haze below the pendant | (523, 42)–(685, 190), median `#353E38`, Y′ standard deviation 30.8 | Aim for 26–36. Confine the strongest shafts to the vault above the sightlines. |
+| Side passage | (1205, 381)–(1387, 580), median Y′ 38.3 | Aim for 32–45. Preserve the darker path under the gallery. |
+| Damp tiles | (429, 646)–(614, 866), median Y′ 82.0, 95th percentile 177.4 | Aim for a ratio of 1.8–2.6. Use the drain, boot prints and seams to break the reflection. |
+
+### Encounter dressing
+
+Stage one hovering drone, one doctor, one locked case, an articulated surgical lamp, three screened bays, a pair of entry cases, one wall terminal and one live cable. Keep the floor between the entry and island clear for a direct approach. During blockout, verify that avoiding the drone is possible without relying on a curtain to stop gunfire. Check that the case remains accessible after sparing, recruiting or losing Teo.

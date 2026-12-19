@@ -8,4 +8,6 @@
 
 [04 · Skybridge Vista](04-Skybridge-Vista.png) — A wet rooftop span leads toward the garden, with Lantern Row and the clinic far below the right railing.
 
+[05 · Salt Saints clinic](05-Salt-Saints-Clinic.png) — A drone watches the sealed case from above the exam bays, opposite the stairs to the gallery.
+
 [Shot targets](../ART_TARGETS.md) · [Source and usage](../ASSET_LOG.md)

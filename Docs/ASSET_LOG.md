@@ -45,3 +45,14 @@ The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the 
 | Use | [Art direction](ART_TARGETS.md) and public project documentation. Excluded from game content. |
 | Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
 | SHA-256 | `32d72d656db99eb03986d040976bc90b62db43625009ae091eba72a606292745` |
+
+## GH-REF-05 · Salt Saints clinic
+
+| Field | Record |
+| --- | --- |
+| File | [05-Salt-Saints-Clinic.png](Reference/05-Salt-Saints-Clinic.png), 1672 × 941 RGB, 3,025,315 bytes |
+| Source | OpenAI image generation, 19 December 2026, using GH-REF-03 as the visual input. [Generation prompt](Reference/05-Salt-Saints-Clinic.prompt.txt). |
+| Decision | The project owner approved option B. The other study stays outside the repository. |
+| Use | [Art direction](ART_TARGETS.md) and public project documentation. Excluded from game content. |
+| Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
+| SHA-256 | `234c41aae52a03713fa1a421f201efe49a6f8c10c5e78c70b57c3106d7089a62` |
