@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1100" width="1440" height="1100">
+<title>Glass Harbor test map plans</title>
+<desc>Four layout diagrams. X points right and Y points down. The dashed line runs from Start to Target.</desc>
+<defs><pattern id="water" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#0d4356"/><path d="M0 12L12 0" stroke="#14576a"/></pattern></defs>
+<rect x="0.00" y="0.00" width="1440.00" height="1100.00" fill="#071419" stroke="none"/>
+<g font-family="Arial, sans-serif">
+<text x="42.00" y="49.00" font-size="26" fill="#d7ebed" text-anchor="start">GLASS HARBOR   /   TEST MAPS</text>
+<text x="1395.00" y="47.00" font-size="16" fill="#92b3bd" text-anchor="end">PLAN VIEW     +X RIGHT    +Y DOWN</text>
+<rect x="40.00" y="84.00" width="670.00" height="438.00" fill="#0c2027" stroke="#24434e"/>
+<text x="63.00" y="120.00" font-size="22" fill="#d7ebed" text-anchor="start">EmptyArena</text>
+<text x="684.00" y="118.00" font-size="16" fill="#8faeb6" text-anchor="end">30 × 22 m</text>
+<rect x="170.45" y="143.00" width="409.09" height="300.00" fill="#122d35" stroke="#66838c"/>
+<path d="M225.00 293.00H490.91" stroke="#fdb86a" stroke-dasharray="5 4" stroke-width="2"/>
+<circle cx="225.00" cy="293.00" r="10.00" fill="#fdb86a"/>
+<text x="225.00" y="297.50" font-size="13" fill="#0d1f24" text-anchor="middle">1</text>
+<circle cx="490.91" cy="293.00" r="10.00" fill="#fdb86a"/>
+<text x="490.91" y="297.50" font-size="13" fill="#0d1f24" text-anchor="middle">2</text>
+<circle cx="375.00" cy="293.00" r="10.00" fill="#fdb86a"/>
+<text x="375.00" y="297.50" font-size="13" fill="#0d1f24" text-anchor="middle">3</text>
+<polygon points="200.18,293.00 184.18,285.00 184.18,301.00" fill="#75f3d7" stroke="#0b272c"/>
+<text x="63.00" y="469.00" font-size="16" fill="#ffc077" text-anchor="start">1  Start       /       2  Target       /       3  Center</text>
+<text x="63.00" y="498.00" font-size="15" fill="#79e8d5" text-anchor="start">Cameras     Entry    ·    Overhead</text>
+<rect x="730.00" y="84.00" width="670.00" height="438.00" fill="#0c2027" stroke="#24434e"/>
+<text x="753.00" y="120.00" font-size="22" fill="#d7ebed" text-anchor="start">CombatArena</text>
+<text x="1374.00" y="118.00" font-size="16" fill="#8faeb6" text-anchor="end">48 × 32 m</text>
+<rect x="840.00" y="143.00" width="450.00" height="300.00" fill="#122d35" stroke="#66838c"/>
+<rect x="936.56" y="242.38" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1025.62" y="213.31" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1102.50" y="242.38" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1180.31" y="213.31" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="936.56" y="319.25" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1025.62" y="348.31" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1102.50" y="319.25" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1180.31" y="348.31" width="22.50" height="24.38" fill="#557681" stroke="#18333c"/>
+<rect x="1001.72" y="144.88" width="210.94" height="48.75" fill="#4f6c90" stroke="#18333c"/>
+<rect x="926.72" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="930.47" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="934.22" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="937.97" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="941.72" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="945.47" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="949.22" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="952.97" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="956.72" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="960.47" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="964.22" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="967.97" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="971.72" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="975.47" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="979.22" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="982.97" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="986.72" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="990.47" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="994.22" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<rect x="997.97" y="156.12" width="3.75" height="30.00" fill="#4f6c90" stroke="#18333c"/>
+<path d="M886.88 293.00H1200.94" stroke="#fdb86a" stroke-dasharray="5 4" stroke-width="2"/>
+<circle cx="886.88" cy="293.00" r="10.00" fill="#fdb86a"/>
+<text x="886.88" y="297.50" font-size="13" fill="#0d1f24" text-anchor="middle">1</text>
+<circle cx="1200.94" cy="293.00" r="10.00" fill="#fdb86a"/>
+<text x="1200.94" y="297.50" font-size="13" fill="#0d1f24" text-anchor="middle">2</text>
+<circle cx="1107.19" cy="169.25" r="10.00" fill="#fdb86a"/>
+<text x="1107.19" y="173.75" font-size="13" fill="#0d1f24" text-anchor="middle">3</text>
+<circle cx="1065.00" cy="403.16" r="10.00" fill="#fdb86a"/>
+<text x="1065.00" y="407.66" font-size="13" fill="#0d1f24" text-anchor="middle">4</text>
+<polygon points="869.81,293.00 853.81,285.00 853.81,301.00" fill="#75f3d7" stroke="#0b272c"/>
+<polygon points="1012.48,173.03 1004.80,156.87 994.95,169.48" fill="#75f3d7" stroke="#0b272c"/>
+<text x="753.00" y="469.00" font-size="16" fill="#ffc077" text-anchor="start">1  Start       /       2  Target       /       3  Upper       /       4  Flank</text>
+<text x="753.00" y="498.00" font-size="15" fill="#79e8d5" text-anchor="start">Cameras     Entry    ·    Overhead    ·    Upper</text>
+<rect x="40.00" y="540.00" width="670.00" height="438.00" fill="#0c2027" stroke="#24434e"/>
+<text x="63.00" y="576.00" font-size="22" fill="#d7ebed" text-anchor="start">PerfStreet</text>
+<text x="684.00" y="574.00" font-size="16" fill="#8faeb6" text-anchor="end">88 × 32 m</text>
+<rect x="65.00" y="636.27" width="620.00" height="225.45" fill="#122d35" stroke="#66838c"/>
+<rect x="65.00" y="784.23" width="620.00" height="77.50" fill="url(#water)" stroke="#18333c"/>
+<rect x="90.36" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="96.00" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="113.97" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="112.91" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="126.65" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="137.22" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="102.34" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="147.43" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="153.07" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="171.03" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="169.98" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="183.72" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="194.28" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="159.41" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="204.50" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="210.14" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="228.10" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="227.05" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="240.78" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="251.35" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="216.48" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="261.57" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="267.20" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="285.17" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="284.11" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="297.85" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="308.42" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="273.55" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="318.64" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="324.27" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="342.24" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="341.18" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="354.92" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="365.49" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="330.61" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="375.70" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="381.34" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="399.31" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="398.25" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="411.99" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="422.56" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="387.68" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="432.77" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="438.41" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="456.38" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="455.32" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="469.06" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="479.62" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="444.75" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="489.84" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="495.48" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="513.44" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="512.39" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="526.12" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="536.69" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="501.82" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="546.91" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="552.55" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="570.51" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="569.45" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="583.19" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="593.76" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="558.89" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<rect x="603.98" y="636.27" width="55.66" height="21.14" fill="#557681" stroke="#18333c"/>
+<rect x="609.61" y="668.15" width="44.39" height="8.10" fill="#557681" stroke="#18333c"/>
+<rect x="627.58" y="844.11" width="8.45" height="8.45" fill="#557681" stroke="#18333c"/>
+<circle cx="626.52" cy="690.52" r="3.40" fill="#b8cfd4"/>
+<circle cx="640.26" cy="707.78" r="3.40" fill="#b8cfd4"/>
+<circle cx="650.83" cy="758.51" r="3.40" fill="#b8cfd4"/>
+<circle cx="615.95" cy="774.36" r="3.40" fill="#b8cfd4"/>
+<path d="M101.64 731.39H606.80" stroke="#fdb86a" stroke-dasharray="5 4" stroke-width="2"/>
+<circle cx="101.64" cy="731.39" r="10.00" fill="#fdb86a"/>
+<text x="101.64" y="735.89" font-size="13" fill="#0d1f24" text-anchor="middle">1</text>
+<circle cx="606.80" cy="731.39" r="10.00" fill="#fdb86a"/>
+<text x="606.80" y="735.89" font-size="13" fill="#0d1f24" text-anchor="middle">2</text>
+<circle cx="375.00" cy="731.39" r="10.00" fill="#fdb86a"/>
+<text x="375.00" y="735.89" font-size="13" fill="#0d1f24" text-anchor="middle">3</text>
+<circle cx="553.25" cy="773.66" r="10.00" fill="#fdb86a"/>
+<text x="553.25" y="778.16" font-size="13" fill="#0d1f24" text-anchor="middle">4</text>
+<polygon points="89.48,733.50 73.48,725.50 73.48,741.50" fill="#75f3d7" stroke="#0b272c"/>
+<polygon points="297.47,781.49 279.78,778.83 284.72,794.04" fill="#75f3d7" stroke="#0b272c"/>
+<text x="63.00" y="925.00" font-size="16" fill="#ffc077" text-anchor="start">1  Start       /       2  Target       /       3  Market       /       4  Quay</text>
+<text x="63.00" y="954.00" font-size="15" fill="#79e8d5" text-anchor="start">Cameras     Entry    ·    Overhead    ·    Quay</text>
+<rect x="730.00" y="540.00" width="670.00" height="438.00" fill="#0c2027" stroke="#24434e"/>
+<text x="753.00" y="576.00" font-size="22" fill="#d7ebed" text-anchor="start">DialogueRoom</text>
+<text x="1374.00" y="574.00" font-size="16" fill="#8faeb6" text-anchor="end">16 × 12.6 m</text>
+<rect x="874.52" y="599.00" width="380.95" height="300.00" fill="#122d35" stroke="#66838c"/>
+<rect x="934.05" y="647.81" width="261.90" height="38.10" fill="#557681" stroke="#18333c"/>
+<circle cx="969.76" cy="705.43" r="7.26" fill="#557681"/>
+<circle cx="1021.43" cy="705.43" r="7.26" fill="#557681"/>
+<circle cx="1073.10" cy="705.43" r="7.26" fill="#557681"/>
+<circle cx="1124.76" cy="705.43" r="7.26" fill="#557681"/>
+<rect x="1119.17" y="840.19" width="101.19" height="32.86" fill="#557681" stroke="#18333c"/>
+<rect x="1135.83" y="795.19" width="58.33" height="27.62" fill="#557681" stroke="#18333c"/>
+<rect x="924.52" y="876.38" width="21.43" height="17.14" fill="#557681" stroke="#18333c"/>
+<path d="M924.52 749.00H1184.05" stroke="#fdb86a" stroke-dasharray="5 4" stroke-width="2"/>
+<circle cx="924.52" cy="749.00" r="10.00" fill="#fdb86a"/>
+<text x="924.52" y="753.50" font-size="13" fill="#0d1f24" text-anchor="middle">1</text>
+<circle cx="1184.05" cy="749.00" r="10.00" fill="#fdb86a"/>
+<text x="1184.05" y="753.50" font-size="13" fill="#0d1f24" text-anchor="middle">2</text>
+<circle cx="1065.00" cy="628.76" r="10.00" fill="#fdb86a"/>
+<text x="1065.00" y="633.26" font-size="13" fill="#0d1f24" text-anchor="middle">3</text>
+<circle cx="1101.90" cy="828.76" r="10.00" fill="#fdb86a"/>
+<text x="1101.90" y="833.26" font-size="13" fill="#0d1f24" text-anchor="middle">4</text>
+<polygon points="897.71,749.00 881.71,741.00 881.71,757.00" fill="#75f3d7" stroke="#0b272c"/>
+<polygon points="1007.50,760.38 992.40,769.98 1006.12,778.22" fill="#75f3d7" stroke="#0b272c"/>
+<text x="753.00" y="925.00" font-size="16" fill="#ffc077" text-anchor="start">1  Start       /       2  Target       /       3  Broker       /       4  Booth</text>
+<text x="753.00" y="954.00" font-size="15" fill="#79e8d5" text-anchor="start">Cameras     Entry    ·    Overhead    ·    Counter</text>
+<text x="42.00" y="1029.00" font-size="17" fill="#d7ebed" text-anchor="start">Orange markers show teleport points. The dashed line is the firing lane. Mint triangles show camera directions.</text>
+<text x="42.00" y="1064.00" font-size="16" fill="#9bb9be" text-anchor="start">Each panel has its own scale. Only the overhead camera looks down. Roofs, canopies and lights are hidden.</text>
+</g></svg>

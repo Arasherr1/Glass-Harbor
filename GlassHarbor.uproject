@@ -8,6 +8,12 @@
             "Name": "GlassHarbor",
             "Type": "Runtime",
             "LoadingPhase": "Default"
+        },
+        {
+            "Name": "GlassHarborTests",
+            "Type": "UncookedOnly",
+            "TargetAllowList": ["Editor"],
+            "LoadingPhase": "Default"
         }
     ],
     "Plugins": [

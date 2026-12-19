@@ -29,7 +29,7 @@ Each real attempt creates a new `Saved/EditorSmoke/run-*` directory. Its content
 | `editor.log` | Look for `GlassHarbor smoke start` with the engine version and template world, then `GlassHarbor smoke complete` with the current directory name. |
 | `viewport.png` | Open the 1280 × 720 image. Check that the template scene is recognizable, with visible geometry and lighting. Reject a blank frame or missing materials. |
 
-The launcher checks process exit codes, log identity, PNG dimensions, checksums and scanline structure. The in-editor script rejects the wrong project or map. An artist should still inspect the image. The template validates the rendering path only. Lantern Row does not exist in engine yet.
+The launcher checks process exit codes, log identity, PNG dimensions, checksums and scanline structure. It rejects solid-color frames. The in-editor script rejects the wrong project or map. An artist should still inspect the image. The template validates the rendering path only. Lantern Row does not exist in engine yet.
 
 A missing executable usually means the path points inside the `Engine` subdirectory or to a different installation. For build errors, read `build.log` and check the toolchain against the installed UE version. If the editor opens without a capture, check `editor.log` for Python, map, shader or graphics errors. The capture task allows three minutes after shader preparation. The launcher allows 30 minutes for the editor process.
 
@@ -39,4 +39,4 @@ A missing executable usually means the path points inside the `Engine` subdirect
 py -3 -B -m unittest discover -s tools/tests -v
 ```
 
-On Linux use `python3 -B -m unittest discover -s tools/tests -v`. These tests use the Python standard library and test doubles for Unreal's editor APIs. They cannot confirm a C++ build, working GPU, correct visual output or Windows packaging.
+On Linux use `python3 -B -m unittest discover -s tools/tests -v`. The suite uses the Python standard library, recording doubles for Unreal's editor APIs and a C++17 compiler for standalone command tests when available. See the [test guide](TOOLS.md) for the boundaries of each check and the full UE verification command.

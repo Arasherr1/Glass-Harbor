@@ -1,5 +1,21 @@
 # Progress
 
+## 19 December 2026 · Prompt 2 test tooling
+
+### Done
+
+- Added the [test launcher and usage guide](TOOLS.md), an uncooked editor module and a generator for [four test layouts](TestMaps.svg). The layouts have 15 teleport points and 11 camera positions. One command schedules four functional tests, four entry images and a performance capture.
+- Added debug commands, per-run player slots, command snapshots and a shared C++ test session. The standalone run passed six checks on each layout. The CombatArena sequence hit the Guard once, left 11 Sparrow rounds and restored 73 health and an active quest after loading.
+- Ran 40 local tests on Linux with Python 3.12 and GCC 14.2. The launcher integration check uses a standalone host and synthetic PNG and CSV inputs. AddressSanitizer and UndefinedBehaviorSanitizer found no issues across four additional standalone runs of 1,080 shots and 90 slot restores each.
+
+### Decisions
+
+Keep all commands, proxy meshes and test state in the editor target. Generate levels locally from source and exclude them from cooking. The four layouts exercise tooling before gameplay. The PerfStreet crowd and high tide are static proxies. Test loads are independent of future weapon tuning.
+
+### Remaining checks
+
+The full engine attempt stopped at the missing Linux UE build script. This host also lacks a GPU. No UE editor binary, saved level, real collision result, screenshot or performance sample has been verified. On the first equipped workstation run the [template check](EDITOR.md) and [nine-job verification](TOOLS.md#first-run-on-windows). Inspect the images and logs, record the exact UE version and address integration issues before the Lantern Row blockout.
+
 ## 19 December 2026 · Visual targets approved
 
 - Six shots are approved. Shot 06 includes both [travel](Reference/06A-Halo.png) and [scan](Reference/06B-Halo.png). Seven original PNGs total 22,286,542 bytes in Git LFS. The [offline viewer](Reference/README.md) includes composition guides and local capture comparison.

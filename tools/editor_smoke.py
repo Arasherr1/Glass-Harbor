@@ -16,7 +16,7 @@ SCRIPT = ROOT / "tools" / "capture_editor.py"
 MAP = "/Engine/Maps/Templates/Template_Default"
 
 
-def commands(engine_root, run_dir, platform):
+def engine_tools(engine_root, platform):
     engine = engine_root / "Engine"
     if platform == "win32":
         target = "Win64"
@@ -30,12 +30,54 @@ def commands(engine_root, run_dir, platform):
         raise RuntimeError(f"Unsupported editor host: {platform}")
     build = [str(builder), "GlassHarborEditor", target, "Development",
              f"-Project={PROJECT}", "-WaitMutex"]
+    return build, editor
+
+
+def commands(engine_root, run_dir, platform):
+    build, editor = engine_tools(engine_root, platform)
     launch = [str(editor), str(PROJECT), MAP, f"-ExecutePythonScript={SCRIPT}",
               f"-abslog={run_dir / 'editor.log'}", "-unattended", "-nop4", "-nosplash", "-nosound"]
     return build, launch
 
 
-def check_png(image):
+def editor_invocation(args, platform):
+    """Windows UE parses -key="path with spaces" from the raw command line."""
+    if platform != "win32":
+        return args
+    def quote(arg):
+        if arg.startswith("-") and "=" in arg:
+            flag, value = arg.split("=", 1)
+            return flag + "=" + subprocess.list2cmdline([value])
+        return subprocess.list2cmdline([arg])
+    return " ".join(quote(arg) for arg in args)
+
+
+def command_text(args, platform):
+    command = editor_invocation(args, platform)
+    return command if isinstance(command, str) else subprocess.list2cmdline(command)
+
+
+def uniform_rgb(rows, width, channels):
+    """Match the five possible encodings of a flat RGB image. Ignore alpha."""
+    stride = 1 + channels * width
+    # The first pixel has no neighbours, so its RGB is raw for every filter.
+    for channel in range(1, 4):
+        value = rows[channel]
+        constant = bytes([value]) * width
+        zeros = bytes(width)
+        sub = constant[:1] + zeros[1:]
+        half = bytes([value - value // 2])
+        # None, Sub, Up, Average and Paeth with a uniform left/above pixel.
+        first = (constant, sub, constant, constant[:1] + half * (width - 1), sub)
+        remaining = (constant, sub, zeros, half + zeros[1:], zeros)
+        for start in range(0, len(rows), stride):
+            encoded = (remaining if start else first)[rows[start]]
+            if rows[start + channel:start + stride:channels] != encoded:
+                return False
+    return True
+
+
+def check_png(image, expected=(1280, 720)):
     """Check the non-interlaced 8-bit RGB or RGBA image expected from UE."""
     data = image.read_bytes()
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -54,15 +96,19 @@ def check_png(image):
         if kind == b"IHDR" and pos == 8 and size == 13:
             width, height, depth, color, *flags = struct.unpack(">IIBBBBB", chunk)
             channels = {2: 3, 6: 4}.get(color)
-            if (width, height, depth) != (1280, 720, 8) or not channels or any(flags):
-                raise RuntimeError("Expected a 1280 x 720 RGB or RGBA screenshot")
+            if (width, height) != expected or depth != 8 or not channels or any(flags):
+                raise RuntimeError(f"Expected a {expected[0]} x {expected[1]} RGB or RGBA screenshot")
         elif kind == b"IDAT":
             compressed.extend(chunk)
         elif kind == b"IEND" and not size and channels and compressed:
-            rows = zlib.decompress(compressed)
             stride = 1 + channels * width
-            if len(rows) != stride * height or max(rows[::stride]) > 4:
+            decoder = zlib.decompressobj()
+            rows = decoder.decompress(compressed, stride * height + 1)
+            if (not decoder.eof or decoder.unused_data or end + 4 != len(data)
+                    or len(rows) != stride * height or max(rows[::stride]) > 4):
                 raise RuntimeError("Invalid PNG scanlines")
+            if uniform_rgb(rows, width, channels):
+                raise RuntimeError("Blank viewport capture (uniform RGB)")
             return
         pos = end + 4
     raise RuntimeError("Incomplete PNG viewport capture")
@@ -92,7 +138,7 @@ def main():
         build, launch = commands(engine_root, parent / "dry-run", sys.platform)
         if not args.skip_build:
             print(subprocess.list2cmdline(build))
-        print(subprocess.list2cmdline(launch))
+        print(command_text(launch, sys.platform))
         return
     parent.mkdir(parents=True, exist_ok=True)
     run_dir = Path(tempfile.mkdtemp(prefix="run-", dir=parent))
@@ -105,7 +151,7 @@ def main():
         with (run_dir / "build.log").open("wb") as output:
             subprocess.run(build, cwd=ROOT, check=True, stdout=output, stderr=subprocess.STDOUT)
     env = dict(os.environ, GLASS_HARBOR_SMOKE_DIR=str(run_dir), GLASS_HARBOR_SMOKE_MAP=MAP)
-    subprocess.run(launch, cwd=ROOT, env=env, check=True, timeout=1800)
+    subprocess.run(editor_invocation(launch, sys.platform), cwd=ROOT, env=env, check=True, timeout=1800)
     print(f"Editor capture: {verify(run_dir)}")
 
 

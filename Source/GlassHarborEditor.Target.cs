@@ -8,5 +8,6 @@ public class GlassHarborEditorTarget : TargetRules
         DefaultBuildSettings = BuildSettingsVersion.Latest;
         IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
         ExtraModuleNames.Add("GlassHarbor");
+        ExtraModuleNames.Add("GlassHarborTests");
     }
 }

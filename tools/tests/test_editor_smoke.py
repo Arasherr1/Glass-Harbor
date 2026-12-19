@@ -15,12 +15,15 @@ import zlib
 from tools import editor_smoke as smoke
 
 
-def png_fixture(width=1280):
+def png_fixture(width=1280, height=720, blank=False):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    header = struct.pack(">IIBBBBB", width, 720, 8, 6, 0, 0, 0)
-    pixels = zlib.compress(bytes((1 + width * 4) * 720))
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    raw = bytearray((1 + width * 4) * height)
+    if not blank:
+        raw[-3] = 128
+    pixels = zlib.compress(raw)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
             chunk(b"IDAT", pixels) + chunk(b"IEND", b""))
 
@@ -36,7 +39,14 @@ class SmokeTests(unittest.TestCase):
 
     def test_project_wiring(self):
         project = json.loads(smoke.PROJECT.read_text())
-        self.assertEqual([m["Name"] for m in project["Modules"]], ["GlassHarbor"])
+        self.assertEqual([m["Name"] for m in project["Modules"] if m["Type"] == "Runtime"], ["GlassHarbor"])
+        fixture = next(m for m in project["Modules"] if m["Name"] == "GlassHarborTests")
+        self.assertEqual(fixture["Type"], "UncookedOnly")
+        self.assertEqual(fixture["TargetAllowList"], ["Editor"])
+        self.assertNotIn("GlassHarborTests", (smoke.ROOT / "Source/GlassHarbor.Target.cs").read_text())
+        self.assertIn("GlassHarborTests", (smoke.ROOT / "Source/GlassHarborEditor.Target.cs").read_text())
+        self.assertIn('DirectoriesToNeverCook=(Path="/Game/GH_TestMaps")',
+                      (smoke.ROOT / "Config/DefaultGame.ini").read_text())
         for plugin in ("PythonScriptPlugin", "EditorScriptingUtilities"):
             settings = next(p for p in project["Plugins"] if p["Name"] == plugin)
             self.assertTrue(settings["Enabled"])
@@ -51,6 +61,8 @@ class SmokeTests(unittest.TestCase):
         self.assertIn(f"-ExecutePythonScript={smoke.SCRIPT}", editor)
         self.assertIn(str(smoke.PROJECT), editor)
         self.assertNotIn("-nullrhi", editor)
+        self.assertIn(f'-abslog="{self.log}"', smoke.editor_invocation(editor, "win32"))
+        self.assertEqual(smoke.editor_invocation(editor, "linux"), editor)
 
     def test_game_title(self):
         config = ConfigParser()
@@ -81,6 +93,20 @@ class SmokeTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(RuntimeError):
                 self.image.write_bytes(content)
                 smoke.verify(self.folder)
+
+    def test_flat_rgb_with_png_filters(self):
+        # Two pixels of RGB(7,7,7) per row with each horizontal/vertical filter.
+        for method, (a, b, c, d) in enumerate(((7, 7, 7, 7), (7, 0, 7, 0), (7, 7, 0, 0),
+                                               (7, 4, 4, 0), (7, 0, 0, 0))):
+            with self.subTest(filter=method):
+                data = bytes([method] + [a]*3 + [b]*3 + [method] + [c]*3 + [d]*3)
+                self.assertTrue(smoke.uniform_rgb(data, 2, 3))
+                self.assertFalse(smoke.uniform_rgb(data[:-1] + b"\x22", 2, 3))
+        self.image.write_bytes(png_fixture(1920, 1080, blank=True))
+        with self.assertRaisesRegex(RuntimeError, "Blank viewport"):
+            smoke.check_png(self.image, (1920, 1080))
+        self.image.write_bytes(png_fixture(1920, 1080))
+        smoke.check_png(self.image, (1920, 1080))
 
     def run_script(self, world=smoke.MAP):
         self.ue = Mock()

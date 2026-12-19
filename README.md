@@ -6,7 +6,7 @@ Glass Harbor is a single-player first-person action RPG set in Halcyon Reach, a 
 
 [![Approved Lantern Row concept showing Kettle & Static and the tide tower](Docs/Reference/01-Lantern-Row.png)](Docs/ART_TARGETS.md)
 
-*Lantern Row, approved concept 01. The Unreal project is at the setup stage. A playable build and an in-engine screenshot are pending.*
+*Lantern Row, approved concept 01. All six visual targets are approved. The test tools are in source. An Unreal build and in-engine screenshots are pending.*
 
 ## Getting started
 
@@ -18,11 +18,14 @@ git clone https://github.com/Arasherr1/Glass-Harbor.git
 cd Glass-Harbor
 ```
 
-Follow the [UE5 editor check](Docs/EDITOR.md) to compile the project and capture the template viewport. For checks without the engine, run `python -B -m unittest discover -s tools/tests -v` with Python 3.10 or newer.
+Follow the [UE5 editor check](Docs/EDITOR.md) for prerequisites. With `UE_ROOT` set, run `py -3 tools/harbor.py verify` on Windows to generate four test levels, run functional checks, capture each entry view and profile PerfStreet. See the [test guide](Docs/TOOLS.md) for commands and validation status.
+
+Without an engine, run `python tools/harbor.py local` with Python 3.10+ and a C++17 compiler. This tests the shared command and save logic on a standalone host. Use `python -B -m unittest discover -s tools/tests -v` for the full local suite.
 
 ## Project documents
 
 - [Game design document](Docs/GDD.md) · [Ten-line brief and open decisions](Docs/BRIEF.md)
 - [Progress and next milestone](Docs/PROGRESS.md) · [Working agreement](AGENTS.md)
+- [Test tools and output](Docs/TOOLS.md) · [Map plans](Docs/TestMaps.svg) · [Editor setup](Docs/EDITOR.md)
 - [Approved art and offline viewer](Docs/Reference/README.md) · [Art targets](Docs/ART_TARGETS.md) · [Asset log](Docs/ASSET_LOG.md)
 - [Milestone prompts](Docs/Astra_Prompts.md) · [Repository and release plan](Docs/Repo_Setup.md)
