@@ -1,5 +1,11 @@
 # Progress
 
+## 19 December 2026 · Visual targets approved
+
+- Six shots are approved. Shot 06 includes both [travel](Reference/06A-Halo.png) and [scan](Reference/06B-Halo.png). Seven original PNGs total 22,286,542 bytes in Git LFS. The [offline viewer](Reference/README.md) includes composition guides and local capture comparison.
+- The [art targets](ART_TARGETS.md) distinguish the concept measurements from the proposed UE5 values. Keep the reticle on the aim point and use one set of persistent icons across both modes.
+- The owner requested Prompt 2, test tooling before gameplay. The project still needs a UE5 installation and a working graphics device for live verification.
+
 ## 19 December 2026 · Salt Saints clinic shot 05
 
 - The owner approved [B, double-height ambulance hall](Reference/05-Salt-Saints-Clinic.png). Five approved PNGs total 16,091,682 bytes in Git LFS.

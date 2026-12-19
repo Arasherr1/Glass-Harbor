@@ -10,7 +10,7 @@ Glass Harbor is a single-player first-person action RPG set in Halcyon Reach, a 
 
 ## Getting started
 
-Install Git LFS before cloning so the approved reference downloads with the source.
+Install Git LFS before cloning so the approved references download with the source.
 
 ```sh
 git lfs install
@@ -24,5 +24,5 @@ Follow the [UE5 editor check](Docs/EDITOR.md) to compile the project and capture
 
 - [Game design document](Docs/GDD.md) · [Ten-line brief and open decisions](Docs/BRIEF.md)
 - [Progress and next milestone](Docs/PROGRESS.md) · [Working agreement](AGENTS.md)
-- [Art targets](Docs/ART_TARGETS.md) · [Asset log](Docs/ASSET_LOG.md)
+- [Approved art and offline viewer](Docs/Reference/README.md) · [Art targets](Docs/ART_TARGETS.md) · [Asset log](Docs/ASSET_LOG.md)
 - [Milestone prompts](Docs/Astra_Prompts.md) · [Repository and release plan](Docs/Repo_Setup.md)

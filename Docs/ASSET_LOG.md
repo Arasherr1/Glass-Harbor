@@ -56,3 +56,12 @@ The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the 
 | Use | [Art direction](ART_TARGETS.md) and public project documentation. Excluded from game content. |
 | Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
 | SHA-256 | `234c41aae52a03713fa1a421f201efe49a6f8c10c5e78c70b57c3106d7089a62` |
+
+## GH-REF-06A and GH-REF-06B · Halo
+
+The project owner approved both states on 19 December 2026. OpenAI image generation used the approved skybridge for travel and the high-tide market for the scan. Both PNGs are 1672 × 941 RGB. They serve as visual references and public documentation only. Generated output is subject to the applicable OpenAI service terms. No separate third-party license was supplied. Review usage rights and any disclosure requirements before using this content in a distributed game.
+
+| State | Source | Size in bytes | SHA-256 |
+| --- | --- | --- | --- |
+| [Travel](Reference/06A-Halo.png) | GH-REF-04 and [prompt](Reference/06A-Halo.prompt.txt) | 2,951,803 | `30abc9d19568b5f047387df454a2504a767bd481c74e613edb9f278f1ef7ef90` |
+| [Scan](Reference/06B-Halo.png) | GH-REF-03 and [prompt](Reference/06B-Halo.prompt.txt) | 3,243,057 | `7696f2691ff144d84797def6d6fb32bc05fb05c3f65c4bc508c9f55cbfa59935` |

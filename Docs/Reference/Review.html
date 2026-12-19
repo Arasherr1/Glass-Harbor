@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Glass Harbor · Visual references</title>
+<style>
+:root{color-scheme:dark;--ink:#edf1ed;--paper:#091115;--dim:#aec1c3;--line:#304247;--accent:#81f6e2;--warm:#ffac69;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Inter,Arial,Helvetica,sans-serif}
+h1,h2,p,figure,ol{margin:0}
+button,label,input{font:inherit;color:inherit}
+button{padding:0;background:none;cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warm);outline-offset:4px}
+button:disabled{opacity:.45;cursor:default}
+button:not(:disabled):hover{color:white}
+[hidden]{display:none!important}
+main{width:min(95%,1800px);margin:auto;padding-bottom:26px}
+header,.mark,.actions,.action,.counter,.tools,.control,.titlebar,.cap{display:flex;align-items:center}
+header,.titlebar,.cap{justify-content:space-between}
+header{padding:19px 0 17px;border-bottom:1px solid var(--line)}
+.mark{gap:12px;font-weight:900;letter-spacing:.13em;font-size:20px}
+.mark svg{width:37px;height:37px;color:var(--accent)}
+.eyebrow,.count,.action,.label,.num,.swatch,.cap,.idx{font:12px/1.35 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.eyebrow,.cap,.action,.idx{color:var(--dim)}
+.eyebrow{margin-left:11px;padding-left:21px;border-left:1px solid var(--line);letter-spacing:.12em}
+.counter{gap:17px}
+.count{font-size:14px;letter-spacing:.12em}
+.count b{color:var(--accent)}
+.control{justify-content:center;width:42px;height:36px;color:var(--dim);border:1px solid var(--line);border-radius:4px}
+.control:hover,.action:hover{background:#1a2b30}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,22%);gap:clamp(24px,2.5vw,52px);padding:24px 0 18px}
+.stage{min-width:0}
+.picture{isolation:isolate;position:relative;width:100%;background:#03090b;display:grid;place-items:center;overflow:hidden}
+.picture>img{display:block;width:100%;height:auto}
+.picture.compare{cursor:ew-resize;touch-action:pan-y;aspect-ratio:var(--frame)}
+.picture.compare #art{position:absolute;inset:0;height:100%;object-fit:cover}
+.picture.compare .focus{transform:scale(var(--guide-x),var(--guide-y))}
+.picture.compare img{user-select:none;-webkit-user-drag:none}
+.picture .test{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 0 0 var(--split));z-index:1}
+.pointer{position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#fff;z-index:2;box-shadow:0 0 5px #000}
+.pointer span{width:34px;height:34px;border-radius:50%;background:#fff;color:#051214;display:grid;place-items:center;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%)}
+.focus{position:absolute;inset:0;z-index:3;pointer-events:none}
+.dot{display:grid;place-items:center;background:#061014ed;border:1.5px solid var(--accent);box-shadow:0 0 0 3px #0c181b99,0 0 0 4px #e2fffaaa;color:var(--accent);font:bold 13px var(--mono);border-radius:50%;width:26px;height:26px}
+.focus .dot{position:absolute;transform:translate(-50%,-50%)}
+.tools{justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px}
+.actions{gap:9px;flex-wrap:wrap}
+.action{cursor:pointer;gap:7px;min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:4px;letter-spacing:.025em;text-transform:none;font:14px Arial,sans-serif;color:#d7e3e4}
+.action[aria-pressed="true"]{background:#112d30;border-color:var(--accent);color:var(--accent)}
+.cap{font-size:11px;letter-spacing:.045em}
+.label{letter-spacing:.12em;color:var(--accent);margin-bottom:10px}
+h1{font-size:clamp(31px,2.75vw,48px);font-weight:600;line-height:1.05;letter-spacing:-.045em;text-wrap:balance}
+#desc{font-size:clamp(15px,1.12vw,19px);line-height:1.47;color:#c4d2d3;margin-top:16px;max-width:47ch}
+.notes{padding:4px 0 0}
+h2{color:var(--dim);font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:15px}
+section{padding-top:18px;margin-top:21px;border-top:1px solid var(--line)}
+ol{padding:0;list-style:none;display:grid;gap:11px}
+li{display:flex;align-items:flex-start;gap:12px;font-size:clamp(14px,1.02vw,17px);line-height:1.42;color:#dbe3e3}
+li .dot{background:transparent;box-shadow:none;color:var(--accent);width:21px;height:21px;flex-shrink:0;font:12px var(--mono);border-width:1px}
+.swatches{display:flex;gap:8px}
+.swatch{flex:1;color:#c5d0d3;letter-spacing:.01em;font-size:11px}
+.swatch:before{content:'';display:block;background:var(--color);height:24px;margin-bottom:7px;border-radius:2px}
+#strip{display:grid;grid-template-columns:repeat(var(--shots),minmax(0,1fr));gap:15px;border-top:1px solid var(--line);padding-top:18px}
+.thumb{text-align:left;color:#b9cacc;position:relative;display:flex;flex-direction:column;gap:10px}
+.thumb img{width:100%;aspect-ratio:2.25;object-fit:cover;opacity:.62;display:block;border-radius:1px}
+.thumb:is(:hover,[aria-current]) img{opacity:1}
+.thumb[aria-current] img{outline:2px solid var(--accent);outline-offset:2px}
+.thumb[aria-current],.thumb[aria-current] .idx{color:var(--accent)}
+.thumb span{display:flex;gap:9px;align-items:baseline;line-height:1.3;font-size:14px}
+.thumb .idx{font-size:11px}
+#range{width:100%;margin:0;accent-color:var(--accent);cursor:ew-resize}
+.match{margin-top:10px}
+#error{color:#ffc091;margin-top:10px}
+body.full .layout{display:block}
+body.full .notes,body.full #strip{display:none}
+body.full .stage{max-width:calc((100svh - 182px)*var(--aspect));margin:auto}
+body.full main{width:98%}
+@media(max-width:1100px){
+.layout{grid-template-columns:1fr;gap:12px;padding:18px 0}
+.notes{display:grid;gap:20px;grid-template-columns:1fr 1.15fr .95fr}
+section{margin:0;padding:0 0 0 20px;border:0;border-left:1px solid var(--line)}
+h2{margin-bottom:12px}
+#desc{margin-top:10px}
+.swatches{display:grid;grid-template-columns:1fr 1fr}
+.thumb span{font-size:13px;gap:5px}.thumb .idx{display:none}
+}
+@media(max-width:760px){
+main{width:93%}.mark{font-size:16px;gap:8px}.mark svg{width:28px;height:28px}.eyebrow,.cap.info{display:none}
+.counter{gap:8px}.count{font-size:12px}header{padding:12px 0}
+.notes{grid-template-columns:1fr 1fr}.intro{grid-column:1/-1}#desc{max-width:70ch}
+section{border:0;padding:0}.label{margin-bottom:5px}
+#strip{grid-template-columns:repeat(3,1fr);gap:16px 11px}
+.action{font-size:13px;min-height:42px}.actions{gap:8px}
+.thumb img{aspect-ratio:1.9}.thumb{gap:6px}
+.focus .dot{width:21px;height:21px;font-size:11px}
+}
+@media(max-width:490px){
+.notes{display:block}.notes section{margin-top:20px}.swatches{display:flex}
+.mark{font-size:14px;letter-spacing:.08em}.mark svg{width:23px}.count{font-size:11px}.counter{gap:6px}
+.control{width:36px;height:38px}.action{padding:0 9px}.actions{gap:6px}
+.action svg{width:15px;height:15px}.action .long{display:none}
+.label{font-size:11px}.thumb span{font-size:12px}#strip{gap:14px 9px}
+.swatch{font-size:10px}.focus .dot{width:18px;height:18px;font-size:10px}
+body.full .stage{max-width:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="mark">
+    <svg viewBox="0 0 40 40" aria-hidden="true" style="stroke-width:2.5">
+      <path d="M4 20a16 16 0 1 1 32 0M20 8v12m-5-7h10M4 25l8-4 8 4 8-4 8 4M4 32l8-4 8 4 8-4 8 4"/>
+    </svg>
+    GLASS HARBOR <span class="eyebrow">Visual references</span>
+  </div>
+  <div class="counter">
+    <button id="prev" class="control" aria-label="Previous reference"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
+    <div class="count" aria-live="polite"><b id="current"></b> / <span id="total"></span></div>
+    <button id="next" class="control" aria-label="Next reference"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
+  </div>
+</header>
+<div class="layout">
+  <div class="stage">
+    <figure class="picture" id="picture" style="--split:50%">
+      <img id="art" draggable="false" alt="">
+      <img hidden id="test" draggable="false" class="test" alt="Your local screenshot">
+      <div hidden class="pointer" id="pointer"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6"/></svg></span></div>
+      <div class="focus" id="guides" hidden aria-hidden="true"></div>
+    </figure>
+    <div id="comparison" class="match" hidden>
+      <div class="cap"><span>Reference</span><span id="testLabel">Capture</span></div>
+      <input id="range" type="range" aria-label="Reference width in percent" min="0" max="100" value="50" step=".5">
+    </div>
+    <div class="tools">
+      <div class="actions">
+        <button class="action" aria-pressed="false" id="guideBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>Guides
+        </button>
+        <button class="action" id="upload" aria-label="Compare a local screenshot with the reference">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M8 5H3v14h5m8 0h5V5h-5"/></svg><span>Compare<span class="long"> capture</span></span>
+        </button>
+        <input type="file" id="local" accept="image/png,image/jpeg,image/webp" hidden>
+        <button class="action" id="clear" hidden>Clear</button>
+        <button class="action" id="expand" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m0 8v5h5m8 0h5v-5m0-8V3h-5"/></svg><span id="expandText">Expand</span>
+        </button>
+      </div>
+      <div class="cap info" id="size"></div>
+    </div>
+    <p role="alert" id="error" hidden></p>
+  </div>
+  <aside class="notes">
+    <div class="intro">
+      <div class="label" id="area"></div>
+      <h1 id="name"></h1>
+      <p id="desc"></p>
+    </div>
+    <section><h2>Composition</h2><ol id="cues"></ol></section>
+    <section><h2>Sampled palette</h2><div class="swatches" id="swatches"></div></section>
+  </aside>
+</div>
+<nav id="strip" aria-label="Approved concept art"></nav>
+<noscript>Enable JavaScript to open the references, or view the original PNG files in Docs/Reference.</noscript>
+</main>
+<script>
+const shots = [
+  {src:'01-Lantern-Row.png', name:'Lantern Row', area:'Street level  /  Night', desc:'A runner can spot the way down, read the tide and find a hot meal in a single glance.',
+   points:[[31,26,'Keep the clock and tide gauge visible above the tarp.'],[79,28,'Let the sign lead the eye to the warm counter.'],[14,76,'Leave a clear descent to the water.']],
+   colors:['#ED8941','#EA2A85','#4EBBCA','#376274']},
+  {src:'02-Kettle-and-Static.png', name:'Kettle & Static', area:'Lantern Row  /  Interior', desc:'Oyelaran has a job for Rook. Varga has a clear view of the conversation from her booth.',
+   points:[[87,38,'Light Oyelaran’s face with a warm counter lamp.'],[9,47,'Keep Varga in shadow with a thin edge of pink.'],[43,44,'Leave room to use the lease terminal by the exit.']],
+   colors:['#F08735','#E43286','#4FB4D6','#3F6E87']},
+  {src:'03-Stilt-Market.png', name:'Stilt Market', area:'Drowned Tier  /  High tide', desc:'When the lower path floods, the crowd offers cover and the gallery offers a way around it.',
+   points:[[67,26,'Frame the cross above the crowd.'],[91,25,'Preserve a dry way up to the clinic.'],[92,74,'Use a visible arc to warn of electrified water.']],
+   colors:['#E39133','#54CED4','#40D0BF','#072D2B']},
+  {src:'04-Skybridge-Vista.png', name:'Skybridge Vista', area:'Rooftops  /  Harbor crossing', desc:'The gate draws Rook forward. A glance over the rail connects the upper route to the streets below.',
+   points:[[23,31,'Make the garden entrance legible at a sprint.'],[65,31,'Separate the clock from the distant cranes.'],[81,68,'Keep the clinic visible through the mist.']],
+   colors:['#EA8631','#E93094','#59B8CD','#335A6C']},
+  {src:'05-Salt-Saints-Clinic.png', name:'Salt Saints clinic', area:'Drowned Tier  /  Ambulance hall', desc:'A locked case, a reluctant doctor and one watchful drone. The curtained bays offer a quieter approach.',
+   points:[[36,32,'Silhouette the Warden against the windows.'],[55,54,'Give the case its own pool of light.'],[85,44,'Make the panel visible above the damaged cable.']],
+   colors:['#DE923B','#61BCD3','#3FC0AC','#122C25']},
+  {src:'06A-Halo.png', name:'Halo · Travel', area:'First person  /  Sparrow', desc:'A quiet crossing with the pistol held low. The compass and tide stay visible while the center remains clear.',
+   points:[[50,7,'Show tide direction and Heat by shape.'],[11,91,'Group health, Bandwidth and Lull Charges.'],[94,92,'Keep the ammunition readable against the sky.']],
+   colors:['#F0892D','#F03083','#3FC1D8','#375E71']},
+  {src:'06B-Halo.png', name:'Halo · Scan', area:'First person  /  Rattle', desc:'The scan identifies a Warden over the water. Two short arrows show Rook where to go next.',
+   points:[[78,45,'Attach the range label to the scanned target.'],[43,68,'Project the route onto walkable boards.'],[81,73,'Keep the rear counter in sync with the HUD.']],
+   colors:['#E6902B','#49D6D8','#34CBBE','#1E4448']},
+];
+const el = id => document.getElementById(id)
+const stage = el('picture')
+const pad = n => String(n).padStart(2,'0')
+let active = 0
+let dragging = false
+let compareUrl = ''
+let request = 0
+
+function message(text='') {
+  el('error').textContent = text
+  el('error').hidden = !text
+}
+function split(value) {
+  el('range').value = value
+  stage.style.setProperty('--split', el('range').value+'%')
+}
+function clearCapture() {
+  request++
+  dragging = false
+  stage.classList.remove('compare')
+  el('test').removeAttribute('src')
+  if (compareUrl) URL.revokeObjectURL(compareUrl)
+  compareUrl = ''
+  for (const id of ['clear','pointer','test','comparison']) el(id).hidden=true
+  message()
+}
+function compare(file) {
+  if (!file) return
+  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) {
+    message('Choose a PNG, JPEG or WebP screenshot.')
+    return
+  }
+  const id = ++request
+  const url = URL.createObjectURL(file)
+  const probe = new Image()
+  probe.onload = () => {
+    if (id !== request) { URL.revokeObjectURL(url); return }
+    clearCapture()
+    compareUrl = url
+    el('test').src = url
+    const ratio = probe.naturalWidth/probe.naturalHeight
+    const artRatio = el('art').naturalWidth/el('art').naturalHeight
+    const wide = Math.abs(ratio - 16/9) < .005
+    const cropped = Math.abs(ratio - artRatio) > .002
+    const frame = wide ? ratio : artRatio
+    stage.style.setProperty('--frame', frame)
+    stage.style.setProperty('--guide-x', Math.max(1,artRatio/frame))
+    stage.style.setProperty('--guide-y', Math.max(1,frame/artRatio))
+    el('comparison').firstElementChild.firstElementChild.textContent = wide && cropped ? 'Reference · center crop' : 'Reference'
+    el('testLabel').textContent = !wide && cropped ? 'Capture · center crop' : 'Capture'
+    stage.classList.add('compare')
+    for (const key of ['clear','pointer','test','comparison']) el(key).hidden=false
+    split(50)
+  }
+  probe.onerror = () => {
+    URL.revokeObjectURL(url)
+    if (id===request) message('The image could not be opened. Try an SDR PNG.')
+  }
+  probe.src = url
+}
+
+function draw(i) {
+  clearCapture()
+  active = (i + shots.length) % shots.length
+  const shot = shots[active]
+  el('current').textContent = pad(active + 1)
+  el('name').textContent = shot.name
+  el('area').textContent = shot.area
+  el('desc').textContent = shot.desc
+  el('art').src = shot.src
+  el('art').alt = shot.name + '. ' + shot.desc
+  el('size').textContent = ''
+  el('guides').replaceChildren()
+  el('cues').replaceChildren()
+  el('swatches').replaceChildren()
+  shot.points.forEach(([x,y,note],j)=>{
+    const item = document.createElement('li')
+    const dot = document.createElement('span')
+    dot.className='dot'
+    dot.textContent=j+1
+    item.append(dot.cloneNode(true),document.createTextNode(note))
+    el('cues').append(item)
+    dot.style.left=x+'%'
+    dot.style.top=y+'%'
+    el('guides').append(dot)
+  })
+  for (const code of shot.colors) {
+    const swatch = document.createElement('span')
+    swatch.className='swatch'
+    swatch.style.setProperty('--color',code)
+    swatch.textContent=code
+    el('swatches').append(swatch)
+  }
+  Array.from(el('strip').children).forEach((btn,idx)=>{
+    if (idx===active) btn.setAttribute('aria-current','true')
+    else btn.removeAttribute('aria-current')
+  })
+}
+el('art').onerror = () => message('Reference missing. Keep the PNG files beside Review.html. In a Git checkout, run git lfs pull.')
+el('art').onload = () => {
+  const {naturalWidth:w,naturalHeight:h} = el('art')
+  el('size').textContent = 'Concept art  /  ' + w + ' × ' + h
+  document.body.style.setProperty('--aspect', w/h)
+}
+el('total').textContent = pad(shots.length)
+el('strip').style.setProperty('--shots',shots.length)
+shots.forEach((shot,i)=>{
+  const button=document.createElement('button')
+  button.className='thumb'
+  const img=new Image()
+  img.alt=''
+  img.src=shot.src
+  const index=document.createElement('b')
+  index.className='idx'
+  index.textContent=shot.name.startsWith('Halo') ? (i===5?'06A':'06B') : pad(i+1)
+  const label=document.createElement('span')
+  label.append(index,document.createTextNode(shot.name))
+  button.append(img,label)
+  button.onclick=()=>draw(i)
+  el('strip').append(button)
+})
+el('prev').onclick = () => draw(active-1)
+el('next').onclick = () => draw(active+1)
+el('guideBtn').onclick = () => {
+  el('guides').hidden = !el('guides').hidden
+  el('guideBtn').setAttribute('aria-pressed',String(!el('guides').hidden))
+}
+el('expand').onclick = () => {
+  const on = document.body.classList.toggle('full')
+  el('expand').setAttribute('aria-pressed',String(on))
+  el('expandText').textContent = on?'Restore':'Expand'
+}
+el('upload').onclick=()=>el('local').click()
+el('local').onchange = e => { compare(e.target.files[0]); e.target.value='' }
+el('clear').onclick=clearCapture
+el('range').oninput = e => split(e.target.value)
+function slide(e) {
+  const box = stage.getBoundingClientRect()
+  split((e.clientX-box.left)/box.width*100)
+}
+stage.onpointerdown = e => {
+  if (!compareUrl) return
+  dragging=true
+  stage.setPointerCapture(e.pointerId)
+  slide(e)
+}
+stage.onpointermove = e => { if(dragging) slide(e) }
+stage.onlostpointercapture = stage.onpointercancel = stage.onpointerup = () => {dragging=false}
+stage.ondragover = e => { e.preventDefault() }
+stage.ondrop = e => { e.preventDefault(); compare(e.dataTransfer.files[0]) }
+document.onkeydown = e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName==='INPUT') return
+  if (e.key==='ArrowLeft') draw(active-1)
+  if (e.key==='ArrowRight') draw(active+1)
+  if (e.key==='Escape' && document.body.classList.contains('full')) el('expand').click()
+}
+draw(0)
+</script>
+</body>
+</html>

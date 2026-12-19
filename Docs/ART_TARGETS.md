@@ -187,3 +187,44 @@ Use the 1672 × 941 SDR sampling method from shot 01. Keep the brightest warm po
 ### Encounter dressing
 
 Stage one hovering drone, one doctor, one locked case, an articulated surgical lamp, three screened bays, a pair of entry cases, one wall terminal and one live cable. Keep the floor between the entry and island clear for a direct approach. During blockout, verify that avoiding the drone is possible without relying on a curtain to stop gunfire. Check that the case remains accessible after sparing, recruiting or losing Teo.
+
+## Shot 06 · Hands, weapon and Halo
+
+The owner approved both states. The weapon and location differ to show two gameplay situations. Switching the scan on should preserve the player's current weapon, camera and surroundings.
+
+### 06A · Travel
+
+[![Gloved hands holding the Sparrow below a clear view of the rooftop escape route](Reference/06A-Halo.png)](Reference/06A-Halo.png)
+
+Use shot 04 for the bridge fixtures, structures and skyline. The Sparrow's pale slide and cyan sights should separate from the port lights without covering the garden gate. Show the gloved support hand nested against the shooting hand. Keep the muzzle below the aim point. Allow the sleeve to pick up sodium light from the left.
+
+### 06B · Scan
+
+[![Rattle in the foreground and a Warden marked at 18 m above the high-tide market](Reference/06B-Halo.png)](Reference/06B-Halo.png)
+
+Preserve the boardwalk, green clinic cross, tunnel and stairs from shot 03. Frame the Warden around (78%, 45%). Keep the range label clear of the drone's body. The two cyan chevrons at (43%, 68%) belong to Lull's Murmur. Only draw them while route guidance is active. The screen-space and weapon counters both show 24 rounds. Drive both from the same magazine state.
+
+### Interface layout
+
+| Area | Target |
+| --- | --- |
+| Center | Lock the reticle to the actual aim point. Use (50%, 50%) for a centered camera. The travel concept's dot is slightly high at about 46% down. Correct this in UI implementation. |
+| Lower left | Show health, Bandwidth and Lull Charges together. Use a plus, waveform and filled or outlined diamonds. The two images illustrate 92 health, 68 Bandwidth and two of three charges. |
+| Lower right | Keep weapon name, loaded count and reserve inside the safe area. The two examples show Sparrow 12 / 48 and Rattle 24 / 96. These are illustrative values. |
+| Top center | Compass, tide direction and one active Heat segment of three. Keep the wave and arrow for tide, and use one consistent Heat shape across both states. |
+| Scan only | Use open brackets, a name and distance for the selected target. Reserve the lower middle for subtitles. Preserve a clear silhouette when the target moves. |
+
+At 100% UI scale, aim for a maximum of 25% of the width for the left cluster and 15% for the right. Keep the top strip under 10% of frame height. Test at 80% and 150% with large subtitles, controller prompts, high-contrast and color vision modes. Stabilize the position of persistent indicators when toggling scan. The illustrations vary slightly in shape and spacing. Use game state for all numeric readouts and bar lengths.
+
+### Display measurements
+
+Measure full 1672 × 941 images with the overlays visible. Use the swatch masks from shot 01. The exposure and contrast values below are comparisons for the initial SDR pass.
+
+| Region | Travel | Scan |
+| --- | --- | --- |
+| Exposure | Median Y′ 47.7, 1.30% at 200 or above | Median Y′ 44.3, 2.25% at 200 or above |
+| Warm and cool light | Orange `#F0892D` at 1.79%, cyan `#3FC1D8` at 0.45% | Orange `#E6902B` at 1.37%, cyan `#49D6D8` at 0.58% |
+| Haze | (953, 188)–(1327, 338), Y′ standard deviation 29.0 | (748, 140)–(973, 354), Y′ standard deviation 27.2 |
+| Deck reflections | (236, 591)–(512, 810), 95th percentile / median 3.74 | (527, 717)–(737, 870), 95th percentile / median 3.24 |
+
+Start within five luma levels of each median and haze reading, half a percentage point of bright coverage and 0.5 of each reflection ratio. Use the light sources and prop counts from the corresponding environment shot. In scan mode add a single target, one label and two hints in the walking lane. Keep checking the sparking power box through movement and recoil.
