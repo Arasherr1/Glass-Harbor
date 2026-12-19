@@ -47,6 +47,22 @@ export function regions(data, area, left) {
 export const controlDefaults = {
   size: 'regular', left: false, opacity: .83, sensitivity: 1, invertY: false, deadZone: .12,
   assist: .5, toggles: [], highContrast: false, subtitles: 1, subtitleOpacity: .9, rtl: false, labels: true,
+  uiScale: 1, vision: 'standard',
+}
+export const palettes = {
+  standard: ['#79ffdc','#ffc28a'], protanopia: ['#75dfff','#ffdc6b'],
+  deuteranopia: ['#94dcff','#ffb55c'], tritanopia: ['#6fffc8','#ffb4d8'],
+}
+export function appearance(root, prefs, area) {
+  const size = prefs.uiScale
+  const colors = palettes[prefs.vision]
+  // Keep safe-area geometry and the four explicit subtitle sizes independent of text scale.
+  root.style.setProperty('--gh-menu', Math.max(16, Math.round(17 * size)) + 'px')
+  root.style.setProperty('--gh-hud', Math.max(14, Math.round(15 * size)) + 'px')
+  root.style.setProperty('--gh-mint', colors[0])
+  root.style.setProperty('--gh-warm', colors[1])
+  root.classList.toggle('gh-tight', area.width < 600 * size || area.height < 315)
+  root.classList.toggle('gh-strong', prefs.highContrast)
 }
 export class TouchDeck {
   constructor(root, spec, emit, prefs = {}) {
@@ -69,10 +85,23 @@ export class TouchDeck {
     })
     root.addEventListener('click', e => {
       // Keyboard and accessibility software can invoke a button directly.
-      const key = e.target.closest('[data-action]')?.dataset.action
-      if (e.detail === 0 && key && !['move', 'look'].includes(key)) this.tap(key)
+      const el = e.target.closest('[data-action]')
+      const key = el?.dataset.action
+      if (e.detail !== 0 || !key || ['move', 'look'].includes(key)) return
+      if (!this.spec.bindings[key].press) this.tap(key)
+      else if (this.prefs.toggles.includes(key)) this.toggle(key, el)
+      else {
+        this.send(key, 'start')
+        this.send(key, 'end')
+      }
     }, { signal: this.listen.signal })
     this.render()
+  }
+  toggle(key, el) {
+    if (this.held.delete(key)) this.send(key, 'end')
+    else { this.held.add(key); this.send(key, 'start') }
+    el.classList.toggle('latched', this.held.has(key))
+    el.setAttribute('aria-pressed', String(this.held.has(key)))
   }
   render(keepMotion = false) {
     const { root, prefs, spec } = this
@@ -95,6 +124,7 @@ export class TouchDeck {
       el.className = 'touch touch-' + key
       el.dataset.action = key
       el.setAttribute('aria-label', spec.labels[key])
+      if (prefs.toggles.includes(key)) el.setAttribute('aria-pressed', 'false')
       el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
       if (key === 'move') {
         el.innerHTML = '<i class="grip"></i>'
@@ -143,11 +173,8 @@ export class TouchDeck {
       el.classList.add('pressed')
       if (key === 'move') this.move(p, event)
       if (this.spec.bindings[key].press) {
-        if (this.prefs.toggles.includes(key)) {
-          if (this.held.delete(key)) this.send(key, 'end')
-          else { this.held.add(key); this.send(key, 'start') }
-          el.classList.toggle('latched', this.held.has(key))
-        } else this.send(key, 'start')
+        if (this.prefs.toggles.includes(key)) this.toggle(key, el)
+        else this.send(key, 'start')
       }
       return
     }
@@ -171,6 +198,7 @@ export class TouchDeck {
         event.clientY >= b.top && event.clientY <= b.bottom && this.spec.bindings[p.key].tap) this.tap(p.key)
     if (event.type !== 'pointerup' && this.held.delete(p.key)) {
       p.el.classList.remove('latched')
+      p.el.setAttribute('aria-pressed', 'false')
       this.send(p.key, 'end')
     }
   }
@@ -201,7 +229,10 @@ export class TouchDeck {
     }
     for (const key of this.held) this.send(key, 'end')
     this.held.clear()
-    this.root.querySelectorAll('.latched').forEach(el => el.classList.remove('latched'))
+    this.root.querySelectorAll('.latched').forEach(el => {
+      el.classList.remove('latched')
+      el.setAttribute('aria-pressed', 'false')
+    })
   }
   reset() {
     this.release()

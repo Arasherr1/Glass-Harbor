@@ -1,5 +1,5 @@
 // Imported into the ephemeral Playwright response, never into the game or study.
-async ({ PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capabilities, tierFor }) => {
+async ({ PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capabilities, tierFor, MotionLook }) => {
   const assert = (ok, message) => { if (!ok) throw new Error(message) }
   const fails = async (fn, text) => {
     try { await fn() } catch (e) { assert(e.message.includes(text), e.message); return }
@@ -39,11 +39,33 @@ async ({ PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capab
   }
   assert((await probe(['bc'], {gpu:null})).error === 'gpu', 'Missing WebGPU')
   assert((await probe(null)).error === 'adapter', 'Missing adapter')
+  for (const fallback of [{isFallbackAdapter:true},{info:{isFallbackAdapter:true}}])
+    assert((await probe([], {gpu:{ requestAdapter:async () => fallback }})).error === 'adapter', 'Fallback GPU')
   assert((await probe([], {secure:false})).error === 'insecure', 'No secure context')
   assert((await probe(['astc'], {isolated:false})).error === 'isolation', 'Isolation required')
   assert((await probe(['astc'], {sets:['bc']})).error === 'texture', 'Missing texture cook')
   assert((await probe(['astc','bc'])).texture === 'astc', 'Mobile selection')
   assert((await probe(['astc','bc'], {mobile:false})).texture === 'bc', 'Desktop selection')
+  assert((await probe(['bc','astc'])).supported.join() === 'astc,bc', 'Both formats reported')
+  const turns = []
+  let active = true
+  const gyro = new MotionLook((x,y)=>turns.push([x,y]),()=>active)
+  const inputRate = (timeStamp, beta=0, gamma=0) => gyro.sample({timeStamp,rotationRate:{beta,gamma}})
+  inputRate(10,90)
+  inputRate(30,.5)
+  assert(!turns.length, 'Ignore the first sample and sensor noise')
+  inputRate(50,90)
+  assert(turns.length === 1 && turns[0].some(v => Math.abs(v) > .001), 'Relative gyro motion')
+  active = false
+  inputRate(70,90)
+  active = true
+  inputRate(90,90)
+  inputRate(900,90)
+  inputRate(920,null,90)
+  inputRate(940,90)
+  gyro.disable()
+  inputRate(960,90)
+  assert(turns.length === 1, 'No phantom motion after interruption or incomplete samples')
 
   const card = document.createElement('div')
   document.body.append(card)
@@ -96,6 +118,18 @@ async ({ PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capab
   const incompatible = new PhoneSession({...params,probe:async()=>({error:'gpu'})})
   await incompatible.start('low')
   assert(card.textContent.includes('WebGPU is unavailable'), 'Readable GPU failure')
+  const lost = new PhoneSession(params)
+  await lost.start('low')
+  const device = new EventTarget()
+  device.lost = Promise.resolve({})
+  hooks.onDevice(device)
+  await Promise.resolve()
+  assert(lost.state === 'stopped' && card.textContent.includes('Graphics interrupted'), 'Device loss')
+  const rejection = new PhoneSession(params)
+  await rejection.start('low')
+  hooks.onRestoreRejected()
+  assert(!await hooks.checkpoint('auto'), 'Position rejection blocks overwriting the autosave')
+  rejection.cleanup()
   let overwritten = false
   const incompatibleSave = new PhoneSession({...params, bank:{
     read:async()=>{ throw new Error('Incompatible state') },
@@ -168,5 +202,5 @@ async ({ PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capab
   assert(input.inert && !input.children.length && !dialog.isConnected, 'Companion detached')
   input.remove()
   card.remove()
-  return 'IndexedDB, save dialog, export, import, compatibility, pause, audio, rotation, OOM and denied GPU passed'
+  return 'IndexedDB, save dialog, export, import, compatibility, pause, audio, gyro logic, rotation, OOM and GPU recovery passed'
 }

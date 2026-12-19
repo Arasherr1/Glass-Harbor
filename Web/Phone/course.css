@@ -1,0 +1,46 @@
+* { box-sizing:border-box }
+html,body,main,#stage,iframe,.hud { width:100%; height:100%; margin:0; overflow:hidden }
+body { font: 500 16px/1.4 system-ui,sans-serif; background:#061620; color:#f2fcff; color-scheme:dark }
+body { --sea:var(--gh-mint,#79ffdc); --panel:#04151ded }
+main { height:100dvh; position:relative;
+  --l:calc(8px + env(safe-area-inset-left,0px)); --r:calc(8px + env(safe-area-inset-right,0px));
+  --t:calc(8px + env(safe-area-inset-top,0px)); --b:calc(8px + env(safe-area-inset-bottom,0px)) }
+iframe { border:0; display:block }
+.hud { position:absolute; inset:0; pointer-events:none; font:650 var(--gh-hud,15px)/1.2 system-ui,sans-serif }
+.hud > div { position:absolute; padding:6px 9px; border-radius:3px; background:var(--panel); text-align:center }
+.hud > :empty { display:none }
+#vitals { top:var(--t); left:var(--l); color:var(--sea); border-inline-start:3px solid }
+#weapon { top:var(--t); right:calc(66px + var(--r)); color:var(--gh-warm,#ffcb96) }
+#course.left #vitals { left:auto; right:var(--r) }
+#course.left #weapon { left:calc(66px + var(--l)); right:auto }
+#tide,#target,#hint { transform:translateX(-50%); left:50%; width:max-content }
+#tide { top:var(--t) }
+#target { top:calc(46px + var(--t)); color:var(--sea); max-width:48% }
+#hint { bottom:calc(var(--b) + 8px); left:var(--mid,50%); font-size:var(--subtitle,19px);
+  font-weight:550; max-width:var(--column,32%); max-height:36%; overflow-wrap:anywhere;
+  background:rgb(4 21 29 / var(--backing,.9)); text-shadow:0 1px 3px #000 }
+.hud .reticle:empty { display:block; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%); width:6px; height:6px; border-radius:50%; background:white;
+  box-shadow:0 0 0 1px #04151d,0 0 7px #000 }
+.scan .reticle { outline:2px dashed var(--sea); outline-offset:13px }
+#warning { position:absolute; bottom:var(--b); left:var(--l); right:var(--r); margin:auto;
+  max-width:42ch; padding:10px; z-index:3; background:#472917; color:white; pointer-events:none }
+#status:not([hidden]) { background:radial-gradient(ellipse at 65% 90%,#093743,#03151c 66%) }
+#status h2 { font-size:clamp(24px,5vw,40px); line-height:1.05; letter-spacing:-.03em }
+#status button { max-width:80vw }
+#settings input { min-height:48px; width:42%; accent-color:var(--sea) }
+#settings output { min-width:4ch; text-align:end; color:var(--sea) }
+#settings input[type=checkbox] { width:26px }
+#settings button { min-height:48px }
+#settings h3 { font-size:1em; color:var(--sea) }
+#settings #files a { margin:8px 0 }
+#report,#motion-state { white-space:pre-line; color:var(--sea); margin:10px 0 }
+#choice .gh-options { margin-top:14px; flex-direction:column; align-items:stretch }
+#choice .gh-options button { flex:auto }
+.gh-tight :is(#vitals,#weapon,#tide,#target) { padding:4px 6px }
+.gh-tight #tide,.gh-tight #target { top:calc(42px + var(--t)); left:var(--l); transform:none; max-width:42% }
+.gh-tight #target { left:auto; right:calc(var(--r) + 66px); font-size:min(17px,var(--gh-hud,15px)) }
+.gh-tight #course.left #tide { right:var(--r); left:auto }
+.gh-tight #course.left #target { right:auto; left:calc(var(--l) + 66px) }
+.gh-strong { --panel:#020910 }
+#actions[inert] { pointer-events:none }

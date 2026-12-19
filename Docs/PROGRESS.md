@@ -22,7 +22,37 @@
 
 Windows PC stays the primary target. The approved PC art targets and the GDD scope are unchanged. Phones are a lower-quality tier. Touch scope, any visual downgrade and the frame-rate target each need a separate owner approval with before and after numbers.
 
-## 19 December 2026 · Prompt 12W phone preparation
+## 19 December 2026 · Prompt 12W follow-up decisions
+
+The owner separately **approved all three** [phone requirements](MOBILE.md#owner-review).
+
+- Landscape touch joins keyboard, mouse and gamepad. Use a 112 px stick, 64 px Fire and 48 px minimum targets.
+- Phone Low targets up to 960 × 540 and 12 full-detail people. Phone Medium targets up to 1280 × 720 and 20. Keep all 40 gameplay identities. PC stays at 1080p with the original art targets.
+- Phones target 30 FPS, p99 at most 40 ms and no traversal frames over 50 ms. Recommended PC stays at 60 FPS with p99 below 25 ms.
+
+The owner reduced physical testing to the Galaxy S24 FE and an iPhone 15 Pro or newer. Test startup failures through browser fixtures. The approvals set targets and do not establish hardware results.
+
+## 19 December 2026 · Prompt 12W course and phone checks
+
+### Implemented
+
+- [Updated the device protocol](MOBILE.md#device-protocol) and worksheet for these two phones only. The [control study](MOBILE.md#control-study) adds optional gyro input, adjustable UI scale, marker colors, a local device report and an optional embedded Wasm diagnostic. Layouts, course snapshots and future story saves use separate formats.
+- [Prepared the isolated Quay level](PHONE_BUILD.md) in source. The launcher inspects the installed build, checks Turnkey and plans a local dual-texture Shipping cook. The course has camera, movement, interaction, tide and crowd proxies. It leaves Windows settings and the approved PC art unchanged.
+- [Added a browser bridge](../Web/Phone/README.md) for the course, a warm-up screen, touch HUD, save and restore, explicit resume, frame and Wasm recording, and a `PhoneQuay` profile. [Phone package checking](MOBILE.md#check-a-package) now requires separate BC and ASTC data in the R2 inventory and checks both URLs for a phone entry on Pages.
+
+### Verified locally
+
+- **99 local tests passed** including 16 build and preparation tests, 19 package tests and 12 phone capture tests. The standalone C++ runner also passed six checks on each of four existing layouts. AddressSanitizer and UndefinedBehaviorSanitizer passed the course logic tests. The corrected clock made all 15 tide changes in 90 simulated minutes.
+- Emscripten 6.0.10 compiled the shared C++ logic and a separate test-only browser driver with `MEMORY64=2`. Chromium 156 and Linux WebKit 26.5 each matched 1,200 control layouts, 480 study HUD cases and 480 course HUD cases. Fixed overlap at 150% UI scale. Verified both storage paths, manual restore, interrupted startup, synthetic GPU errors and an interruption without a paused game tick. These are desktop browser tests with synthetic inputs.
+- The read-only inspection and attempted cook both stopped at the missing UE installation. Source preparation and the command plan succeeded. `web-check --phone` exited 1 on the missing release tree. The synthetic split package met 64 MiB for both routes at 8/32 planned reads, then failed at 68,157,511 BC bytes. The file and header boundary tests passed. No deployment took place.
+
+### Next evidence
+
+1. On a Windows UE 5.9 workstation, record the exact build, review the issue list, verify Turnkey, compile and generate the course, and inspect the actual dual Shipping stage. This Cloud machine has no installed engine, graphics device or phone. The UE binding, stock iframe and service worker, device callbacks, shader coverage, actual scaling and RHI counters are unverified.
+2. Measure the course separately from the full game. Integrate the authored district, production save format, gameplay, effects and audio. Follow the two-device protocol for performance, whole-tab memory, heat, reloads, interruptions and comfort. No real phone performance or usability claim can be made.
+3. Reconcile the provisional budgets with Prompt 11W and `Docs/WEB_RELEASE.md` when available. Check both local staging trees and verify real HTTP delivery before release. No further touch, phone visual-tier or timing approval is pending for these targets.
+
+## 19 December 2026 · Prompt 12W initial phone preparation
 
 ### Done
 
@@ -38,9 +68,9 @@ Windows PC stays the primary target. The approved PC art targets and the GDD sco
 
 ### Decisions and next checks
 
-1. Await separate owner approval for [touch, reduced phone visuals and a 30 FPS phone target](MOBILE.md#owner-review). All three remain proposals. Preserve the PC criteria.
+1. The three separate [phone approvals](MOBILE.md#owner-review) were received in the follow-up above. Preserve the PC criteria.
 2. The owner has no exact UE 5.9 build installed. [Record the build and SDK](MOBILE.md#pin-the-engine-before-cooking), recheck every issue for that revision and verify the stock loader. The current guide requires isolation even with single-thread defaults. Verify the actual headers and raw R2 ranges. Prompt 11W and `WEB_RELEASE.md` are missing, so the 64 MiB startup and 8/32 R2 read limits are provisional.
-3. Connect gameplay input, serialization, UI, telemetry and a real map. Cook Shipping for BC and ASTC and inspect the two local staging trees. This host has no Unreal, GPU or phone. WebGPU game rendering, frame rate, memory, heat, cache, saves under real interruptions and touch comfort remain unverified. The owner will [test on hardware](MOBILE.md#device-protocol).
+3. The follow-up adds source and a test bridge for Quay. The production map, gameplay, BC and ASTC Shipping verification and [hardware results](MOBILE.md#device-protocol) remain outstanding.
 
 ## 19 December 2026 · Prompt 2 test tooling
 

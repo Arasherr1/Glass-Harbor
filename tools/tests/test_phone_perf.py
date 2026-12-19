@@ -25,6 +25,19 @@ class PhonePerfTests(unittest.TestCase):
         self.frames.write_text(self.title + data)
         return phone.analyze(self.frames, **kwargs)
 
+    def test_isolated_quay_is_explicitly_marked_and_never_fills_missing_samples(self):
+        self.frames.write_text("frame_ms,draw_calls\n30,\n")
+        self.memory.write_text("elapsed_s,tab_mib,wasm_mib\n0.03,,5\n")
+        text = io.StringIO()
+        with redirect_stdout(text), self.assertRaisesRegex(RuntimeError, "Incomplete"):
+            harbor.main(["perf", "PhoneQuay", "--device-profile", "phone", "--capture",
+                         str(self.frames), "--memory", str(self.memory)])
+        report = json.loads(text.getvalue())
+        self.assertTrue(report["validation_course"])
+        self.assertFalse(report["within_budget"])
+        self.assertFalse(phone.contract("low", "PerfTraverse")["validation_course"])
+        self.assertEqual(report["incomplete_counters"], ["draw_calls", "tab_mib"])
+
     def timeline(self, times, growth=0):
         lines = ["elapsed_s,tab_mib,wasm_mib"]
         for t in times:

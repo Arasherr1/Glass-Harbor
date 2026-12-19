@@ -4,10 +4,11 @@ import { PhoneSession } from './session.mjs'
 import { requestPersistence, SaveBank } from './saves.mjs'
 
 // Adapter boundary for the version-matched Epic page. Does not start a game by itself.
-export function mountPhone({ input, card, spec, engine, warn, preferences = {}, sets, probe }) {
+export function mountPhone({ input, card, spec, engine, warn, preferences = {}, sets, probe, onPaused }) {
   if (spec.schema !== 1) throw new Error('Unsupported Glass Harbor control layout')
-  const bank = new SaveBank(bytes => engine.validateSave(bytes))
-  const files = savePanel({ bank, snapshot: () => engine.snapshot() })
+  const bank = new SaveBank(bytes => engine.validateSave(bytes), engine.format)
+  const files = savePanel({ bank, snapshot: () => engine.snapshot(),
+    restore: engine.restore ? bytes => engine.restore(bytes) : null })
   input.classList.add('gh-touch')
   card.classList.add('gh-status')
   input.inert = true
@@ -18,6 +19,7 @@ export function mountPhone({ input, card, spec, engine, warn, preferences = {}, 
     else engine.input(event)
   }, preferences)
   const adapter = {
+    loaderFocused: () => engine.loaderFocused?.(),
     unlockAudio: () => engine.unlockAudio(),
     begin: async options => {
       await engine.begin({ ...options, preferences: touch.prefs, saves: bank, requestPersistence })
@@ -41,7 +43,11 @@ export function mountPhone({ input, card, spec, engine, warn, preferences = {}, 
   }
   session = new PhoneSession({
     engine: adapter, card, bank, bounds: () => boundsFor(input, spec).error,
-    warn, tier: preferences.tier, sets, probe, onPaused: files.attach,
+    warn, tier: preferences.tier, sets, probe,
+    onPaused(element) {
+      files.attach(element)
+      onPaused?.(element)
+    },
   })
   const insets = new ResizeObserver(() => session.fit())
   insets.observe(input)

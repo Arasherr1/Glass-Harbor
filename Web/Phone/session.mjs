@@ -4,6 +4,9 @@ export const notices = {
   expand: ['Make room for the controls', 'Expand the landscape view or close the browser toolbar.'],
   ready: ['Glass Harbor', 'Tap to begin. Sound starts with your tap.'],
   loading: ['Entering Halcyon Reach', 'Keep this tab open and hold the phone in landscape.'],
+  high: ['Preparing the quay', 'Checking high tide. Keep the phone in landscape.'],
+  low: ['Preparing the quay', 'Checking low tide. Keep the phone in landscape.'],
+  shaders: ['Preparing graphics', 'Waiting for the current pipeline jobs to finish.'],
   slow: ['Still loading', 'The first visit can take longer. Wait here or reload the page.'],
   interrupted: ['Loading stopped', 'The view changed or the tab went into the background. Return to landscape and reload.'],
   resume: ['Game paused', 'Tap to resume the game and sound.'],
@@ -27,10 +30,11 @@ export async function capabilities({ secure = globalThis.isSecureContext, gpu = 
   try { adapter = await gpu.requestAdapter() } catch { return { error: 'adapter' } }
   if (!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter) return { error: 'adapter' }
   const preference = mobile ? ['astc', 'bc'] : ['bc', 'astc']
-  const texture = preference.find(set => sets.includes(set) && adapter.features.has('texture-compression-' + set))
-  if (!texture) return { error: 'texture' }
+  const supported = preference.filter(set => adapter.features.has('texture-compression-' + set))
+  const texture = supported.find(set => sets.includes(set))
+  if (!texture) return { supported, error: 'texture' }
   // Keep Epic's compatibility test as the authority for all other required features.
-  return { texture, error: requireIsolation && !isolated ? 'isolation' : null }
+  return { texture, supported, error: requireIsolation && !isolated ? 'isolation' : null }
 }
 
 export function tierFor(choice, { deviceMemory, hardwareConcurrency } = navigator) {
@@ -83,7 +87,11 @@ export class PhoneSession {
     listen(document, 'visibilitychange', () => { if (document.hidden) pause() })
     listen(document, 'freeze', pause)
     listen(window, 'pagehide', pause)
-    listen(window, 'blur', pause)
+    listen(window, 'blur', () => {
+      // The player can focus Epic's same-origin Start button during a course boot.
+      if (this.state === 'loading' && this.engine.loaderFocused?.()) return
+      pause()
+    })
     const reportMemory = event => {
       if (faultKind(event.reason ?? event.error ?? event.message) === 'memory') this.stop('memory')
     }
@@ -118,12 +126,16 @@ export class PhoneSession {
   async start(choice) {
     if (this.state !== 'idle' || this.bounds() || document.hidden) return this.fit()
     this.state = 'loading'
+    this.started = performance.now()
     tabValue(STARTED, '1')
     tabValue(NEXT_TIER, null)
     statusCard(this.card, 'loading')
     this.attempt = new AbortController()
     this.timeout = setTimeout(() => {
-      if (this.state === 'loading') statusCard(this.card, 'slow', 'Reload', () => location.reload())
+      if (this.state === 'loading') {
+        this.showingRetry = true
+        statusCard(this.card, 'slow', 'Reload', () => location.reload())
+      }
     }, 90000)
     try {
       // Unlock from the actual touch event before any asynchronous probe.
@@ -141,13 +153,26 @@ export class PhoneSession {
       }
       if (this.state !== 'loading') return
       const tier = tierFor(choice)
-      await this.engine.begin({ tier, texture: result.texture, save, signal: this.attempt.signal,
+      await this.engine.begin({ tier, choice, texture: result.texture, save, signal: this.attempt.signal,
+        progress: (phase, pending) => {
+          if (this.state !== 'loading' || this.showingRetry) return
+          if (phase !== this.phase) {
+            this.phase = phase
+            statusCard(this.card, ['loading','high','low','shaders'][phase])
+          }
+          if (phase === 3 && pending !== this.remaining) {
+            this.remaining = pending
+            this.card.querySelector('p').textContent = pending ? pending + ' pipeline jobs pending.' : 'Finishing checks.'
+          }
+        },
         onError: error => this.stop(faultKind(error)), onDevice: device => this.watchDevice(device),
+        onRestoreRejected: () => { this.blockAutoWrite = true },
         onInterruption: () => this.pause(), checkpoint: name => this.persist(name) })
       if (this.state !== 'loading') return
       clearTimeout(this.timeout)
       tabValue(STARTED, null)
       this.state = 'running'
+      this.readyAt = performance.now()
       this.card.hidden = true
       this.timer = setInterval(() => this.persist(), 15000)
       if (document.hidden || this.bounds()) this.pause()

@@ -8,7 +8,7 @@
   user-select: none;
   -webkit-touch-callout: none;
   --line: #e8fffa93;
-  --glow: #72f9e2;
+  --glow: var(--gh-mint, #72f9e2);
   --bg: #07171ee0;
 }
 .gh-touch .touch {
@@ -105,7 +105,7 @@
   box-sizing: border-box;
   color: #f4faf6;
   background: #04151df7;
-  font: 500 16px/1.4 system-ui, sans-serif;
+  font: 500 var(--gh-menu, 16px)/1.35 system-ui, sans-serif;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -124,7 +124,7 @@
 }
 .gh-status :is(h2,p), .gh-files :is(h2,p) { max-width: 42ch; margin: 0; }
 .gh-status button, .gh-files :is(button,select,a) {
-  font: 600 16px/1.3 system-ui, sans-serif;
+  font: 600 var(--gh-menu, 16px)/1.3 system-ui, sans-serif;
   min-height: 48px;
   min-width: 56px;
   border: 1px solid #51727c;
@@ -136,7 +136,7 @@
   touch-action: manipulation;
 }
 .gh-status button { width: min(220px, 100%) }
-.gh-status button:first-of-type, .gh-files a { color: #021016; background: #79ffdc }
+.gh-status button:first-of-type, .gh-files a { color: #021016; background: var(--gh-mint,#79ffdc) }
 dialog.gh-files {
   width: min(420px, 90vw);
   max-width: calc(100vw - 24px - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
@@ -154,8 +154,11 @@ dialog.gh-files {
   gap: 8px;
   margin-bottom: 10px;
 }
-.gh-files header { position: sticky; top: 0; padding: 6px 0; background: #04151d }
-.gh-files label { margin-top: 8px }
+.gh-files header { position: sticky; top: 0; padding: 6px 0; background: #04151d; z-index:1 }
+.gh-files header h2 { font-size:clamp(21px,1.25em,28px); line-height:1.1; flex:1 }
+.gh-files label { margin-top: 8px; min-height:48px }
+.gh-files select { max-width:100% }
+.gh-files p[role="status"] { overflow-wrap:anywhere }
 .gh-options button { flex: 1 1 150px }
 .gh-files a:not([hidden]) { display: block; text-align: center; margin-bottom: 8px }
 .gh-files button:disabled { opacity: .6 }

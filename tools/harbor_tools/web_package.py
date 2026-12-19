@@ -24,7 +24,8 @@ R2_STAGED_BYTES = 8_000_000_000
 RANGED = (".ucas", ".utoc", ".pak")
 CONTROL = ("_headers", "_redirects")
 ENCODINGS = {".br": "br", ".gz": "gzip"}
-MIME = {".wasm": "application/wasm", ".js": "text/javascript", ".json": "application/json",
+MIME = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript",
+        ".json": "application/json",
         **{ext: "application/octet-stream" for ext in RANGED}}
 
 
@@ -127,10 +128,13 @@ def _kind(name):
 
 
 def _private(name):
-    parts = name.lower().split("/")
+    normalized = name.lower()
+    if Path(normalized).suffix in ENCODINGS:
+        normalized = normalized.rsplit(".", 1)[0]
+    parts = normalized.split("/")
     return (any(x in (".git", "wasm-debug", "node_modules") for x in parts)
             or parts[-1].startswith(".env") or parts[-1] in ("rclone.conf", "_worker.js")
-            or name.lower().endswith((".symbols", ".pdb", ".pem", ".key", ".uproject", ".map")))
+            or normalized.endswith((".symbols", ".pdb", ".pem", ".key", ".uproject", ".map")))
 
 
 def _check_pages(folder, errors):
@@ -188,6 +192,7 @@ def _r2_plan(folder, routes, errors):
     missing = sorted(set(files) ^ set(cfg))
     if missing:
         errors.append("R2 inventory mismatch: " + ", ".join(missing[:10]))
+    variants = set()
     for name, size in files.items():
         if name not in cfg:
             continue
@@ -209,6 +214,8 @@ def _r2_plan(folder, routes, errors):
             errors.append(f"{name}: invalid encoding, ranged objects require identity bytes")
         if kind in RANGED and obj.get("range") is not True:
             errors.append(f"{name}: require raw 206 byte ranges")
+        if kind in (".ucas", ".pak") and lane != "common" and size:
+            variants.add(lane)
         if obj.get("range") and enc:
             errors.append(f"{name}: do not compress byte ranges")
         # Count the entire encoded object the first time it appears, even for partial reads.
@@ -223,19 +230,25 @@ def _r2_plan(folder, routes, errors):
     size = sum(files.values())
     if size > R2_STAGED_BYTES:
         errors.append(f"R2: {size} staged bytes exceed planning allowance {R2_STAGED_BYTES}")
-    return {"files": len(files), "bytes": size}
+    return {"files": len(files), "bytes": size, "declared_texture_variants": sorted(variants)}
 
 
 def _stock_headers(files, rules, errors):
     """Check the entry URL and every same-origin payload, including worker dependencies."""
     if not files.get("index.html"):
         errors.append("Missing or empty index.html")
-    for name in ("", *files):
+    entries = {"", "index.html", "sw.js"}
+    # Pages redirects .html paths to their extensionless forms.
+    if "phone.html" in files:
+        entries.update(("phone", "phone.html"))
+        if not files["phone.html"]:
+            errors.append("Empty phone entry")
+    for name in sorted(set(files) | (entries - {"sw.js"})):
         if name in CONTROL:
             continue
         route = "/" + name
         headers = effective(rules, route)
-        if name in ("", "index.html", "sw.js"):
+        if name in entries:
             for key, value in (("cross-origin-opener-policy", "same-origin"),
                                ("cross-origin-embedder-policy", "require-corp")):
                 if headers.get(key) != [value]:
@@ -252,9 +265,11 @@ def _stock_headers(files, rules, errors):
             errors.append(f"{route}: revalidate engine files with Cache-Control: no-cache")
         if name and _kind(name)[0] == ".wasm" and not files[name]:
             errors.append(f"{route}: empty startup Wasm")
+        if name and _kind(name)[0] == ".mjs" and headers.get("content-type") != ["text/javascript"]:
+            errors.append(f"{route}: require Content-Type: text/javascript for ES modules")
 
 
-def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False):
+def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False, phone=False):
     if type(budget_bytes) is not int or budget_bytes <= 0:
         raise ValueError("Initial download budget must be positive")
     folder = Path(folder)
@@ -270,6 +285,11 @@ def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False):
         if p == q or p in q.parents or q in p.parents:
             raise ValueError("Stage R2 and Pages in separate trees")
         inventory = _r2_plan(r2, routes, errors)
+    if phone:
+        stock = True
+        for lane in routes:
+            if not inventory or lane not in inventory["declared_texture_variants"]:
+                errors.append(f"{lane}: no dedicated .ucas or .pak payload in the R2 plan")
     if stock:
         _stock_headers(files, rules, errors)
     for variant, route in routes.items():

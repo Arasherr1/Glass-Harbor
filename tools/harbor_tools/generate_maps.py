@@ -32,7 +32,9 @@ def build_map(path, layout, meshes):
     if not levels.new_level(path, False):
         raise RuntimeError(f"Could not create {path}")
     for shape in layout["shapes"]:
-        tags = ["GH_Crowd"] if shape["name"].startswith("Crowd_") else []
+        tags = list(shape.get("tags", []))
+        if shape["name"].startswith("Crowd_"):
+            tags.append("GH_Crowd")
         actor = spawn(actors, unreal.StaticMeshActor, shape["name"], shape["center"], tags=tags)
         component = actor.get_component_by_class(unreal.StaticMeshComponent)
         component.set_mobility(unreal.ComponentMobility.MOVABLE)
@@ -40,8 +42,11 @@ def build_map(path, layout, meshes):
         if not component.set_static_mesh(mesh) and component.get_editor_property("static_mesh") != mesh:
             raise RuntimeError(f"Mesh assignment failed for {shape['name']}")
         actor.set_actor_scale3d(vector(length/100 for length in shape["size"]))
-        component.set_collision_profile_name("BlockAll")
-        component.set_mobility(unreal.ComponentMobility.STATIC)
+        if shape.get("hidden"):
+            actor.set_actor_hidden_in_game(True)
+        component.set_collision_profile_name(shape.get("collision", "BlockAll"))
+        if not shape.get("movable"):
+            component.set_mobility(unreal.ComponentMobility.STATIC)
 
     spawn(actors, unreal.PlayerStart, "PlayerStart", layout["points"]["Start"])
     for key, point in layout["points"].items():
@@ -56,6 +61,8 @@ def build_map(path, layout, meshes):
     sun = spawn(actors, unreal.DirectionalLight, "Key", (0, 0, 1500), -62, 35)
     key = sun.get_component_by_class(unreal.DirectionalLightComponent)
     key.set_mobility(unreal.ComponentMobility.MOVABLE)
+    if "sun_shadows" in layout:
+        key.set_editor_property("cast_shadows", layout["sun_shadows"])
     key.set_intensity(3.0)
     for i, data in enumerate(layout["lights"]):
         lamp = spawn(actors, unreal.PointLight, f"Lamp_{i}", data["center"])
@@ -77,7 +84,12 @@ def main():
     job = json.loads((run / "maps.json").read_text(encoding="utf-8"))
     if Path(unreal.Paths.get_project_file_path()).stem != "GlassHarbor":
         raise RuntimeError("Unexpected project")
-    if job["root"] != "/Game/GH_TestMaps/" + run.name or not run.name.isalnum():
+    if job["root"] == "/Game/Phone/":
+        expected = run / "Project" / "GlassHarbor.uproject"
+        if (list(job["maps"]) != ["Quay"] or not expected.is_file() or
+                not expected.samefile(unreal.Paths.get_project_file_path())):
+            raise RuntimeError("Cookable phone course requires the isolated test project")
+    elif job["root"] != "/Game/GH_TestMaps/" + run.name or not run.name.isalnum():
         raise RuntimeError("Unexpected generated map directory")
     meshes = {name: unreal.load_asset(f"/Engine/BasicShapes/{name}.{name}")
               for name in ("Cube", "Cylinder", "Sphere")}
@@ -86,7 +98,7 @@ def main():
     for name, layout in job["maps"].items():
         if not name.isalnum():
             raise ValueError("Bad map identifier")
-        build_map(job["root"] + "/" + name, layout, meshes)
+        build_map(job["root"].rstrip("/") + "/" + name, layout, meshes)
     (run / "generated.json").write_text(json.dumps({
         "maps": list(job["maps"]), "root": job["root"],
         "engine": unreal.SystemLibrary.get_engine_version(),

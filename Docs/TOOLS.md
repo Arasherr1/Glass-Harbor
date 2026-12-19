@@ -23,13 +23,16 @@ These commands generate an offline control study, inspect a local staging tree o
 
 ```sh
 python3 -B tools/harbor.py phone-review
-python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --stock
+python3 -B tools/harbor.py phone-build --dry-run
+python3 -B tools/harbor.py phone-build --prepare
+python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --phone
 python3 -B tools/harbor.py perf PerfTraverse --device-profile phone --tier low --dry-run
 python3 -B tools/harbor.py perf PerfTraverse --device-profile phone --tier low --capture frames.csv --memory memory.csv
 ```
 
-- `phone-review` needs the LFS copy of Lantern Row. It writes `phone.html`, `touch.json` and three empty CSV worksheets in a fresh ignored run folder. See [how to test the study](MOBILE.md#control-study).
-- `web-check` needs a static directory. Use the optional `--r2` for a distinct staged object tree with a local inventory. Add `--stock` for the Epic template checks. See [header rules and the inventory format](MOBILE.md#check-a-package).
+- `phone-review` needs the LFS copy of Lantern Row. It writes `phone.html`, `touch.json` and three empty CSV worksheets in a fresh ignored run folder. The optional `--wasm-check` compiles a small embedded diagnostic with Emscripten 6.0.10. See [how to test the study](MOBILE.md#control-study).
+- `phone-build` with no mode inspects a supplied engine. `--dry-run` prints a plan and `--prepare` writes a disposable source project only. `--verify-sdk` and `--cook` require engine tools. Follow [the Quay guide](PHONE_BUILD.md) for exact commands, expected evidence and the limits of this diagnostic.
+- `web-check` needs a static directory. Use `--r2` for a distinct staged object tree with its local inventory. Add `--stock` for the Epic template checks or `--phone` for these checks plus separate BC and ASTC payloads in the R2 inventory. See [header rules and the inventory format](MOBILE.md#check-a-package).
 - `perf --device-profile phone` needs actual captured intervals and draw calls, plus whole-tab and Wasm readings. The dry run only prints the contract. See [sample formats and pass criteria](MOBILE.md#read-a-capture). A missing measurement or a failed threshold gives a nonzero exit. Desktop is still the default.
 
 ## Maps and cameras

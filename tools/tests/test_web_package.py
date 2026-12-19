@@ -130,7 +130,8 @@ class PackageTests(unittest.TestCase):
                 self.assertFalse(self.check()["ok"])
 
     def test_refuse_range_dependent_pages_and_debug_files(self):
-        for name in ("data.uCaS", "data.utoc", "pack.pak.br", "a.symbols", "_worker.js", ".env"):
+        for name in ("data.uCaS", "data.utoc", "pack.pak.br", "a.symbols", "_worker.js", ".env",
+                     "game.js.symbols.br", "game.map.gz", "debug.pdb.br"):
             path = self.root / name
             path.write_bytes(b"x")
             self.fail_on(name)
@@ -176,6 +177,43 @@ class PackageTests(unittest.TestCase):
         self.headers.write_text(STOCK + MIME)
         self.fail_on("empty index.html", stock=True)
         self.fail_on("empty startup Wasm", stock=True)
+
+    def test_phone_stock_requires_isolation_on_both_paths_and_module_mime(self):
+        (self.root / "game.wasm").write_bytes(WASM)
+        (self.root / "phone.html").write_text("course")
+        (self.root / "page.mjs").write_text("export default 1")
+        self.headers.write_text(STOCK + MIME)
+        self.fail_on("/page.mjs: require Content-Type", stock=True)
+        headers = STOCK + MIME + "/*.mjs\n  Content-Type: text/javascript\n"
+        for entry in ("/phone", "/phone.html"):
+            self.headers.write_text(headers + entry + "\n  ! Cross-Origin-Embedder-Policy")
+            self.fail_on(entry + ": require cross-origin-embedder-policy", stock=True)
+        self.headers.write_text(headers)
+        self.assertTrue(self.check(stock=True)["ok"])
+
+    def test_phone_cli_requires_both_content_variants(self):
+        self.headers.write_text(STOCK + MIME)
+        (self.root / "game.wasm").write_bytes(WASM)
+        self.fail_on("astc: no dedicated", phone=True)
+        common = {"type": "application/octet-stream", "start_reads": 1, "session_reads": 1, "range": True}
+        files = {"stock.ucas": {**common, "variant": "bc"}}
+        self.sparse("stock.ucas", 100, self.r2)
+        self.plan(files)
+        self.assertTrue(self.check(stock=True, r2=self.r2)["ok"])
+        self.fail_on("astc: no dedicated", phone=True, r2=self.r2)
+        self.sparse("phone.utoc", 100, self.r2)
+        files["phone.utoc"] = {**common, "variant": "astc"}
+        self.plan(files)
+        self.fail_on("astc: no dedicated", phone=True, r2=self.r2)
+        files["phone.ucas"] = {**common, "variant": "astc"}
+        self.sparse("phone.ucas", 100, self.r2)
+        self.plan(files)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            harbor.main(["web-check", str(self.root), "--r2", str(self.r2), "--phone"])
+        data = json.loads(output.getvalue())
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["r2_staging"]["declared_texture_variants"], ["astc", "bc"])
 
     def test_split_variants_use_larger_startup_and_shared_payload(self):
         common = {"type": "application/wasm", "encoding": "br", "variant": "common",

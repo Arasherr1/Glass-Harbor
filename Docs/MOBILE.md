@@ -1,16 +1,17 @@
 # Glass Harbor on phones
 
-**19 December 2026 • Owner approved the UE 5.9 web target. No game build has run on a phone.** See the [recorded decision](PROGRESS.md). Windows remains the primary release. The controls, graphics budgets and timing limits below are separate proposals for review. They have no effect on the PC project.
+**19 December 2026 • The owner approved the UE 5.9 web target, touch controls, both phone visual tiers and the phone timing goal.** See the [recorded decisions](PROGRESS.md). Windows remains the primary release. No game build has run on a phone. Memory, draw and transfer budgets are engineering limits to validate.
 
-[Try the control study](#control-study) · [Check a package](#check-a-package) · [Record a device run](#device-protocol) · [Read a capture](#read-a-capture)
+[Try the control study](#control-study) · [Build the Quay course](PHONE_BUILD.md) · [Check a package](#check-a-package) · [Record a device run](#device-protocol) · [Read a capture](#read-a-capture)
 
 ## State of the work
 
 | Evidence | What it establishes |
 | --- | --- |
 | Python and standalone C++ tests | Layout geometry, offline package checks, performance arithmetic and existing editor tooling can be checked without Unreal. |
-| Local Chromium and WebKit | A static study responds to touch. Browser storage and lifecycle tests use a simulated engine connection. These tests cannot establish Safari or Android game support. |
-| Missing | An installed engine revision, Wasm SDK verification, a Shipping cook, a playable level, the UE input and save adapter, actual WebGPU output, device timings, device comfort and Cloudflare responses. Nothing has been deployed. |
+| Local Chromium and WebKit | The study, controls, IndexedDB, backup, gyro math and recovery tests passed. Emscripten 6.0.10 compiled the shared C++ code to Wasm. A deterministic test driver exercised the actual JS/C++ bridge and CSV export with synthetic world, GPU and timing inputs. |
+| Ready for engine testing | The [isolated course](PHONE_BUILD.md) has an editor level recipe, UE character, game mode, input and save bindings, HUD, a local Shipping cook command and frame recorder. Only the source preparation and non-UE paths have run here. |
+| Unverified | The exact installed revision, Turnkey, engine compilation, level generation, Shipping cook, WebGPU rendering, game content, phone comfort and performance, and Cloudflare responses. No package or deployment exists. |
 
 The game will run locally in a browser as UE 5.9 WebAssembly with WebGPU. Pages serves a static loader. R2 Standard serves bulk files and range requests. There is one player, no account and no backend. All rendering, memory, battery use and heat belong to the player's device. Desktop browsers run the same web release with keyboard, mouse and controller routing. Keep touch off on desktop unless explicitly selected. A static control study must never be presented as the game.
 
@@ -18,21 +19,21 @@ The game will run locally in a browser as UE 5.9 WebAssembly with WebGPU. Pages 
 
 The baseline comes from [GDD sections 2, 4, 5, 6, 7 and 9](GDD.md), the [brief](BRIEF.md) and the [six art targets](ART_TARGETS.md). A phone budget is a test hypothesis, never a performance result.
 
-| Promise on Windows | Browser or phone constraint | Proposed handling |
+| Promise on Windows | Browser or phone constraint | Phone handling |
 | --- | --- | --- |
 | Two input families, remapping, dead zones, invert, adjustable aim assist and four hold or toggle actions | Thumbs cover the view. Two fingers cannot hold a stick and aim while tapping a third control. | Add a third input family for phones. Drag on Fire or Aim to steer. Offer latched aim and sprint. Preserve desktop bindings and controller prompts. |
 | HUD, compass, minimap, in-world scan, 80–150% UI, four subtitle sizes and up to four dialogue options | A landscape phone can have only 360 CSS px of height before the notch and browser bars. | Reserve the center, use paged selectors, respect physical insets and reflow text independently of rendering scale. |
 | Lumen, Nanite, virtual shadows, temporal upscaling, volumetric weather, heavy reflections | The web renderers have different features. Upscalers, HDR, refresh control and haptics depend on the browser and hardware. | Test mobile deferred on desktop web and mobile forward on phones. Do not offer ineffective toggles. Preserve the authored Windows targets. |
 | GTX 1660 Ti or RTX 2060 minimum, RTX 3060 recommended, 16 GB RAM and SSD at both tiers | A WebGPU adapter can expose different texture and memory capabilities. A phone shares memory between the CPU, browser and graphics. | Inspect the adapter and measure the whole tab on each supported device. Never convert the Windows hardware tiers directly into phone requirements. |
-| 1080p at 30–45 FPS on Low, 60 FPS on recommended Medium to High, p99 under 25 ms, no traversal hitch above 50 ms | A 30 FPS cap alone has a 33.33 ms frame interval. A warm phone may throttle. | Seek separate phone timing approval. Record mean, tail, 1% lows, hitches and thermal drift. Do not apply the proposed phone thresholds to PC. |
+| 1080p at 30–45 FPS on Low, 60 FPS on recommended Medium to High, p99 under 25 ms, no traversal hitch above 50 ms | A 30 FPS cap alone has a 33.33 ms frame interval. A warm phone may throttle. | Use the approved phone timing goal below. Record mean, tail, 1% lows, hitches and thermal drift. Preserve the PC thresholds. |
 | Under 5 GB packaged, under 20 seconds to load, 40 people at Perf Street, six combatants at Perf Combat and three traversal layers | A cold browser download, Wasm heap and whole-tab working set are three different limits. | Stream cells, keep one persistent world, cap initial transfer, test both tides and keep all six threats. Record cold and warm time independently. No promise of 20 seconds on a phone. |
 | Autosave, quicksave, three manual slots and a pre-choice checkpoint | Mobile OS eviction can terminate a tab without a final event. Browser data can disappear. | Persist snapshots while active, pause on interruptions, request storage persistence and offer local file backups. |
 
 ### Owner review
 
-The following choices can be accepted separately. None changes encounter logic, the ending gates, the number of quests or the approved PC shots.
+The owner approved all three choices separately on 19 December 2026. None changes encounter logic, the ending gates, the number of quests or the approved PC shots. The two physical test devices are the Galaxy S24 FE and an iPhone 15 Pro or newer.
 
-| Decision | Existing | Requested for phones |
+| Decision | Existing PC target | Approved for phones |
 | --- | --- | --- |
 | Touch | Keyboard/mouse and gamepad | Landscape touch with 112 px stick, 64 px trigger, at least 48 px targets and separate gear, hack and Lull layers |
 | Visual tier | 1920 × 1080, 40 people in Perf Street | Low up to 960 × 540 with 12 full crowd models, Medium up to 1280 × 720 with 20. Preserve all 40 gameplay identities. |
@@ -61,8 +62,8 @@ The [launch announcement][announcement] says source and C++ are required. The [p
 
 1. Record install type, engine version, patch, branch, changelist and compatible changelist from `Engine/Build/Build.version`. For a source checkout also record the revision. Capture the settings for Wasm and the actual compiler version. Keep local paths out of shared logs.
 2. Read `Engine/Platforms/Wasm/Docs`, exact-version release notes, known issues and hotfix notes. Update every row above with the outcome for that revision and a source or reproduction.
-3. On Windows use Visual Studio with the C++ workload, Git, Python 3 and the exact Emscripten SDK listed for that revision. The current guide requires **6.0.10** and `WASM_EMSDK_ROOT`. From the engine directory run `Engine\Build\BatchFiles\RunUAT.bat Turnkey -command=VerifySdk -platform=Wasm`. Expect `Status=Valid` and the matching SDK before cooking.
-4. In Project Settings set the actual game default map, Click startup, both rendering tiers, phone compatibility handling and single-threaded defaults. Keep all stock compatibility checks. A Shipping URL map argument cannot substitute for the default map. The current project has no playable map. Its uncooked editor fixtures cannot serve as this test.
+3. On Windows use Visual Studio with the C++ workload, Git, Python 3 and the exact Emscripten SDK listed for that revision. The current guide requires **6.0.10** and an activated `EMSDK` or `WASM_EMSDK_ROOT` override. From the engine directory run `Engine\Build\BatchFiles\RunUAT.bat Turnkey -command=VerifySdk -platform=Wasm`. Expect `Status=Valid` and the matching SDK before cooking.
+4. In Project Settings set the actual game default map, Click startup, both rendering tiers, phone compatibility handling and single-threaded defaults. Keep all stock compatibility checks. A Shipping URL map argument cannot substitute for the default map. The [course launcher](PHONE_BUILD.md) sets an isolated default map. The main project has no authored gameplay map yet. Its uncooked editor fixtures are separate.
 5. Use the guide's `BuildCookRun -platform=Wasm -clientconfig=Shipping` workflow. Stage a base BC cook and a separate `-cookflavor=ASTC` cook. Package the base with `-WasmAddTextureSet=<ASTC stage>\Wasm_ASTC`. Verify the actual paths against the installed guide. Keep `Wasm-Debug`, symbols and deployment helpers out of the static trees.
 6. Verify `?compat=1`, `?debug=1`, the default map and the `UE_RUN READY` or `UE_RUN ERROR` console signal locally. The loader's `?sw=0` disables its cache for a diagnostic run. Use a fresh browser profile for cold tests that should populate a warm cache.
 
@@ -83,19 +84,24 @@ From the checkout root run the following command with Python 3.10 or later and t
 python3 -B tools/harbor.py phone-review
 ```
 
-The printed `Saved/HarborTests/<id>/` folder contains a self-contained `phone.html` and `touch.json`. Open the HTML in a browser, turn sideways and use Menu. It shows a **still** of Lantern Row with illustrative numbers and four sample dialogue choices. Move the stick, swipe, tap Halo and select a hack. The label at the top confirms the action. No gun fires, no enemy moves and no UE content loads. The study stores only layout preferences and can export or import them. Under **Device checks**, tap **Check WebGPU** or **Play a tone**. A working adapter here cannot establish compatibility with the cooked shaders, loader or game.
+The printed `Saved/HarborTests/<id>/` folder contains a self-contained `phone.html`, `touch.json` and three CSV templates. Open the HTML in a browser, turn sideways and use Menu. It shows a **still** of Lantern Row with illustrative numbers and four sample dialogue choices. Move the stick, swipe, tap Halo and select a hack. The label at the top confirms the action. No gun fires, no enemy moves and no UE content loads. The study stores layout preferences locally and can export or import them.
+
+1. In **Layout & text**, try mirroring, 80–150% UI scale, the three alternate marker palettes, high contrast, four subtitle sizes and right-to-left menus. The layout test uses English labels. The selected hand, button size and subtitle size are independent.
+2. In **Device checks**, tap **Check WebGPU**, **Play a tone** and optionally **Enable gyro look**. Resume the image to check tilt feedback. Permission is per visit. Swipe remains available. Gyro listening alone does not prove the phone delivered samples.
+3. To include **Test Wasm logic**, build the study with `python3 -B tools/harbor.py phone-review --wasm-check` while Emscripten 6.0.10 is active. This tiny embedded [diagnostic](../tools/tests/phone_check.cpp) checks the shared fire, scale, hack, restore, resume and tide logic. It cannot establish compatibility with UE, shaders, the 3D map or the loader.
+4. Tap **Download device check** after the checks. `GlassHarbor-device.json` records the viewport, usable area, four insets, DPR, reported texture features or failure, isolation, selected layout and diagnostic results. Unrun checks stay null. The report contains no user-agent string, save data or sensor samples. Enter model, OS, browser version, sound heard and physical observations separately in `device-log.csv`.
 
 For the Galaxy S24 FE, use normal Chrome. If a local file viewer blocks scripts or secure APIs, use the USB procedure below. This is local testing with no external publication.
 
-1. On the computer, open a terminal in that generated folder only. Run `python3 -m http.server 8080 --bind 127.0.0.1` or `py -3 -m http.server 8080 --bind 127.0.0.1`. Do not serve the repository.
-2. Connect the phone by USB. In Android Developer options enable USB debugging, authorize your own computer, then open [Chrome remote devices][chrome-debug] on the computer. Under **Port forwarding**, forward phone port `8080` to `localhost:8080`.
-3. Open `http://localhost:8080/phone.html` in Chrome on the phone. Only loopback uses this local exception. A real phone build needs trusted HTTPS. Stop the local server, remove forwarding and turn off debugging after testing.
+1. On the computer, open a terminal in that generated folder only. Run `python3 -m http.server 8812 --bind 127.0.0.1` or `py -3 -m http.server 8812 --bind 127.0.0.1`. Do not serve the repository.
+2. Connect the phone by USB. In Android Developer options enable USB debugging, authorize your own computer, then open [Chrome remote devices][chrome-debug] on the computer. Under **Port forwarding**, forward phone port `8812` to `localhost:8812`.
+3. Open `http://localhost:8812/phone.html` in Chrome on the phone. Only loopback uses this local exception. A real phone build needs trusted HTTPS. Stop the local server, remove forwarding and turn off debugging after testing.
 
-### Touch map for review
+### Approved touch layout
 
 The [layout source](../tools/harbor_tools/touch.py) produces the same data used by [the browser controls](../Web/Phone/controls.mjs). One input event carries an action, a phase and optional axes. The gameplay adapter must resolve contextual actions, cooldowns, skill checks, weapon state and resource costs. No action may grant a locked ability.
 
-| Action | Touch proposal |
+| Action | Touch mapping |
 | --- | --- |
 | Walk, move, look | Drag the movement stick. A small displacement walks. Swipe the open area to look. Normalize deltas by view height. Configure dead zone, sensitivity and vertical inversion. |
 | Sprint, crouch and slide | Buttons above the stick. Sprint and crouch can each be held or toggled. Crouch during sprint requests a slide. The study starts with sprint, crouch and aim toggled by taps to leave both thumbs free for movement and steering. |
@@ -107,7 +113,7 @@ The [layout source](../tools/harbor_tools/touch.py) produces the same data used 
 | Halo and quickhacks | Tap Halo for the scan layer. Aim at a valid target and tap Surge for Overload (20), Blind (15) or Ping for Echo Ping (10). The study shows an example camera at 18 m and labels the three Bandwidth costs. Preserve 25 m range, sight, 1 s upload, interruption and Heat rules. Explain unavailable hacks with a shape and text. Support the tap assist. Back exits scan. |
 | Halo upgrades and Lull | Zoom and Heat (thermal) respect lease tiers. Lull opens Route (Murmur), Calm (Lullaby) and Wake. Show charges and Sync locks. |
 | Navigation and menu | Menu pauses. Provide Resume, journal, map with minimap and compass settings, saves and options. Put quicksave, load, three manual slots, export and import under Saves. Menu and dialogue are one-thumb lists with up to four answers and a fixed Back button. |
-| Comfort | Preserve all rebindings. Offer hold or toggle for sprint, crouch, aim and interaction. Optional gyro is off until explicitly enabled and permission is granted. Recenter on resume. A denial must leave swipe look functional. Gyro and haptics need device integration. |
+| Comfort | Preserve all rebindings. Offer hold or toggle for sprint, crouch, aim and interaction. Optional gyro is off until explicitly enabled. Reset deltas on resume. A denial leaves swipe look functional. Physical sensor direction and haptics still need hardware checks. |
 
 **Fit.** Use CSS pixels. Subtract all four `env(safe-area-inset-*)` values plus 8 px on each edge. Require at least 500 × 286 usable and landscape. Otherwise show a rotation or expand prompt. Recompute on resize and after rotation. The active stick and look region can remain captured through a layer switch. Release held actions on cancellation, pausing or loss of focus. Never map a translated text direction to a change in handedness.
 
@@ -127,7 +133,7 @@ Control centers stay within 180 px of their assigned lower corner along both axe
 - Preserve high contrast, alternate colors for all three color-vision modes, icon and shape cues for damage, alert direction and noise, the 70–110 FOV option, motion toggles, vibration scale where available, five mix controls, mono, Story, infinite Bandwidth and adjustable detection. These are integration requirements. The study exercises only the controls and preferences visible in its menu.
 - A/B test the reference's PC HUD limits (25% left, 15% right and top 10%) against the new thumb zones. Preserve the PC layouts independently. Capture at 80%, 100% and 150%, both hands, all subtitle sizes, daylight and indoor brightness.
 
-## Proposed rendering budgets
+## Phone rendering budgets
 
 These limits are for phone trials. [The budget data](../tools/harbor_tools/phone_perf.py) drives offline analysis. Nothing here changes Windows scalability.
 
@@ -149,15 +155,17 @@ These limits are for phone trials. [The budget data](../tools/harbor_tools/phone
 
 **Selection and thermal response.** Auto starts Low when hints are unavailable. The provisional selector tries Medium only with both ≥8 GiB device-memory hint and ≥8 reported logical processors. Both are coarse hints. First test the adapter, supported textures, viewport and Epic compatibility card. Expose Auto, Low and Medium plus a one-tap performance fallback to Low. Never infer model support from RAM. Keep manual choice across sessions, with an explicit recovery override after an out-of-memory error.
 
-**Dynamic scale proposal.** Start at the ceiling. Evaluate 2-second rolling windows after warm-up. Drop 5 percentage points after two windows above 33⅓ ms. Restore 5 points after ten windows below 30 ms, bounded by the chosen tier. Use workload time before the limiter for scale-up. If uncontrollable, prevalidate a few discrete screen percentages. Never change FOV or HUD scale. If three over-budget windows persist at the floor in Auto, select Low for the session. If Low still fails, report the actual numbers and tradeoffs for owner review.
+**Dynamic scale.** The course starts at the ceiling. Evaluate consecutive two-second windows after warm-up. Drop 5 percentage points after two windows above 33⅓ ms. Restore 5 points after ten on-time windows with mean estimated work below 30 ms. For this hint alone, subtract positive engine-reported [idle time](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FApp) shorter than the interval. Missing or unreliable idle data disables scale-up. The recording retains every full interval. Confirm that WebGPU honors `r.ScreenPercentage` and the requested cap. Measure actual internal pixels and GPU work independently. Never change FOV or HUD scale. If three late windows persist at the floor in Auto, select Low. If Low still fails, report measurements and tradeoffs for owner review.
 
 **First load.** Show staged progress for capability checks, data transfer, deserialization and shader or PSO warm-up. Prepare only the selected compression set, both tide surfaces, combat effects, first-use weapons and Halo paths. Use the installed build's supported PSO precache or render a bounded hidden warm-up set before control. Do not promise a PC PSO cache works on WebGPU. Defer the rest by cell. Inspect the first two playable minutes separately for hitches.
+
+**Course implementation.** The Quay uses eight hidden ticks for each water position, then waits for three consecutive quiet ticks from [`FShaderPipelineCache::NumPrecompilesRemaining`](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/RenderCore/FShaderPipelineCache/NumPrecompilesRemaining). The clock and controls stay off during the test. The counter only covers the current pipeline cache work. A zero value cannot establish asset coverage, successful compilation or hitch-free play. The full game's effects and materials have yet to be cooked.
 
 **Tides.** Keep the authored six-minute low and six-minute high phases. Stream deltas, prefetched before the switch, with shared geometry and pooled objects. Update waterline, tide HUD, route gates, NPC state, shock hazard and navigation together. Preserve scripted locks, sluice cooldown and a valid escape. Instrument both directions and check the peak with old and new resources present.
 
 ### Differences to check against the art targets
 
-| Approved shot | Proposed phone compromise | Must survive |
+| Approved shot | Phone difference to verify | Must survive |
 | --- | --- | --- |
 | 01 Lantern Row | Cheaper wet highlights, fewer rain layers, distant people simplified | Open quay, bridge gap, tide gauge, left stairs and the pink bar sign to the right |
 | 02 Kettle & Static | Baked kitchen light, simpler steam and stools | Oyelaran and Varga sightlines, Halo terminal, passable aisle |
@@ -193,7 +201,7 @@ Checked **19 December 2026**. Prompt 11W and `Docs/WEB_RELEASE.md` were absent f
 
 The [current packaging guide, section 6][package] requires **cross-origin isolation even on its stock page**. This differs from the prompt's assumption that a single-threaded page never needs those headers. Keep threading off. Validate `crossOriginIsolated` and the actual loader on the installed revision before relaxing anything.
 
-- Serve HTTPS. Apply `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to the root, `index.html` and `sw.js`. Apply `Cross-Origin-Resource-Policy: same-origin` on same-origin files. Verify the cleaned Pages URL as well as the entry file.
+- Serve HTTPS. Apply `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to the root, `index.html`, `sw.js` and both forms of any phone entry. Apply `Cross-Origin-Resource-Policy: same-origin` on same-origin files. Verify the cleaned Pages URL as well as the entry file.
 - For cross-origin [R2 CORS][cors], use the exact Pages origin, GET and HEAD, allow Range and any required conditional request headers, expose Content-Range, Content-Length, Accept-Ranges and ETag. Check the real CORS response and any preflight. Fetch in CORS mode without credentials. Do not use opaque cross-origin requests. A Pages header file cannot set R2 metadata.
 - [Wasm streaming][mime] needs `application/wasm`. Use `text/javascript` for JS, `application/json` for JSON and `application/octet-stream` for raw `.pak`, `.ucas` and `.utoc` objects. Prefer staged Brotli or gzip on **whole** module downloads when the loader supports them. Serve the original MIME and matching `Content-Encoding: br` or `gzip`. Check decoding exactly once. Keep manifests and fallbacks consistent.
 - [R2 supports Range on GetObject][s3]. Request a small known span at the beginning and in the middle. Verify status **206**, exact Content-Range, length and bytes against the raw file. Repeat cold and warm. Prevent on-the-fly compression, transformed bodies or a compressed 206. Check [range behavior][range] on the configured domain. Pages' static 200 fallback is unsuitable for these reads.
@@ -206,12 +214,14 @@ Run [the offline scanner](../tools/harbor_tools/web_package.py) against **separa
 ```sh
 python3 -B tools/harbor.py web-check Packaged/Web/Pages
 python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --stock
+python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --phone
 ```
 
-The first checks a static directory in isolation. The second adds bulk objects and stock loader checks. Exit 0 means only that the inspected local constraints passed. A nonzero exit or missing input blocks sign-off. No endpoint is contacted. The checker cannot validate an actual HTTP response, MIME inference, CORS, cache behavior, engine imports, contents of a compressed stream, downloaded object selection or real request count.
+The first checks a static directory in isolation. The second adds bulk objects and stock loader checks. The third adds phone requirements. Exit 0 means only that the inspected local constraints passed. A nonzero exit or missing input blocks sign-off. No endpoint is contacted. The checker cannot validate an actual HTTP response, MIME inference, CORS, cache behavior, engine imports, contents of a compressed stream, downloaded object selection or real request count.
 
 - Every regular file counts toward the conservative Pages count. All payload bytes count toward first load except `_headers` and `_redirects`. Every Wasm file, including staged `.wasm.br` or `.wasm.gz`, needs an applicable `application/wasm` rule. Encoded variants need their matching encoding. Include explicit rules even if a provider infers a MIME type. Use site-relative URL rules. The scanner rejects absolute-host patterns because the local directory has no hostname. Never stage private config, symbols or symlinks.
 - `--stock` checks entry, isolation and revalidation headers and the presence of a startup module on each texture path. The Pages example below reserves `/immutable/` for independent, content-hashed assets. The narrower rule first detaches the broader cache directive. The checker verifies the declared cache policy. Verify actual hash names and loader references separately. Add a dedicated encoding rule for compressed copies only if requested by the generated loader.
+- `--phone` includes `--stock` and requires a nonempty, separately declared `.ucas` or `.pak` in the R2 plan for **each** of BC and ASTC. A shared file or a table of contents alone cannot satisfy this staging policy. Confirm the real texture formats in the cook logs. Both modes check the module MIME for `.mjs` and the isolation rules for `/phone` and `/phone.html` when the latter is present.
 
 ```text
 /*
@@ -221,6 +231,12 @@ The first checks a static directory in isolation. The second adds bulk objects a
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 /index.html
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/phone
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/phone.html
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 /sw.js
@@ -262,7 +278,7 @@ Keep `r2-plan.json` at the root of the R2 **local staging tree only**. Do not up
 
 ## Storage, interruptions and recovery
 
-The [phone companion](../Web/Phone/README.md) defines the integration contract. Wire it into the pinned UE page only after review. No version-specific engine symbols are assumed. Its paused **Save files** panel provides manual and quick writes, persistence, export from live memory or a stored slot, and import to a manual slot. Applying that slot to the simulation requires the game loader. The separate control study backs up preferences only.
+The [phone companion](../Web/Phone/README.md) includes an adapter for the isolated Quay course. The paused **Save files** panel provides manual and quick writes, persistence, export from live memory or a stored slot, import to a manual slot and **Load on resume**. The course stores 21 bounded fields in a separate schema. The full game needs its own serializer. The control study backs up preferences only.
 
 1. On a deliberate tap unlock audio. Before fetching heavy content require landscape, a usable safe area, HTTPS, WebGPU, a compatible non-fallback adapter, suitable texture features and the loader's required isolation. Use Epic's compatibility test for the remaining version and device requirements. A missing adapter, unsupported GPU or texture, missing isolation, OOM or device loss gets a readable DOM card outside the render canvas.
 2. Keep a visible progress or recovery message. If loading is interrupted by rotation or a hidden tab, invalidate that boot and ask for an explicit reload in landscape. During play cancel captured inputs, stop audio, pause the simulation and snapshot on blur, hide, freeze, pagehide and interruption. Recompute safe areas and canvas coordinates, require a Resume tap and retry audio on that gesture. Report a denied audio resume without hiding the game.
@@ -273,7 +289,7 @@ The [phone companion](../Web/Phone/README.md) defines the integration contract. 
 
 ## Device protocol
 
-**Real results come from the owner.** Run the control study now if useful. Use the following procedure on the eventual **Shipping game** on each eligible device. Test unsupported hardware through the compatibility card and mark subsequent tasks inapplicable. Do not force GPU flags to make a device pass.
+**Real results come from the owner.** There are two physical phones in scope. Use the control study now, the [Quay rehearsal](PHONE_BUILD.md) after the first UE cook and the procedure below on the eventual **Shipping game**. Keep separate records for each. If either phone cannot start, record the reason and stop its game tests. Do not force GPU flags to make a device pass.
 
 ### Minimum matrix
 
@@ -281,9 +297,8 @@ The [phone companion](../Web/Phone/README.md) defines the integration contract. 
 | --- | --- | --- |
 | 1 • owner has this | Samsung Galaxy S24 FE | Record actual Android, One UI, Chrome version, WebGPU adapter and ASTC/BC features. Use stable Chrome ≥133. Try Auto, Low and Medium. Do not infer eligibility from the model. |
 | 2 • obtain or borrow | iPhone 15 Pro or newer | iOS 27 or later, current Safari. Check the selected texture set, both landscape directions, interruptions, cold and warm memory. |
-| 3 • comparison | Google Pixel 8a or comparable mid-range Android | Android 14 or later and updated Chrome ≥133. Exercise the ASTC path with lower thermal headroom. If resources are limited, use the S24 FE as the first Android and record the missing comparison. |
-| 4 • negative | An older Android with no usable WebGPU adapter, such as an Android 11 handset on stock Chrome | Confirm the missing capability first. Require a friendly reason and recovery before heavy downloads. An older phone supporting ASTC can still be eligible. Also check the BC-only failure with an ASTC-only adapter in a controlled fixture. |
-| Desktop regression | Windows PC, current Chrome and Edge | Confirm WebGPU, default mobile deferred and BC selection, mouse, keyboard and controller navigation. Rerun the independent native Windows criteria. |
+
+**Compatibility checks.** Exercise absent WebGPU, unavailable or fallback adapters, missing texture sets and memory failures in automated browser tests. These checks need no additional handsets. Keep the player-facing error screens. The results cover the tested paths only. Desktop regression remains separate on Windows with current Chrome and Edge, checking BC selection, mobile deferred rendering, mouse, keyboard and controller navigation.
 
 **Equipment.** Use a USB data cable, a development computer, the pinned Windows UE and SDK toolchain, Python 3.10+, the correct Shipping files and a trusted local HTTPS test origin or approved 11W test URL. For Android use [Chrome remote debugging][chrome-debug] and the Performance, Network, Application and Memory panels. For iPhone use a Mac with Safari's Develop menu and [Web Inspector][safari-debug] enabled on the iPhone. Use a thermometer at the same rear-case point on each run if available. A surface reading is not silicon temperature. Keep a stopwatch, fresh test browser profiles, Wi-Fi and a cellular connection with sufficient data. Use a consenting caller and three independent testers.
 
@@ -304,7 +319,7 @@ The [phone companion](../Web/Phone/README.md) defines the integration contract. 
 
 ## Read a capture
 
-The [phone profile](../tools/harbor_tools/phone_perf.py) is a recording analyzer. It never launches an editor process pretending to be a phone. The hardware measurements and UE frame exporter remain outstanding. Preserve the unmodified source trace beside each normalized CSV.
+The [phone profile](../tools/harbor_tools/phone_perf.py) analyzes supplied recordings. The [course recorder](../Web/Phone/recording.mjs) exports two CSV files. Its browser tests use synthetic input. A real UE trace and device measurements remain outstanding. Preserve the unmodified source trace beside each normalized CSV.
 
 ```sh
 python3 -B tools/harbor.py perf PerfTraverse --device-profile phone --tier low --dry-run
@@ -312,7 +327,7 @@ python3 -B tools/harbor.py perf PerfTraverse --device-profile phone --tier low -
 python3 -B tools/harbor.py summarize combined.csv --device-profile phone --tier medium
 ```
 
-- Use `PerfStreet`, `PerfCombat` or `PerfTraverse`. The phone profile defaults to Low. An explicit `--frames N` checks the row count. Desktop commands retain their existing behavior.
+- Use `PerfStreet`, `PerfCombat` or `PerfTraverse` for actual scenes. Label the practice level `PhoneQuay`. It sets `validation_course: true`. The phone profile defaults to Low. An explicit `--frames N` checks the row count. Desktop commands retain their existing behavior.
 - Use `frame_ms,draw_calls` in chronological order and a separate `elapsed_s,tab_mib,wasm_mib` with timestamps from the same recording. Start near zero. Keep gaps including the start and end at most 60 seconds. Alternatively supply one `frame_ms,draw_calls,tab_mib,wasm_mib` row per frame. Do not combine both memory sources. Record JS heap, textures and thermal readings separately on the worksheet.
 - The legacy five-column desktop format can supply interval and draw fields, but cannot substitute for tab or linear-memory readings. Missing, blank or zero hardware samples never produce a pass. Do not invent draw calls from FPS, infer tab usage from Wasm or interpolate missing readings.
 - Average FPS is 1,000 divided by the mean frame interval in milliseconds. 1% low is 1,000 divided by the mean duration of the slowest ceiling of N/100 frames. P99 uses nearest rank. Report both draw and memory peaks. For recordings of at least ten minutes, compare memory medians during seconds 120–180 with the closing minute. Compare the same route phase manually as well.
@@ -331,6 +346,12 @@ Optional browser checks require Python Playwright and its Chromium and WebKit bi
 ```sh
 python3 -B tools/tests/browser_phone.py --browser chromium
 python3 -B tools/tests/browser_phone.py --browser webkit
+```
+
+With Emscripten 6.0.10 active, add `--wasm-check` to each browser command to exercise the embedded diagnostic. For a separate check of the live C++ packet exchange, run the following command. It compiles a temporary test driver with `MEMORY64=2` and supplies synthetic distances, timing, pipeline counts, draw calls and a compatible adapter. It never adds the driver to a game stage.
+
+```sh
+python3 -B tools/tests/browser_course.py --browser both
 ```
 
 Use `--executable <path>` with a compatible local Chromium if needed. Browser engine emulation cannot certify mobile hardware, an actual iOS WebKit version, downloads from a deployed origin or UE runtime support.

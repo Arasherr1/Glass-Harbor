@@ -12,9 +12,12 @@ const nameOf = key => fullNames[key] || spec.labels[key] || key
 const number = n => Math.round(n * 100)
 const defaultText = 'Move, swipe or tap a control'
 let clear, selected = 'main', generation = 0
-let lastSound, audio
+let lastSound, audio, adapterResult, logicResult
 const held = new Set()
 const controls = new TouchDeck(deck, spec, event => receive(event), settings)
+const gyro = new MotionLook((x,y) => receive({ action:'look', phase:'move',
+  x:x * settings.sensitivity, y:y * settings.sensitivity * (settings.invertY ? -1 : 1) }),
+  () => sheet.hidden && gate.hidden && !document.hidden)
 function tell(message, timeout=1600) {
   signal.textContent = message
   clearTimeout(clear)
@@ -48,6 +51,8 @@ function fit() {
   frame.classList.toggle('mirror', settings.left)
   frame.classList.toggle('help', settings.zones)
   const blocked = controls.render()
+  appearance(frame, settings, boundsFor(deck,spec))
+  if (!sheet.hidden && selected === 'device') updateReport()
   if (blocked) { statusCard(gate, blocked); return }
   gate.hidden = true
   const look = deck.querySelector('.touch-look')
@@ -61,11 +66,13 @@ function fit() {
   signal.style.maxWidth = look.offsetWidth + 'px'
 }
 const bytesOf = prefs => new TextEncoder().encode(JSON.stringify(prefs))
+const readLayout = bytes => ({uiScale:1,vision:'standard',...JSON.parse(new TextDecoder().decode(bytes))})
 function isLayout(bytes) {
   try {
-    const p = JSON.parse(new TextDecoder().decode(bytes))
+    const p = readLayout(bytes)
     return Object.keys(p).length === Object.keys(settings).length &&
       ['auto', 'low', 'medium'].includes(p.tier) &&
+      Object.hasOwn(palettes,p.vision) && p.uiScale >= .8 && p.uiScale <= 1.5 &&
       Object.keys(settings).every(k => Object.hasOwn(p, k) && typeof p[k] === typeof settings[k]) &&
       Object.hasOwn(spec.sizes, p.size) && Array.isArray(p.toggles) &&
       p.toggles.every(x => spec.toggles.includes(x)) && p.opacity >= .5 && p.opacity <= 1 &&
@@ -102,6 +109,8 @@ function sections() {
       '<p class="note">This is a touch rehearsal on a static image. It does not load Unreal or measure game performance.</p>'],
     fit: ['Layout & text', option('left', 'Left-handed') +
       combo('size','Button size',[['compact','Compact'],['regular','Regular'],['large','Large']]) +
+      range('uiScale','UI scale',.8,1.5) +
+      combo('vision','Marker colors',Object.keys(palettes).map(k=>[k,k[0].toUpperCase()+k.slice(1)])) +
       range('opacity', 'Button opacity',.5,1) + combo('subtitles','Subtitles',spec.subtitles.map((v,i)=>[i, v+' px'])) +
       range('subtitleOpacity','Subtitle background',0,1) + option('labels','Show labels') +
       option('highContrast','High contrast') + option('zones','Show look area') +
@@ -110,16 +119,19 @@ function sections() {
       range('deadZone','Stick dead zone',0,.4) + range('assist','Aim assist',0,1) + option('invertY','Invert vertical look') +
       '<h3>Toggle instead of hold</h3>' + spec.toggles.map(key =>
         `<label>${nameOf(key)}<input data-toggle="${key}" type="checkbox" ${settings.toggles.includes(key)?'checked':''}></label>`).join('') +
-      '<p class="note">Aim assist is a proposed engine setting. This study records its value only.</p>'],
+      '<p class="note">The study stores the assist value. Try it against the camera in the Unreal course.</p>'],
     learn: ['Try the controls', '<ul><li>Drag the stick and swipe the center at the same time. Small stick movements walk.</li>' +
       '<li>Drag on Fire or Aim to turn. Sprint and crouch sit above the stick.</li>' +
       '<li>Tap Gear to select a weapon or ammo. Tap Blade to equip the Arc-blade.</li>' +
       '<li>Halo previews a camera 18 m away. Each hack shows its Bandwidth cost. Surge is Overload, Ping is Echo Ping and Heat is thermal vision.</li>' +
       '<li>Lull opens Murmur, Lullaby and Wake. Tap Back to close a deck.</li></ul>'],
     device: ['Device checks', '<p id="report"></p>' +
-      combo('tier','Trial preference',[['auto','Auto'],['low','Low'],['medium','Medium']]) +
-      '<p class="note">Stored for review only. This image has no live 3D rendering.</p>' + action('check', 'Check WebGPU') +
-      action('audio','Play a tone') + '<p id="test-result" role="status">Hardware tests run on this device only. This study never requests a full GPU device or connects to a server.</p>'],
+      combo('tier','Graphics preference',[['auto','Auto'],['low','Low'],['medium','Medium']]) +
+      action('check', 'Check WebGPU') + (checkModule ? action('wasm','Test Wasm logic') : '') +
+      action('gyro', gyro.listeners ? 'Disable gyro look' : 'Enable gyro look') +
+      action('audio','Play a tone') + action('report','Download device check') +
+      '<p id="test-result" role="status">Run Check WebGPU before saving your report. It includes only study readings. Enter model, OS and browser separately in the log.</p>' +
+      '<p class="note">This static image has no live 3D rendering. The study never requests a full GPU device or connects to a server.</p>'],
     data: ['Layout backup', '<p>These files contain your control preferences only. No game progress is stored in this study.</p>' +
       action('keep','Request persistent storage') + action('export','Export layout') + action('import','Import layout') +
       '<input id="load" hidden type="file" accept=".json,application/json"><p role="status" id="test-result"></p>'],
@@ -135,17 +147,34 @@ function panel(key) {
   deck.inert = true
   sheet.innerHTML = `<section class="menu" dir="${settings.rtl?'rtl':'ltr'}"><header><div><small>Glass Harbor</small><h2>${title}</h2></div>
       ${action(key==='main'?'resume':'main',key==='main'?'Done':'Back')}</header><div class="scroll">${html}</div></section>`
-  if (key === 'device') {
-    const s = boundsFor(deck,spec)
-    const insets = [s.top, deck.clientWidth - s.width - s.left, deck.clientHeight - s.height - s.top, s.left]
-    sheet.querySelector('#report').textContent = [
-      `${deck.clientWidth} × ${deck.clientHeight} CSS px · DPR ${window.devicePixelRatio}`,
-      `Safe area ${s.width} × ${s.height} with margin`,
-      `Insets T/R/B/L  ${insets.map(x => x - spec.gutter).join(' / ')} px`,
-      `Auto estimate ${tierFor('auto')}`,
-    ].join('\n')
-  }
+  if (key === 'device') updateReport()
   if (key === 'data') sheet.querySelector('#test-result').textContent = saved ? 'Layout saved locally.' : 'Export a backup to keep your layout.'
+}
+function deviceReport() {
+  const s = boundsFor(deck,spec)
+  const width = deck.clientWidth, height = deck.clientHeight
+  const insets = [s.top, width - s.width - s.left, height - s.height - s.top, s.left]
+  return {
+    format:'glass-harbor-touch-study-v1', unrealTested:false,
+    viewportCss:[window.innerWidth,window.innerHeight], controlsCss:[width,height],
+    usableCss:[s.width,s.height], safeTrblCss:insets.map(x => x - spec.gutter), dpr:window.devicePixelRatio,
+    secure:!!globalThis.isSecureContext, isolated:!!globalThis.crossOriginIsolated,
+    webgpu:adapterResult ?? null, wasmLogic:logicResult ?? null, autoEstimate:tierFor('auto'), preference:settings.tier,
+    layout:{ size:settings.size, left:settings.left, rtl:settings.rtl, subtitlesPx:spec.subtitles[settings.subtitles],
+      markerColors:settings.vision, uiScalePct:number(settings.uiScale) },
+    gyroListening:!!gyro.listeners, toneContext:lastSound ?? null,
+  }
+}
+function updateReport() {
+  const d = deviceReport()
+  sheet.querySelector('#report').textContent = [
+    `${d.controlsCss.join(' × ')} CSS px · DPR ${d.dpr}`,
+    `Safe area ${d.usableCss.join(' × ')} with margin`,
+    `Insets T/R/B/L  ${d.safeTrblCss.join(' / ')} px`,
+    `Auto estimate ${d.autoEstimate}`,
+    d.webgpu ? d.webgpu.error ? notices[d.webgpu.error][0] : d.webgpu.supported.join(' + ').toUpperCase() : '',
+    d.wasmLogic ? 'Wasm logic · ' + d.wasmLogic : '',
+  ].filter(Boolean).join('\n')
 }
 function resume() {
   sheet.hidden = true
@@ -153,10 +182,10 @@ function resume() {
   fit()
   void storeFit()
 }
-function download(blob) {
+function download(blob, filename = 'GlassHarbor-layout.json') {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = 'GlassHarbor-layout.json'
+  a.download = filename
   document.body.append(a)
   a.click()
   a.remove()
@@ -168,7 +197,7 @@ sheet.addEventListener('input', event => {
   if (toggle) {
     configure('toggles', spec.toggles.filter(k => k === toggle ? el.checked : settings.toggles.includes(k)))
   } else if (key) {
-    configure(key, el.type === 'checkbox' ? el.checked : ['size','tier'].includes(key) ? el.value : Number(el.value))
+    configure(key, el.type === 'checkbox' ? el.checked : ['size','tier','vision'].includes(key) ? el.value : Number(el.value))
     if (el.type === 'range') el.nextElementSibling.textContent = number(settings[key]) + '%'
     if (key === 'rtl') sheet.querySelector('.menu').dir = el.checked ? 'rtl' : 'ltr'
   }
@@ -181,7 +210,7 @@ sheet.addEventListener('change', async event => {
     if (!isLayout(bytes)) throw new Error('Incompatible settings')
     if (!confirm('Replace your control preferences with this layout?')) return
     generation++
-    Object.assign(settings, JSON.parse(new TextDecoder().decode(bytes)))
+    Object.assign(settings, readLayout(bytes))
     await storeFit()
     fit()
     status.textContent = saved ? 'Layout restored.' : 'Layout applied for this visit.'
@@ -202,9 +231,32 @@ sheet.addEventListener('click', async event => {
       output.textContent = 'Backup prepared. Check Downloads.'
     } else if (key === 'import') sheet.querySelector('#load').click()
     else if (key === 'check') {
-      const result = await capabilities({requireIsolation:false})
+      const result = adapterResult = await capabilities({requireIsolation:false})
+      if (selected === 'device' && !sheet.hidden) updateReport()
       output.textContent = result.error ? notices[result.error].join(' ') :
-        `Adapter available · ${result.texture.toUpperCase()} supported. ${crossOriginIsolated ? 'Isolated.' : 'Unisolated study.'} Check the real UE loader separately.`
+        `Adapter available · ${result.supported.join(' + ').toUpperCase()} supported. ${globalThis.crossOriginIsolated ? 'Isolated.' : 'Unisolated study.'} Check the real UE loader separately.`
+    } else if (key === 'wasm' && checkModule) {
+      logicResult = 'unavailable'
+      try {
+        const bytes = Uint8Array.from(atob(checkModule), c => c.charCodeAt(0))
+        const {instance} = await WebAssembly.instantiate(bytes)
+        instance.exports._initialize()
+        const code = instance.exports.PhoneCheck()
+        logicResult = code === 0 ? 'passed' : 'failed at check ' + code
+      } catch { /* Report the failure locally without collecting device details. */ }
+      if (selected === 'device' && !sheet.hidden) updateReport()
+      output.textContent = 'Wasm logic ' + logicResult + '. This small course test runs without Unreal or graphics.'
+    } else if (key === 'gyro') {
+      if (gyro.listeners) gyro.disable()
+      else if (!await gyro.enable()) {
+        output.textContent = 'Gyro unavailable. Swipe to look.'
+        return
+      }
+      event.target.textContent = gyro.listeners ? 'Disable gyro look' : 'Enable gyro look'
+      output.textContent = gyro.listeners ? 'Return to the image and tilt the phone to try look input.' : 'Gyro is off.'
+    } else if (key === 'report') {
+      download(new Blob([JSON.stringify(deviceReport(),null,2)], {type:'application/json'}), 'GlassHarbor-device.json')
+      output.textContent = 'Device check prepared. Check Downloads.'
     } else if (key === 'audio') {
       audio ??= new AudioContext()
       await audio.resume()
@@ -221,6 +273,7 @@ sheet.addEventListener('click', async event => {
       output.textContent = 'Tone requested · Audio ' + lastSound
     } else panel(key)
   } catch (error) { if (output) output.textContent = error.message }
+  finally { if (key !== 'import') output?.scrollIntoView({block:'nearest'}) }
 })
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') sheet.hidden ? panel('main') : selected === 'main' ? resume() : panel('main')
@@ -244,7 +297,7 @@ tell(defaultText, 4500)
 bank.read('auto').then(value => {
   if (value && !generation) {
     saved = true
-    Object.assign(settings, JSON.parse(new TextDecoder().decode(value)))
+    Object.assign(settings, readLayout(value))
     fit()
   }
 }).catch(() => {})

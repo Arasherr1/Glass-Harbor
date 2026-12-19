@@ -27,7 +27,7 @@ main { display:grid;place-items:center }
   display:flex; align-items:start; justify-content:space-between; position:absolute; top:calc(var(--t) + 12px);
   right:calc(var(--r) + 77px); left:calc(var(--l) + 16px);
 }
-.identity { display:flex; align-items:center; gap:8px }
+.identity { font-size:14px; display:flex; align-items:center; gap:8px }
 .brand-icon { color:var(--mint);font:900 36px/.8 system-ui;transform:rotate(-9deg) }
 h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;letter-spacing:-.04em }
 .identity small {font-size:12px;letter-spacing:.12em; text-transform:uppercase;color:var(--mint)}
@@ -124,3 +124,24 @@ h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;le
 @media (min-height:600px) and (min-width:980px) {
   #canvas {width:min(96vw,190dvh,1240px);height:auto;aspect-ratio:2.05;box-shadow:0 0 0 1px #234852,0 16px 68px #000b;}
 }
+
+/* Game text scales independently of thumb reach, focus outlines and subtitle preferences. */
+#canvas { --mint:var(--gh-mint,#79ffdc); --gold:var(--gh-warm,#ffc28a) }
+#canvas .readouts,.weapons :is(small,span),.heading div,#signal {font-size:var(--gh-hud,15px)}
+#canvas .identity small {font-size:12px}
+#canvas .menu, #canvas .menu :is(p,li,label,button,select,output), #gate p {font-size:var(--gh-menu,17px)}
+#canvas .menu :is(label,header,button) {overflow-wrap:anywhere}
+#canvas .menu label {flex-wrap:wrap}
+#canvas .menu label span {min-width:40%}
+#canvas .menu header small {letter-spacing:.05em}
+#canvas .menu .note {font-size:max(14px,calc(var(--gh-menu,17px) - 2px))}
+#canvas .menu select {max-width:100%}
+.gh-tight .heading i {width:16px}
+.gh-tight .heading em,.gh-tight .identity .brand-icon,.gh-tight .weapons span {display:none}
+.gh-tight .heading div {padding:3px 5px}
+.gh-tight .vitals {gap:5px;padding:4px 6px;top:calc(var(--t) + 73px)}
+.gh-tight .weapons {gap:2px}
+.gh-tight .weapons b {font-size:24px}
+#canvas.gh-tight #signal {top:calc(var(--t) + 112px);font-size:min(var(--gh-hud,15px),17px);padding:4px 6px}
+.gh-strong .shade {background:linear-gradient(180deg,#011018 0%,#00121b99 20%,transparent 45%,#01101880 70%,#011018 100%)}
+.gh-strong :is(.vitals,.identity,.weapons,.heading,.heading div) {background:#04151d}

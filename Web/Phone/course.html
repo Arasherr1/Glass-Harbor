@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#061620">
+<title>Glass Harbor · Phone course</title>
+<link rel="stylesheet" href="./phone/controls.css">
+<link rel="stylesheet" href="./phone/course.css">
+</head>
+<body>
+<main id="course">
+  <div id="stage"></div>
+  <section class="hud" hidden aria-label="Course status">
+    <div id="vitals"></div><div id="tide"></div><div id="weapon"></div>
+    <span class="reticle"></span>
+    <div id="target"></div><div id="hint" role="status"></div>
+  </section>
+  <div id="actions" aria-label="Phone controls"></div>
+  <section id="status" class="gh-status">
+    <h2>Glass Harbor</h2>
+    <p>Preparing phone controls. Open this page from the local UE test server with JavaScript enabled.</p>
+  </section>
+  <aside id="warning" hidden role="alert"></aside>
+  <dialog id="choice" class="gh-files">
+    <header><h2>Quay dispatcher</h2></header>
+    <p>Which check will you try next?</p>
+    <div class="gh-options"></div>
+  </dialog>
+  <dialog id="settings" class="gh-files">
+    <header><h2>Phone options</h2><button id="back">Back</button></header>
+    <label>Graphics <select id="tier"><option value="auto">Auto</option><option value="low">Phone Low</option><option value="medium">Phone Medium</option></select></label>
+    <label>Button size <select id="size"><option value="regular">Regular</option><option value="compact">Compact</option><option value="large">Large</option></select></label>
+    <label>UI scale <input type="range" min=".8" max="1.5" step=".05" id="uiScale"><output for="uiScale"></output></label>
+    <label>Marker colors <select id="vision"><option value="standard">Standard</option><option value="protanopia">Protanopia</option><option value="deuteranopia">Deuteranopia</option><option value="tritanopia">Tritanopia</option></select></label>
+    <label>Field of view <input type="range" min="70" max="110" step="1" id="fov"><output for="fov"></output></label>
+    <label>Left-handed <input id="left" type="checkbox"></label>
+    <label>Invert vertical look <input id="invertY" type="checkbox"></label>
+    <label>High contrast <input id="highContrast" type="checkbox"></label>
+    <label>Button labels <input id="labels" type="checkbox"></label>
+    <label>Opacity <input type="range" min=".5" max="1" step=".05" id="opacity"></label>
+    <label>Sensitivity <input type="range" min=".4" max="2" step=".05" id="sensitivity"></label>
+    <label>Aim assist <input type="range" min="0" max="1" step=".05" id="assist"></label>
+    <label>Stick dead zone <input type="range" min="0" max=".4" step=".02" id="deadZone"></label>
+    <label>Subtitle size <select id="subtitles"></select></label>
+    <label>Subtitle backing <input type="range" min="0" max="1" step=".05" id="subtitleOpacity"></label>
+    <label>Course sounds <input id="sounds" type="checkbox"></label>
+    <button id="gyro">Enable gyro look</button><p id="motion-state" role="status"></p>
+    <h3>Tap to toggle</h3><div id="toggles"></div>
+    <h3>Frame recording</h3><p id="report"></p>
+    <div class="gh-options" id="files"></div>
+    <p>Recording begins on Resume and stops when paused. Add whole-tab memory from the device inspector separately.</p>
+    <button id="record">Record on resume</button>
+  </dialog>
+</main>
+<script type="module" src="./phone/page.mjs"></script>
+</body>
+</html>

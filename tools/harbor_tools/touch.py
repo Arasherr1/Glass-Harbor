@@ -1,4 +1,4 @@
-"""Proposed landscape geometry in CSS pixels. The review UI consumes these same anchors."""
+"""Approved landscape geometry in CSS pixels. The review UI consumes these same anchors."""
 
 from dataclasses import dataclass
 

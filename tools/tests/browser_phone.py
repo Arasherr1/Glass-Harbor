@@ -1,6 +1,7 @@
 """Optional Playwright checks for the static touch study and a stub UE adapter. No game or GPU."""
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -15,7 +16,7 @@ const events = []
 const send = controls.send
 controls.send = (...args) => { events.push(args); send(...args) }
 window.study = { events, controls, frame, fit, settings, deck, sheet, boundsFor, spec,
-  PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capabilities, tierFor }
+  PhoneSession, SaveBank, readFile, exportFile, requestPersistence, capabilities, tierFor, MotionLook }
 """
 
 
@@ -62,10 +63,30 @@ def tap(page, css):
     page.locator(css).tap()
 
 
-def touch_flow(page):
+def readability(page, course=False):
+    check = Path(__file__).with_name("phone_readability.mjs").read_text(encoding="utf-8")
+    errors = {}
+    count = 0
+    for w, h in touch.VIEWPORTS:
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_function("w => innerWidth === w", arg=w)
+        result = page.evaluate(check, {"cuts": touch.INSETS, "course": course})
+        if result["errors"]:
+            errors[w] = result["errors"]
+        count += result["count"]
+    assert not errors, errors
+    return count
+
+
+def touch_flow(page, wasm_check=False):
     page.set_viewport_size({"width": 844, "height": 390})
     page.reload()
     page.locator(".touch-menu").wait_for()
+    page.evaluate("document.querySelector('.touch-fire').click()")
+    assert page.evaluate("study.events.slice(-2).map(e=>e[0]+'-'+e[1])") == ["fire-start","fire-end"]
+    for latched in ("true", "false"):
+        page.evaluate("document.querySelector('.touch-crouch').click()")
+        assert page.locator(".touch-crouch").get_attribute("aria-pressed") == latched
     for key in ("scan", "echo_ping", "weapons", "ammo", "shock", "lull", "murmur", "menu"):
         tap(page, ".touch-" + key)
     tap(page, "[data-go=fit]")
@@ -103,6 +124,27 @@ def touch_flow(page):
     assert page.locator(".touch-blind small").inner_text() == "15"
     assert page.locator(".touch-echo_ping small").inner_text() == "10"
     tap(page, ".touch-close")
+    tap(page, ".touch-menu")
+    tap(page, "[data-go=device]")
+    tap(page, "[data-go=check]")
+    page.wait_for_function("!document.querySelector('#test-result').textContent.includes('Run Check')")
+    if wasm_check:
+        tap(page, "[data-go=wasm]")
+        page.wait_for_function("document.querySelector('#test-result').textContent.startsWith('Wasm logic')")
+    else:
+        assert page.locator("[data-go=wasm]").count() == 0
+    with page.expect_download() as export:
+        tap(page, "[data-go=report]")
+    assert export.value.suggested_filename == "GlassHarbor-device.json"
+    report = json.loads(export.value.path().read_text(encoding="utf-8"))
+    assert report["safeTrblCss"] == [0, 59, 24, 59], report
+    assert report["usableCss"] == [506, 320], report
+    assert report["layout"]["left"] and report["layout"]["subtitlesPx"] == 26
+    assert report["webgpu"] and not report["unrealTested"]
+    assert report["wasmLogic"] == ("passed" if wasm_check else None), report
+    assert "userAgent" not in str(report) and "http:" not in str(report)
+    tap(page, "[data-go=main]")
+    tap(page, "[data-go=resume]")
     page.evaluate("study.frame.removeAttribute('style')")
     page.set_viewport_size({"width": 844, "height": 390})
     page.wait_for_function("study.deck.querySelector('.touch-menu')?.offsetLeft === 8")
@@ -152,9 +194,9 @@ def multitouch(page):
     session.detach()
 
 
-def run(engine, executable=None):
+def run(engine, executable=None, wasm_check=False):
     from playwright.sync_api import sync_playwright
-    page_html = phone_review.render().replace("</script>", HOOK + "</script>")
+    page_html = phone_review.render(wasm_check=wasm_check).replace("</script>", HOOK + "</script>")
     with sync_playwright() as pw:
         with getattr(pw, engine).launch(headless=True, executable_path=executable) as browser:
             page = browser.new_page(is_mobile=True, has_touch=True, viewport={"width": 844, "height": 390})
@@ -179,8 +221,11 @@ def run(engine, executable=None):
             page.goto("http://localhost/phone.html")
             page.wait_for_function("!!window.study")
             print(f"{engine}: {verify_geometry(page)} layouts match the Python model")
-            touch_flow(page)
-            print(f"{engine}: touch layers, menu, rotation, late insets, hack costs and settings reload passed")
+            print(f"{engine}: {readability(page)} HUD and subtitle layouts passed")
+            touch_flow(page, wasm_check)
+            print(f"{engine}: touch layers, menu, rotation, insets, hack costs, settings reload and device report passed")
+            if wasm_check:
+                print(f"{engine}: standalone Wasm course logic diagnostic passed")
             if engine == "chromium":
                 multitouch(page)
                 print("chromium: simultaneous move/fire/look, scan on second touch, cancellation and blur passed")
@@ -194,5 +239,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chromium", "webkit"), required=True)
     parser.add_argument("--executable")
+    parser.add_argument("--wasm-check", action="store_true")
     args = parser.parse_args()
-    run(args.browser, args.executable)
+    run(args.browser, args.executable, args.wasm_check)

@@ -6,7 +6,7 @@ const slots = {
 }
 
 // Use the browser's top layer. The game canvas and held inputs stay paused under the dialog.
-export function savePanel({ bank, snapshot, confirm = message => window.confirm(message) }) {
+export function savePanel({ bank, snapshot, restore, confirm = message => window.confirm(message) }) {
   const dialog = document.createElement('dialog')
   dialog.className = 'gh-files'
   dialog.setAttribute('aria-label', 'Local save files')
@@ -15,6 +15,7 @@ export function savePanel({ bank, snapshot, confirm = message => window.confirm(
     <label>Source or destination <select name="slot"></select></label>
     <div class="gh-options">
       <button type="button" name="write">Save here</button>
+      <button type="button" name="restore">Load on resume</button>
       <button type="button" name="open">Import backup</button>
       <input type="file" name="backup" accept=".json,application/json" hidden>
       <button type="button" name="prepare">Prepare export</button>
@@ -37,6 +38,7 @@ export function savePanel({ bank, snapshot, confirm = message => window.confirm(
   function refresh() {
     const manual = slot.value.startsWith('manual-')
     get('write').hidden = !manual && slot.value !== 'quick'
+    get('restore').hidden = !restore || slot.value === 'current'
     get('open').hidden = !manual
     for (const node of dialog.querySelectorAll('button, select')) node.disabled = busy
   }
@@ -51,6 +53,7 @@ export function savePanel({ bank, snapshot, confirm = message => window.confirm(
       busy = false
       if (!dialog.open) clear()
       refresh()
+      if (dialog.open) output.scrollIntoView({ block:'nearest' })
     }
   }
   slot.onchange = () => { clear(); refresh() }
@@ -62,6 +65,14 @@ export function savePanel({ bank, snapshot, confirm = message => window.confirm(
       return 'Save canceled.'
     await bank.write(name, snapshot(), true)
     return 'Saved to ' + slots[name] + '.'
+  })
+  get('restore').onclick = () => run(async name => {
+    const bytes = await bank.read(name)
+    if (!bytes) return 'This slot is empty.'
+    if (!await confirm('Load ' + slots[name] + ' on resume and replace the current progress?'))
+      return 'Load canceled.'
+    await restore(bytes)
+    return 'Ready to load ' + slots[name] + '. Tap Back, then Resume.'
   })
   get('prepare').onclick = () => run(async name => {
     let blob

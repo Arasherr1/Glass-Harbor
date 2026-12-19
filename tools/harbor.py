@@ -15,7 +15,7 @@ from tools.harbor_tools.contracts import local_checks, local_script
 from tools.harbor_tools.launcher import launch, new_run, write_json
 from tools.harbor_tools.layouts import layouts
 from tools.harbor_tools.perf import summarize
-from tools.harbor_tools import phone_perf, phone_review, touch
+from tools.harbor_tools import phone_build, phone_perf, phone_review, touch
 from tools.harbor_tools.plans import render
 from tools.harbor_tools.web_package import inspect as inspect_package
 
@@ -52,7 +52,20 @@ def parser_for(maps):
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list", help="list named points and cameras")
     sub.add_parser("plans", help="write scaled SVG plans from the test layouts")
-    sub.add_parser("phone-review", help="write an offline control study and the shared touch JSON")
+    review = sub.add_parser("phone-review", help="write an offline control study and the shared touch JSON")
+    review.add_argument("--wasm-check", action="store_true",
+                        help="compile and embed the optional offline course logic check with em++")
+    course = sub.add_parser("phone-build", help="inspect UE or prepare a local, isolated Shipping course")
+    course.add_argument("--engine-root", type=Path, default=os.environ.get("UE_ROOT"))
+    course.add_argument("--install-type", choices=("launcher", "source"))
+    course.add_argument("--source-revision", help="Full engine commit for a source build")
+    course.add_argument("--course-config", type=Path,
+                        help="local QA Config folder with DefaultEngine.ini and DefaultGame.ini for --cook or --prepare")
+    mode = course.add_mutually_exclusive_group()
+    mode.add_argument("--prepare", action="store_true", help="create an isolated source copy only")
+    mode.add_argument("--verify-sdk", action="store_true", help="execute only the Turnkey SDK check")
+    mode.add_argument("--cook", action="store_true", help="verify SDK, build editor and cook the local course")
+    mode.add_argument("--dry-run", action="store_true", help="print checks and planned commands without writing")
     local = sub.add_parser("local", help="compile and run fixture logic without Unreal")
     local.add_argument("map", nargs="?", choices=list(maps), help="default: test all maps")
     local.add_argument("--cmd", action="append", type=command,
@@ -64,6 +77,7 @@ def parser_for(maps):
     package.add_argument("pages", type=Path, help="Pages output directory")
     package.add_argument("--r2", type=Path, help="sibling R2 staging tree with a local r2-plan.json")
     package.add_argument("--stock", action="store_true", help="require stock UE 5.9 loader headers and Wasm")
+    package.add_argument("--phone", action="store_true", help="require stock checks and BC + ASTC inventory on R2")
     for action, description in {
         "maps": "generate the four uncooked UE test levels",
         "play": "open an interactive test session",
@@ -137,7 +151,9 @@ def main(argv=None):
             if options.frames and options.frames > 36_000:
                 raise ValueError("Desktop frame count must be between 1 and 36000")
             options.frames = options.frames or 300
-    if options.action == "list":
+    if options.action == "phone-build":
+        phone_build.launch(options)
+    elif options.action == "list":
         for name, m in maps.items():
             print(f"{name}   points: {', '.join(m['points'])}   cameras: {', '.join(m['cameras'])}")
     elif options.action == "phone-review":
@@ -145,7 +161,7 @@ def main(argv=None):
         write_json(folder / "touch.json", touch.spec())
         phone_review.worksheets(folder)
         page = folder / "phone.html"
-        page.write_text(phone_review.render(), encoding="utf-8")
+        page.write_text(phone_review.render(wasm_check=options.wasm_check), encoding="utf-8")
         print(f"Offline control study (no Unreal runtime): {page}")
     elif options.action == "plans":
         path = new_run() / "TestMaps.svg"
@@ -164,7 +180,7 @@ def main(argv=None):
             results = local_checks(folder, selected)
             write_json(folder / "local-tests.json", {"host": "standalone", "checks": results})
     elif options.action == "web-check":
-        report = inspect_package(options.pages, r2=options.r2, stock=options.stock)
+        report = inspect_package(options.pages, r2=options.r2, stock=options.stock, phone=options.phone)
         print(json.dumps(report, indent=2))
         if not report["ok"]:
             raise RuntimeError("Static package preflight failed. See errors above.")

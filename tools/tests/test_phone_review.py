@@ -39,12 +39,27 @@ class StudyTests(unittest.TestCase):
         self.assertIn(json.dumps(data, separators=(",", ":")), html)
         self.assertNotIn("<script src=", html)
         self.assertNotIn("/*APP*/", html)
+        self.assertIn("const checkModule = null", html)
         with (run / "device-log.csv").open(encoding="utf-8-sig", newline="") as file:
             columns, *rows = csv.reader(file)
-        self.assertIn("Galaxy S24 FE", columns)
+        self.assertEqual(columns, ["Phase", "Record", "Galaxy S24 FE",
+                                   "iPhone 15 Pro or newer", "Notes or evidence path"])
         self.assertTrue(all(len(row) == len(columns) and not any(row[2:]) for row in rows))
         with self.assertRaisesRegex(ValueError, "at least one"):
             phone_perf.analyze(run / "frames.csv", memory=run / "memory.csv")
+
+    def test_standalone_diagnostic_is_opt_in(self):
+        with patch.object(phone_review, "compile_check", return_value="dGVzdA==") as compile_module:
+            phone_review.render()
+            compile_module.assert_not_called()
+            self.assertIn('const checkModule = "dGVzdA=="', phone_review.render(wasm_check=True))
+            compile_module.assert_called_once()
+
+    def test_wrong_sdk_never_compiles_the_optional_check(self):
+        with patch("subprocess.check_output", return_value="em++ 6.0.100"), patch("subprocess.run") as invoke:
+            with self.assertRaisesRegex(RuntimeError, "Emscripten"):
+                phone_review.compile_check()
+            invoke.assert_not_called()
 
     def test_lfs_pointer_is_not_packaged_as_an_image(self):
         self.row.write_bytes(b"version https://git-lfs.github.com/spec/v1\n")

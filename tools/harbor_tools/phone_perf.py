@@ -7,7 +7,7 @@ import statistics
 
 from .perf import COLUMNS
 
-# Proposed acceptance thresholds for this tier only. No editor settings are modified.
+# Phone targets and provisional resource ceilings. No editor settings are modified.
 PHONE_LIMITS = {
     "low": {"render_ceiling": [960, 540], "crowd": 12, "draw_calls": 200, "tab_mib": 1024,
             "wasm_mib": 640, "texture_mib": 128},
@@ -17,12 +17,13 @@ PHONE_LIMITS = {
 TIMING = {"average_fps": 30, "p99_frame_ms": 40, "hitch_ms": 50, "growth_mib": 64}
 MEMORY = ("tab_mib", "wasm_mib")
 BASIC = ("frame_ms", "draw_calls")
-PHONE_SCENES = ("PerfStreet", "PerfCombat", "PerfTraverse")
+PHONE_SCENES = ("PerfStreet", "PerfCombat", "PerfTraverse", "PhoneQuay")
 
 
 def contract(tier, scene=None):
     return {
         "device_profile": "phone", "tier": tier, "scene": scene,
+        "validation_course": scene == "PhoneQuay",
         "source": "supplied capture only", "limits": {**PHONE_LIMITS[tier], **TIMING},
         "frame_csv": ",".join(BASIC), "memory_csv": "elapsed_s," + ",".join(MEMORY),
         "combined_csv": ",".join(BASIC + MEMORY),
