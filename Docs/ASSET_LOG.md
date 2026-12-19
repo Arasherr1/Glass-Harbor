@@ -34,3 +34,14 @@ The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the 
 | Use | [Environment reference](ART_TARGETS.md) and public project documentation. Excluded from game content. |
 | Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
 | SHA-256 | `9f29575f29e2410821a688e80ba1d8f26a8ebbdd0ac2d7dd4dae41c4ec5802f1` |
+
+## GH-REF-04 · Skybridge Vista
+
+| Field | Record |
+| --- | --- |
+| File | [04-Skybridge-Vista.png](Reference/04-Skybridge-Vista.png), 1610 × 977 RGB, 3,267,422 bytes |
+| Source | OpenAI image generation, 19 December 2026, using GH-REF-01 and GH-REF-03 as visual inputs. [Generation prompt](Reference/04-Skybridge-Vista.prompt.txt). |
+| Decision | The project owner approved option B. The other study stays outside the repository. |
+| Use | [Art direction](ART_TARGETS.md) and public project documentation. Excluded from game content. |
+| Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
+| SHA-256 | `32d72d656db99eb03986d040976bc90b62db43625009ae091eba72a606292745` |

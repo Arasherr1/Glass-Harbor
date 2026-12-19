@@ -1,5 +1,11 @@
 # Progress
 
+## 19 December 2026 · Skybridge Vista shot 04
+
+- The owner approved [B, garden and harbor panorama](Reference/04-Skybridge-Vista.png). Four approved PNGs total 13,066,367 bytes in Git LFS.
+- Mapped landmarks from the 1610 × 977 original to a 16:9 view. The gate, clock and clinic fit. Check the drone near the top edge during the chase when the blockout exists.
+- Next in the visual sequence is the Salt Saints clinic. The [editor check](EDITOR.md) still needs a rendering host.
+
 ## 19 December 2026 · Stilt Market shot 03
 
 - The project owner approved [B, high tide](Reference/03-Stilt-Market.png). Recorded the [visual targets](ART_TARGETS.md) and [source](ASSET_LOG.md). Three approved PNGs total 9,798,945 bytes in Git LFS.

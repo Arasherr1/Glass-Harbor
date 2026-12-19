@@ -6,4 +6,6 @@
 
 [03 · Stilt Market](03-Stilt-Market.png) — At high tide a lantern-lit boardwalk runs between the vendors and the flooded passage under the clinic.
 
+[04 · Skybridge Vista](04-Skybridge-Vista.png) — A wet rooftop span leads toward the garden, with Lantern Row and the clinic far below the right railing.
+
 [Shot targets](../ART_TARGETS.md) · [Source and usage](../ASSET_LOG.md)

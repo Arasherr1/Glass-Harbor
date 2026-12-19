@@ -116,3 +116,39 @@ Use the shot 01 sampling method. For the additional mint swatch use G > 175, G >
 Stage two distinct foreground vendors, at least three receding awnings, one moored workboat, a hanging cargo load and a dozen or more people across the public lane and raised gallery. Leave gaps for the player to pass.
 
 For the future low-tide state, keep this camera, the clinic, the stairs and the arch fixed. Retract the stalls, thin the crowd, expose the tunnel floor and show wet silt on the piers. Check the player's escape from the lower path during a tide change. Only the high-tide concept is approved.
+
+## Shot 04 · Skybridge Vista
+
+[![A rooftop bridge leading to a garden on the left, high above the port and the lights of the Drowned Tier](Reference/04-Skybridge-Vista.png)](Reference/04-Skybridge-Vista.png)
+
+A player on the run should be able to find the garden gate before looking down. A player who stops at the right rail should recognize the clock, the noodle bar's stretch of quay and the clinic. Place all three in the same district so the panorama helps navigation on the way back.
+
+### Framing the drop
+
+Use a standing first-person camera close to the right rail. The original is 1610 × 977 px. A centered 16:9 view at the same width takes about 36 pixels off each of the top and bottom edges. Preserve the original PNG and compose the real camera using the last column below. Positions are percentages from the top left. Allow three percentage points of drift.
+
+| Landmark | Original | Widescreen |
+| --- | --- | --- |
+| Magenta garden gate | (23, 31) | (23, 30) |
+| Clock | (65, 31) | (65, 30) |
+| Lantern Row quay | (67, 53) | (67, 53) |
+| Clinic cross | (81, 68) | (81, 70) |
+| Drone | (88, 8) | (88, 5) |
+
+Keep the drone silhouette and its searchlight visible during movement. Lower its flight path if camera motion clips it. Leave the corridor between the yellow deck lines open. The closed gate needs a readable way through or around it in the chase, with a visible approach to the service box on the left.
+
+### Lighting and materials
+
+Measurements use the full original image. For a 16:9 comparison, subtract 35.7 px from vertical sample coordinates before scaling the central 1610 × 905.6 area to the capture.
+
+| Feature | Measured | Initial target |
+| --- | --- | --- |
+| Exposure | Median Y′ 50.9, bright coverage 1.01% | Median 45–57. Keep 0.7–1.5% at 200 or above. |
+| Lamps and gate | Orange `#EA8631`, 1.81%. Magenta `#E93094`, 0.28% | Orange 1.4–2.3%, magenta 0.15–0.45%. Lead the eye from the deck to the gate. |
+| Lower tiers | Cyan `#59B8CD`, 0.39%. Mint `#38D0C1`, 0.10% | Cyan 0.25–0.55%, mint 0.05–0.18%. Keep the tide gauge distinct from the smaller clinic cross. |
+| Harbor haze | (953, 188)–(1327, 338), median `#335A6C`, Y′ standard deviation 28.1 | Aim for 23–33. Preserve the clock silhouette while the cranes fade into rain. |
+| Bridge deck | (236, 591)–(512, 858), median Y′ 51.9, 95th percentile 184.4 | Aim for a ratio of 3.0–4.2. Keep the drain and tread texture visible through the streaks of reflected light. |
+
+### Set dressing
+
+Use one wall box, two prominent caged lamps, a pair of heavy truss uprights, one run of overhead cables, a torn streamer and a row of planters above the gate. Leave the long right sightline clear of solid panels. At least three layers of lights should read between the player and the water. Check the run at sprint speed as well as from the still camera.
