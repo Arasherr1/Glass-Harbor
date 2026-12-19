@@ -1,5 +1,11 @@
 # Progress
 
+## 19 December 2026 · Stilt Market shot 03
+
+- The project owner approved [B, high tide](Reference/03-Stilt-Market.png). Recorded the [visual targets](ART_TARGETS.md) and [source](ASSET_LOG.md). Three approved PNGs total 9,798,945 bytes in Git LFS.
+- The high-tide view establishes the market's walking lane, flooded shortcut, upper route and electrical hazard. A matched low-tide view still needs an in-engine check from the same camera.
+- Next in the sequence is the first-person rooftop skybridge. UE5 and a rendering device are still unavailable on the current host.
+
 ## 19 December 2026 · Kettle & Static shot 02
 
 - Confirmed **Glass Harbor** as the game name and explicitly set the Unreal window title. C++ continues to use the module name `GlassHarbor`. All nine local checks passed. Visual confirmation needs a UE5 host.

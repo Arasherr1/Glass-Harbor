@@ -23,3 +23,14 @@ The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the 
 | Use | [Art direction](ART_TARGETS.md) and public project documentation only. |
 | Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review commercial rights and disclosure before distributed game use. |
 | SHA-256 | `5f07ab9ae92621f8097cd236dff4957a89a2e4f2fa50edfa385a7b086d73796f` |
+
+## GH-REF-03 · Stilt Market at high tide
+
+| Field | Record |
+| --- | --- |
+| File | [03-Stilt-Market.png](Reference/03-Stilt-Market.png), 1672 × 941 RGB, 3,403,974 bytes |
+| Source | OpenAI image generation, 19 December 2026, using GH-REF-01 as the visual input. [Generation prompt](Reference/03-Stilt-Market.prompt.txt). |
+| Decision | Owner approved option B, high tide. The low-tide study remains outside the repository. |
+| Use | [Environment reference](ART_TARGETS.md) and public project documentation. Excluded from game content. |
+| Rights | Generated output under the applicable OpenAI service terms. No separate third-party license supplied. Review rights and disclosure before any use in a distributed game. |
+| SHA-256 | `9f29575f29e2410821a688e80ba1d8f26a8ebbdd0ac2d7dd4dae41c4ec5802f1` |

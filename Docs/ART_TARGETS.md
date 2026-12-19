@@ -78,3 +78,41 @@ Use the same 1672 × 941 sampling method, swatch masks and SDR output as shot 01
 ### Set dressing
 
 Use one hammered copper hood, a large enamel kettle, a cook lifting noodles, at least three empty round red stools and a small group of dockworkers. Place a lamp and cup at Varga's booth. Preserve a clear path from the terminal to the quay. Check dialogue framing with the largest subtitles enabled. The courier outside is background traffic at this story beat.
+
+## Shot 03 · Stilt Market at high tide
+
+[![Approved concept B. Vendors line the left edge of a timber causeway, with the clinic and flooded tunnel on the right.](Reference/03-Stilt-Market.png)](Reference/03-Stilt-Market.png)
+
+The player needs to gather information about the clinic. On the approach, the market should look busy enough to disappear into. The high path and the sparking junction box should be visible before Rook commits to the boardwalk.
+
+### Camera and routes
+
+Start at roughly 1.65 m above the decking with a 26 mm full-frame equivalent lens. Keep the water just below the planks. Use these anchors within three percentage points of the approved frame, measured from the top left.
+
+| Landmark | Composition and use |
+| --- | --- |
+| Public lane | Yellow edges lead from the bottom left toward (50%, 54%). Preserve two-way foot traffic past the fish counter and salvage stall. |
+| Salt Saints clinic | Mint cross in a broken ring centered at (67%, 26%). Keep the sign visible above the crowd. Use its shape to guide players in all color modes. |
+| Upper route | Stairs at the far right rise toward (91%, 25%). Keep a dry approach along the near bank, with the connection to the clinic visible above the arch. |
+| Flooded shortcut | Tunnel mouth near (79%, 57%). Signal the submerged floor with the waterline, ripples and a visible depth scale. Verify that players cannot mistake it for a safe high-tide route. |
+| Electrical hazard | Junction box at (92%, 74%). Show an arc hitting the water, a damaged housing and a warning symbol so hue alone never carries the warning. |
+
+### Light and water
+
+Use the shot 01 sampling method. For the additional mint swatch use G > 175, G > B and R < 105. Color masks can overlap. All measurements use the 1672 × 941 concept. The ranges guide the first in-engine comparison.
+
+| Feature | Measured | Initial target |
+| --- | --- | --- |
+| Exposure | Median Y′ 44.1. Pixels at 200 or above occupy 2.04%. | Median 39–50. Keep bright coverage at 1.5–2.7%. |
+| Vendor lighting | Orange `#E39133`, 1.05% | 0.7–1.4%. Cage lamps light faces directly under the awnings. |
+| Port lighting | Cyan `#54CED4`, 0.87% | 0.6–1.2%. Use a cool work light on the salvage display and tunnel fixtures. |
+| Clinic and algae | Mint `#40D0BF`, 0.61% | 0.4–0.8%. Repeat the clinic glow in the water, with smaller points of light at the waterline. |
+| Haze under the viaduct | (748, 140)–(973, 354), median `#20474A`, Y′ standard deviation 29.0 | Aim for 24–34. The suspended cargo must read against the mist. |
+| Floodwater | (1019, 649)–(1383, 909), median Y′ 37.0 and 95th percentile 198.3 | Aim for a ratio of 4.6–6.1. Break reflections with rain rings and the wakes of moored boats. |
+| Walking surface | (527, 717)–(837, 930), median Y′ 51.0 and 95th percentile 160.6 | Aim for a ratio of 2.7–3.6. Keep the grain, cross seams and edge paint visible. |
+
+### Set dressing and tide continuity
+
+Stage two distinct foreground vendors, at least three receding awnings, one moored workboat, a hanging cargo load and a dozen or more people across the public lane and raised gallery. Leave gaps for the player to pass.
+
+For the future low-tide state, keep this camera, the clinic, the stairs and the arch fixed. Retract the stalls, thin the crowd, expose the tunnel floor and show wet silt on the piers. Check the player's escape from the lower path during a tide change. Only the high-tide concept is approved.
