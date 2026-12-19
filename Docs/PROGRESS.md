@@ -1,0 +1,24 @@
+# Progress
+
+## 19 December 2026 · Project setup and Lantern Row shot 01
+
+### Done
+
+- Started from the existing GitHub README at `335fbd9`. Copied the three supplied documents into `Docs/`, extracted Prompt 0 into `AGENTS.md`, and applied the repository kit's Git ignore and LFS rules.
+- Added a minimal C++ game module, Game and Editor targets, the UE5 descriptor and an [editor smoke check](EDITOR.md). The [ten-line brief](BRIEF.md) lists the design questions for review.
+- The project owner approved **B, open quay** for [shot 01](Reference/README.md). Recorded the original concept, its [source](ASSET_LOG.md) and [measurable targets](ART_TARGETS.md). This is concept art.
+- Verified the source documents against the attachments, inspected the project settings, ran eight local launcher and script tests, and checked the Git LFS pointer against the approved PNG. One LFS object totals 3,217,512 bytes.
+
+### Blocked and unverified
+
+The Linux workspace has no UE5 installation or GPU device. The live launch attempt stopped at the missing Linux build script. There is no C++ build, editor log or rendered screenshot yet. The optional Game Development Studio CLI (`game-dev`) is unavailable as well. No gameplay, benchmark, Windows package or deployment has been attempted.
+
+### Next
+
+1. On a UE5 workstation, run the [editor check](EDITOR.md), inspect the resulting template screenshot and log, and record the exact engine version.
+2. On the next art pass, review options for shot 02, the interior of Kettle & Static. Keep the approved exterior orientation and sign. Continue with one reference at a time.
+3. Follow the [prompt order](Astra_Prompts.md). Build the test maps and debug tools before gameplay. Schedule repository release tooling after Prompt 2.
+
+### Decisions
+
+Use native editor scripting for the first connection. Leave the engine association open until validation. Keep C++ responsible for core systems, use Blueprints for content integration, and keep tuning and narrative data separate. Keep the original design intact while the [open questions](BRIEF.md) are under review.

@@ -1,0 +1,37 @@
+# Unreal Engine: generated folders
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# IDE and generated project files
+.vs/
+.idea/
+.vscode/
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+*.opendb
+*.sdf
+*.code-workspace
+*.xcodeproj
+*.xcworkspace
+
+# Packaged builds and release artifacts (never commit these)
+Packaged/
+PackagedBuilds/
+Release/
+dist/
+*.zip
+
+# Secrets and local config
+.env
+*.pem
+rclone.conf
+
+# OS junk
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+# Asset log
+
+## GH-REF-01 · Lantern Row, open quay
+
+| Field | Record |
+| --- | --- |
+| File | [01-Lantern-Row.png](Reference/01-Lantern-Row.png), 1672 × 941 RGB, 3,217,512 bytes |
+| Source | OpenAI image generation in this project conversation, 19 December 2026. Original text prompt based on GDD §5, no input images. |
+| Decision | The project owner approved option B and authorized public project documentation. Option A was an unselected study and stays outside the repository. |
+| Use | Environment concept for internal art comparison and public documentation. Excluded from game content. |
+| Rights | Generated output under the applicable OpenAI service terms. No separate third-party asset license supplied. Review commercial rights and disclosure requirements before any use in a distributed game. |
+| SHA-256 | `5f4b109e3e503202de2d85df2bf97543c7c331eeb995fb9400d35fb775f82335` |
+
+The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the open path to a clock tower with a luminous tide gauge, with a skybridge above, stairs to the flooded city on the left and warm food service on the right. See the [generation prompt](Reference/01-Lantern-Row.prompt.txt) and [art targets](ART_TARGETS.md).
