@@ -16,7 +16,7 @@ The active release is exclusively mobile. Its TypeScript and Three.js client ren
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
 
-The [root Wrangler configuration](../wrangler.jsonc) publishes **only** [Mobile/site/](../Mobile/site). The [asset allowlist](../Mobile/site/.assetsignore) exposes seven files. The entry contains the game, title and character art, fonts, sound code and licenses. The remaining files are the offline worker, home-screen manifest, three icons and the 404 document. The [header rules](../Mobile/static/_headers) apply at the edge. There is no need for secrets in the repository or for a server-side build. The main document is under 3 MiB uncompressed.
+The [root Wrangler configuration](../wrangler.jsonc) publishes **only** [Mobile/site/](../Mobile/site). The [asset allowlist](../Mobile/site/.assetsignore) exposes seven files. The entry contains the game, title and character art, fonts, sound code and licenses. The remaining files are the offline worker, home-screen manifest, three icons and the 404 document. The [header template](../Mobile/static/_headers) is compiled with the hash of the inline game module. The [generated policy](../Mobile/site/_headers) applies at the edge. Rebuild the HTML, worker and policy together. There is no need for secrets in the repository or for a server-side build. The main document is under 3 MiB uncompressed.
 
 ### Prepare and verify a release
 
@@ -36,9 +36,24 @@ npx wrangler@4.176.0 dev --local
 
 These commands stay local. See the [browser walkthroughs](../Mobile/README.md#browser-checks) for controls, layout, storage and loss of connectivity. Pushing to `main` triggers Workers Builds. Check the new commit's Cloudflare status and confirm the served HTML and `sw.js` hashes against the staged files. Retrying an earlier build checks out that earlier revision.
 
+Run these read-only checks after local Wrangler starts. After merging, repeat with `https://glass-harbor.arasher1200.workers.dev/` in place of the loopback URL. Use a fresh test profile and wait for the Workers Builds check on the merged commit before comparing.
+
+```sh
+python3 -B Mobile/tests/verify_release.py --url http://127.0.0.1:8787/
+python3 -B Mobile/tests/browser_suite.py --url http://127.0.0.1:8787/ --cases play render
+```
+
+The first command compares every public file byte for byte, tests six excluded routes and checks all nine response headers. The second runs the actual game through both browser engines. The [full suite](../Mobile/README.md#browser-checks) also tests interruptions, upgrades and campaign outcomes.
+
+### Rollback
+
+1. Before merging, record the deployed Worker version ID, its traffic percentage, the current `main` commit and its `Mobile/site` hashes. Retain that exact asset tree. Verify the candidate against the prior release with `upgrade_browser.py`.
+2. For a critical regression, select **Workers & Pages → glass-harbor → Deployments**, locate the recorded good version and roll it back to 100% of traffic. Verify the active ID and compare the restored bytes with `verify_release.py --site /path/to/previous/Mobile/site --url https://glass-harbor.arasher1200.workers.dev/`. Check mobile entry, save export and offline restart.
+3. Reconcile `main` with a corrective or revert pull request and repeat all required checks. The next merge can replace a dashboard rollback. Keep the HTML, policy and offline worker matched. Never clear player storage to roll back a build. If a previous client rejects a newer position, retain an exported copy and test with an intact prior checkpoint.
+
 ### Updates and offline play
 
-Keep the first load online. If allowed, the browser installs [the service worker](../Mobile/scripts/worker.js) and caches just the root game page, manifest and icons on this origin. Online navigation asks the network for the latest release. After updating GitHub, reopen the same root URL while online. If the game is open, save before reloading. An offline launch requires a successful prior installation and retained site storage. Export important saves from **Menu → Saves** before deleting site data or moving to the installed home-screen app. A complete build needs no account or R2 transfer budget.
+Keep the first load online. If allowed, the browser installs [the service worker](../Mobile/scripts/worker.js) and caches just the root game page, manifest and icons on this origin. Online navigation asks the network for the latest release. The cache version covers all five asset bodies, the worker template and the generated response policy. Installation checks the assets together using Fetch integrity before it replaces the previous version. A captive portal, HTTP failure or stalled connection can fall back to the retained game. After eight seconds a slow request yields only if a cached copy exists. An evicted installation can still finish its network download. After updating GitHub, reopen the same root URL while online. If the game is open, save before reloading. An offline launch requires a successful prior installation and retained site storage. Export important saves from **Menu → Saves** before deleting site data or moving to the installed home-screen app. A complete build needs no account or R2 transfer budget.
 
 ### Why the earlier build failed
 
