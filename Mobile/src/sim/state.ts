@@ -1,7 +1,7 @@
 import {isContact} from './contacts.ts'
 import type {Contact} from './contacts.ts'
 import {devices} from './devices.ts'
-import {blocked,clamp,echoes,caches,siteKeys} from './layout.ts'
+import {canResume,clamp,echoes,caches,siteKeys} from './layout.ts'
 import type {Point,SiteKey,Ending} from './layout.ts'
 import {gear,ammoTypes,mods,eachGig,gigs,weapons} from './data.ts'
 import type {Weapon,Gig,Round} from './data.ts'
@@ -56,10 +56,12 @@ export const finishedGig=(s:State,k:Gig)=>s.gigs[k]===gigs[k].steps.length
 export const level=(s:State)=>1+Math.floor(s.xp/250)
 export const specialist=(s:State,i:number)=>s.path===i||level(s)>=5
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)
+const fields=Object.entries(fresh())
+const numeric=Object.entries(makeDrone(0,0,0)).filter(([,v])=>typeof v==='number').map(([k])=>k as keyof Drone)
 export function validState(v:unknown):v is State{
   if(!v||typeof v!=='object')return false
   const s=v as State
-  for(const [key,init] of Object.entries(fresh())){
+  for(const [key,init] of fields){
     const val=s[key as keyof State]
     if(typeof init==='number'&&(!finite(val)||Math.abs(val)>1e8))return false
     if(typeof init==='boolean'&&typeof val!=='boolean')return false
@@ -70,7 +72,7 @@ export function validState(v:unknown):v is State{
     ![null,'free','destroy','deliver'].includes(s.ending)||s.hp<=0||s.hp>100||s.money<0||
     !Number.isInteger(s.path)||s.path< -1||s.path>2||s.heat<0||s.heat>3||
     !Number.isInteger(s.ammo)||s.ammo<0||s.reserve<0||s.bw<0||s.bw>100||
-    blocked(s.x,s.z,s,.28,1.65)||s.cargo&&!s.job||s.ending&&!s.cargo||s.complete&&!s.ending||s.debriefed&&!s.complete)return false
+    s.cargo&&!s.job||s.ending&&!s.cargo||s.complete&&!s.ending||s.debriefed&&!s.complete)return false
   for(const [list,keys] of [[s.echoes,echoes],[s.loot,caches]] as const)
     if(!Array.isArray(list)||!list.every(k=>keys.includes(k))||new Set(list).size!==list.length)return false
   if(!Array.isArray(s.heard)||!s.heard.every(isContact)||new Set(s.heard).size!==s.heard.length||
@@ -94,7 +96,7 @@ export function validState(v:unknown):v is State{
   if(!Number.isInteger(s.jacket)||s.jacket< -1||s.jacket>2)return false
   if(!Array.isArray(s.deviceTimes)||s.deviceTimes.length!==devices.length||
     !s.deviceTimes.every(n=>finite(n)&&(n===-1||n>=0&&n<=30)))return false
-  const numeric=Object.entries(makeDrone(0,0,0)).filter(([,v])=>typeof v==='number').map(([k])=>k as keyof Drone)
+  if(!canResume(s.x,s.z,s,s.aug[1]>0))return false
   return Array.isArray(s.drones)&&s.drones.length>0&&s.drones.length<=48&&s.drones.every(d=>d&&units.includes(d.kind)&&
     typeof d.ally==='boolean'&&finite(d.anchor?.x)&&finite(d.anchor?.z)&&numeric.every(k=>finite(d[k]))&&
     Math.abs(d.x)<45&&d.z>=-6&&d.z<160&&Number.isInteger(d.id)&&d.id>=1&&d.id<=43&&

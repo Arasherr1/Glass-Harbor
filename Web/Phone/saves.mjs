@@ -82,7 +82,9 @@ export class SaveBank {
     }).catch(error => { this.db = null; throw error })
     return this.db
   }
-  async read(name, previous = false) {
+  // Recovery can compare intact and partially recoverable copies before
+  // committing to a checkpoint. Public read() still rejects invalid payloads.
+  async readRaw(name, previous = false) {
     const key = (previous ? 'prior-' : '') + slotName(name)
     await this.queue
     const db = await this.open()
@@ -94,10 +96,15 @@ export class SaveBank {
     })
     if (value === undefined) return null
     checkBytes(value)
+    return value
+  }
+  async read(name, previous = false) {
+    const value = await this.readRaw(name, previous)
+    if (!value) return null
     if (!await this.validate(value)) throw new Error('Save is incompatible with this build')
     return value
   }
-  write(name, data, keepPrevious = false) {
+  write(name, data, keepPrevious = false, intact = null) {
     slotName(name)
     checkBytes(data)
     // Copy now. A view into linear memory can become invalid on heap growth.
@@ -111,7 +118,23 @@ export class SaveBank {
         if (keepPrevious) {
           const old = store.get(name)
           old.onsuccess = () => {
-            if (old.result !== undefined) store.put(old.result, 'prior-' + name)
+            if (old.result === undefined) return
+            // Never rotate damaged data over the last known good revision.
+            // Quarantine is in the same transaction, so a quota error aborts
+            // the replacement too. The optional guard must be synchronous.
+            if (intact && !intact(old.result)) {
+              store.add(old.result, 'unreadable-' + name + '-' + Date.now())
+              return
+            }
+            const prior = 'prior-' + name
+            if (intact) {
+              const copy = store.get(prior)
+              copy.onsuccess = () => {
+                if (copy.result !== undefined && !intact(copy.result))
+                  store.add(copy.result, 'unreadable-' + prior + '-' + Date.now())
+              }
+            }
+            store.put(old.result, prior)
           }
         }
         store.put(bytes, name)

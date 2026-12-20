@@ -7,7 +7,7 @@ import {siteKeys} from './sim/layout.ts'
 import {isGig} from './sim/campaign.ts'
 import type {State} from './sim/state.ts'
 import {Saves} from './storage.ts'
-import {PREFS,parseSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
+import {PREFS,inspectSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
 import type {Slot} from './sim/save.ts'
 import {View} from './render/view.ts'
 import {warmup} from './render/warmup.ts'
@@ -102,7 +102,7 @@ function draw(world:View,run:Game){
 function refresh(){
   const node=menu.querySelector('.scroll'),top=node?.scrollTop||0
   const focus=(document.activeElement as HTMLElement|null)?.dataset.act
-  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason)
+  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status)
   const now=menu.querySelector('.scroll')
   if(now)now.scrollTop=top
   if(focus)menu.querySelector<HTMLButtonElement>(`[data-act="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
@@ -116,7 +116,7 @@ function show(name:Panel,saveHistory=true){
   hud.root.hidden=!menu.hidden
   root.dataset.screen=name
   input.reset()
-  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason)
+  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status)
   theme(root,prefs)
   if(name==='play'){
     input.refresh()
@@ -140,9 +140,12 @@ function checkScreen(){
   }
 }
 function store(slot:Slot,index=0){
-  if(!vault.save(slot,index))return
-  if(index===4)toast('Quick save created.')
-  else if(index>0&&index<4)toast('Saved to slot '+index+'.')
+  void vault.save(slot,index).then(stored=>{
+    if(current==='saves')refresh()
+    if(!stored)return
+    if(index===4)toast('Quick save created.')
+    else if(index>0&&index<4)toast('Saved to slot '+index+'.')
+  })
 }
 function save(){
   if(!inGame||busy)return
@@ -256,9 +259,11 @@ function readFile(){
     if(!f)return
     try{
       if(f.size>512000)throw Error('Too large')
-      incoming=parseSlot(JSON.parse(await f.text()))
-      if(!incoming)throw Error('Invalid')
-      ask('Load this file?','This replaces the autosave. Your three manual saves will stay intact.','Load','restore-import')
+      const result=inspectSlot(JSON.parse(await f.text()))
+      if(!result)throw Error('Invalid')
+      incoming=result.value
+      const warning=result.repair?'Partial recovery ('+result.repair+'). Keep the original file. ':''
+      ask(result.repair?'Recover this file?':'Load this file?',warning+'This replaces the autosave. Your three manual saves will stay intact.','Load','restore-import')
     }catch{toast('Choose a valid Glass Harbor save file.')}
   })
   input.click()

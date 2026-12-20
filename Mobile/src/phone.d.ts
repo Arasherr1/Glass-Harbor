@@ -26,6 +26,7 @@ declare module '*Phone/saves.mjs' {
   export class SaveBank {
     constructor(validate:(data:Uint8Array)=>boolean,format:string)
     read(name:string,previous?:boolean):Promise<Uint8Array|null>
-    write(name:string,bytes:Uint8Array,keepPrevious?:boolean):Promise<void>
+    readRaw(name:string,previous?:boolean):Promise<Uint8Array|null>
+    write(name:string,bytes:Uint8Array,keepPrevious?:boolean,intact?:(data:Uint8Array)=>boolean):Promise<void>
   }
 }

@@ -1,5 +1,13 @@
 # Progress
 
+## 20 December 2026 · Mobile production upgrade
+
+**Scope.** English only. Keep the existing first-person campaign, both phone tiers, landscape touch, offline saves and free static Worker. No additional platforms or unapproved perks. Baseline [e990d37](https://github.com/Arasherr1/Glass-Harbor/commit/e990d3754a39f96b1bd538d7204883854d24de8a) matched all seven public files on Worker version 5. Its 36 mobile tests and 133 tooling tests passed.
+
+**Save safety.** Reproduced a Spring landing that rejected the next save and a damaged browser copy that hid an intact IndexedDB run. Recovery now ranks complete revisions before partial data, preserves failed records, tracks durable writes separately from in-memory progress and accepts reachable cargo tops. Seven additional tests pass. The v1 keys and backup format remain unchanged.
+
+**Next.** Test browser recovery, correct Garden Span sightlines and navigation, then verify touch, art and performance before release. Hardware acceptance is pending.
+
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
 **Owner decision.** Glass Harbor is exclusively for phones. The release supports landscape touch in Android Chrome and iPhone Safari. A computer displays a handoff link and QR code. This supersedes every earlier PC, dual-platform and Windows release plan below. The owner retained the Galaxy S24 FE and an iPhone 15 Pro or newer for the [physical test](MOBILE.md#device-protocol).
