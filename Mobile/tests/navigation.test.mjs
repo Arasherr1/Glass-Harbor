@@ -90,3 +90,26 @@ test('Defeat Prime in combat and silence the bridge patrol without relying on a 
   visit(g,'call','solo')
   assert.equal(g.s.contact,'solo')
 })
+
+test('Stationary look and objective taps reuse the route, movement, tides and tracking invalidate it',()=>{
+  const g=new Game()
+  step(g,1)
+  const atStart=g.route
+  for(let i=0;i<20;i++){g.face();step(g,.5)}
+  assert.equal(g.route,atStart)
+  step(g,1,{forward:1})
+  assert.notEqual(g.route,atStart)
+  const afterStep=g.route
+  g.s.tide=359.99
+  step(g,.6)
+  assert.notEqual(g.route,afterStep)
+  const high=g.route
+  g.s.job=true;g.s.path=0
+  step(g,.6)
+  assert.notEqual(g.route,high)
+  const lift=g.route
+  g.s.pin='board'
+  g.face();step(g,.1)
+  assert.equal(g.objective().key,'board')
+  assert.notEqual(g.route,lift)
+})

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {Batch,black,iron,brass,ice,gold,red,white} from './kit.ts'
-import {angle,bearing,dist} from '../sim/layout.ts'
+import {Batch,black,iron,brass,ice,gold,red,white,linen} from './kit.ts'
+import {angle,bearing,clamp,dist} from '../sim/layout.ts'
 import type {Game} from '../sim/game.ts'
 
 const people=[
@@ -39,6 +39,19 @@ function build(c:typeof people[number]){
   torso.box(0,.903,.233,.145,.065,.031,brass)
   torso.box(0,1.223,.203,.209,.549,.025,broker?'#441f34':doctor?'#0d415f':'#243244')
   torso.post(0,1.507,.017,.079,.216,skin)
+  // The original poses closed on empty air. Use the same hand positions
+  // for Teo's monitor, the broker's ledger and Brine's enamel cup.
+  if(c.name==='Brine'){
+    torso.post(0,1.214,.428,.124,.184,'#973927')
+    torso.post(0,1.306,.428,.13,.017,linen)
+    torso.post(0,1.318,.428,.114,.012,iron)
+    torso.post(0,1.173,.428,.126,.016,gold)
+  }else{
+    torso.box(0,1.219,.428,.257,.168,.036,iron,0,0,.105)
+    torso.box(0,1.22,.452,.221,.127,.018,doctor?'#073b40':'#301d33')
+    for(let i=0;i<5;i++)torso.box(-.066+i*.033,1.217,.463,.021,.026+.054*(i%3===1?1:.18),.006,doctor?ice:gold)
+    torso.box(0,1.164,.465,.207,.006,.006,c.trim)
+  }
   for(const d of [-1,1]){
     torso.span([d*.149,1.485,.054],[d*.085,1.202,.211],.062,fabric,true)
     torso.span([d*.1,1.214,.211],[d*.156,.959,.164],.029,strap,true)
@@ -56,6 +69,16 @@ function build(c:typeof people[number]){
     torso.box(.156,1.222,.231,.114,.096,.019,'#dcd4b2')
     torso.box(.154,1.222,.243,.079,.022,.009,red)
     torso.box(.154,1.222,.243,.021,.078,.01,red)
+    torso.post(0,1.447,.014,.141,.108,'#0f474e')
+    for(const d of [-1,1]){
+      torso.span([d*.122,1.485,.087],[d*.129,1.371,.199],.014,black)
+      torso.span([d*.129,1.371,.199],[0,1.288,.246],.012,iron)
+    }
+    torso.span([0,1.288,.246],[-.084,1.173,.249],.013,black)
+    torso.round(-.084,1.151,.245,.071,.071,.031,'#bdded7')
+    torso.round(-.084,1.151,.259,.055,.055,.016,iron)
+    torso.box(-.224,1.011,-.087,.152,.224,.123,'#743934')
+    torso.box(-.224,1.077,-.087,.162,.034,.13,brass)
   }else{
     for(const j of [-1,1])torso.box(.23*j,1.431,0,.139,.082,.31,strap)
   }
@@ -111,7 +134,7 @@ function build(c:typeof people[number]){
   const group=new T.Group(),body=torso.mesh(ink),face=head.mesh(ink)
   group.position.set(c.x,.006,-c.z);group.scale.setScalar(size)
   group.rotation.y=-c.yaw
-  face.position.set(0,1.641,.035)
+  face.position.set(0,1.641,-.016)
   group.add(body,face)
   return {group,face,body,actor:c}
 }
@@ -128,12 +151,16 @@ export class Cast{
       group.visible=r<28&&!(actor.name==='Varga'&&s.lifted)&&!(actor.name==='Teo'&&s.doc==='kill')
       if(!group.visible)continue
       const turn=angle(bearing(actor,s)-actor.yaw)
-      const look=r<5?Math.max(-.64,Math.min(.64,turn)):Math.sin(t*.6+actor.z)*.28
+      const attention=clamp((6.3-r)*.58,0,1)*clamp((2.45-Math.abs(turn))*1.4,0,1)
+      const idle=g.opts.still?0:Math.sin(t*.67+actor.z)
+      const look=idle*.27*(1-attention)+clamp(turn,-.69,.69)*attention
       face.rotation.y=-look
-      face.rotation.x=-.077+.06*Math.sin(t*1.42+actor.x)
-      face.rotation.z=.047*Math.sin(t*.99)
-      body.position.y=.009*Math.sin(t*2.3)
-      face.position.y=1.64+body.position.y
+      face.rotation.x=-(1-attention)*.26+.036*idle-.066*attention
+      face.rotation.z=.036*idle
+      // Anchor the soles at the floor while the chest rises. Offset each
+      // character's respiration so they don't all inhale in unison.
+      body.scale.y=1+(g.opts.still?0:.005*Math.sin(t*2.14+actor.z))
+      face.position.y=1.64*body.scale.y
     }
   }
 }

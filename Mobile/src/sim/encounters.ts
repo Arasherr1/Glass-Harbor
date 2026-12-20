@@ -1,5 +1,6 @@
 import {waterSwitch} from './devices.ts'
-import {angle,bearing,blocked,clamp,dist,clearLine,floor} from './layout.ts'
+import {angle,bearing,blocked,clamp,dist,clearLine,floor,path} from './layout.ts'
+import type {Point} from './layout.ts'
 import {airborne,cleared,makeDrone,specialist} from './state.ts'
 import type {Game} from './game.ts'
 import type {Drone,State} from './state.ts'
@@ -18,6 +19,10 @@ export function awake(s:State,d:Drone){
   return s.job
 }
 
+// Search routes are transient. New games and restored drones have no
+// stale waypoints. Direct steering stays cheap until a patrol stops advancing.
+type Detour={route:Point[];index:number;wait:number;retry:number;high:boolean;goal:Point}
+const detours=new WeakMap<Drone,Detour>()
 function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
   const s=g.s
   const t=s.time*(.4+.025*(d.id%5))+d.id
@@ -33,6 +38,15 @@ function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
       tz=d.anchor.z+Math.cos(t)*1.8
     }
   }
+  let nav=detours.get(d)
+  if(nav&&(!hunting||combat||d.ally||nav.high!==s.high||Math.hypot(nav.goal.x-tx,nav.goal.z-tz)>2)){
+    detours.delete(d);nav=undefined
+  }
+  if(nav){
+    while(nav.index<nav.route.length&&dist(d,nav.route[nav.index])<.105)nav.index++
+    const next=nav.route[nav.index]
+    if(next){tx=next.x;tz=next.z}
+  }
   const length=Math.hypot(tx-d.x,tz-d.z)
   const amount=Math.min(length,dt*(d.ally?6.2:combat?(rush?2.8:1.25):hunting?1.45:.85))
   const ox=d.x,oz=d.z
@@ -42,8 +56,22 @@ function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
     if(!blocked(d.x,d.z+dz,s,.28,air?1.66:0))d.z+=dz
   }
   const step=Math.hypot(d.x-ox,d.z-oz)
+  if(hunting&&!combat&&!d.ally&&length>.14){
+    if(!nav){
+      nav={route:[],index:0,wait:0,retry:0,high:s.high,goal:{x:tx,z:tz}}
+      detours.set(d,nav)
+    }
+    const progress=length-Math.hypot(tx-d.x,tz-d.z)
+    nav.wait=progress<amount*.18?nav.wait+dt:0
+    if(nav.wait>=.28&&s.time>=nav.retry){
+      nav.goal.x=d.lastX;nav.goal.z=d.lastZ
+      nav.route=path(d,nav.goal,s,1600)
+      nav.index=0;nav.wait=0;nav.retry=s.time+1.2
+    }
+  }
   d.stride+=step*4.5;d.move+=((step>.001?1:0)-d.move)*Math.min(1,dt*8)
-  const goal=d.ally?0:hunting?bearing(d,{x:d.lastX,z:d.lastZ}):Math.PI+Math.sin(t)*1.1
+  const goal=combat?bearing(d,s):step>.001?Math.atan2(d.x-ox,d.z-oz):
+    d.ally?0:hunting?Math.atan2(d.lastX-d.x,d.lastZ-d.z):Math.PI+Math.sin(t)*1.1
   d.yaw+=angle(goal-d.yaw)*Math.min(1,dt*6)
 }
 export function loud(g:Game,range:number){
@@ -67,7 +95,7 @@ export function hostiles(g:Game,dt:number){
     if(d.stun>0||d.blind>0){d.move=0;d.alert=0;d.cooldown=1;continue}
     if(d.ally){
       if(!s.cargo||s.complete)continue
-      if(r>18){d.x=s.x;d.z=s.z-1}
+      if(r>18&&!blocked(s.x,s.z-1,s,.28,1.66)){d.x=s.x;d.z=s.z-1}
       patrol(g,d,dt,r,true)
       d.cooldown-=dt
       if(d.cooldown<=0){
@@ -98,14 +126,15 @@ export function hostiles(g:Game,dt:number){
       d.search=20;d.lastX=s.x;d.lastZ=s.z
       if(newly){
         s.alerted=true
-        for(const other of s.drones)if(other!==d&&!other.blind&&dist(other,d)<20){
+        for(const other of s.drones)if(other!==d&&awake(s,other)&&!other.ally&&!other.stun&&!other.blind&&dist(other,d)<20){
           other.search=20;other.lastX=s.x;other.lastZ=s.z
         }
       }
       if(d.kind==='Scrapper'&&r>5.8||d.kind==='Torchbearer'&&r>6.9)continue
       const prev=d.cooldown;d.cooldown-=dt
-      if(prev>.55&&d.cooldown<=.55)g.sound('warn')
+      if(prev>.55&&d.cooldown<=.55)g.sound('warn',.78*Math.sin(bearing(s,d)-s.yaw))
       if(d.cooldown<=0){
+        if(!g.visible(d)){d.cooldown=.84;continue}
         d.cooldown=(boss?(d.shield?1.7:1.18):d.kind==='Suppressor'?1.25:2.2)*(o.story?1.38:o.hard?.85:1)
         d.beam=.16;g.damage(d)
         if(g.scene)return

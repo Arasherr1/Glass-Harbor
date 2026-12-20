@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,canvas,texture,random,TAU} from './kit.ts'
+import {drawLabels,atlasSize,plateRect} from './labels.ts'
 
 const plates=[
  ['KETTLE & STATIC','#ff2376'],['LANTERN ROW','#ffb34e'],['STILT MARKET','#fe587e'],['SALT SAINTS','#41ffc0'],
@@ -10,21 +11,24 @@ const plates=[
  ['STATIC CHOIR','#e0a0ff'],['SAFEHOUSE','#80ffb1'],['LEASE','#9af8ff'],['CHEM','#8bffc1'],
 ] as const
 export function neonAtlas(){
-  const ctx=canvas(2048,3072)
+  const ctx=canvas(atlasSize,atlasSize)
   for(const [i,[title,color]] of plates.entries()){
+    const [x,y,w,h]=plateRect(i)
     ctx.save()
-    ctx.translate(1024*(i%2),256*Math.floor(i/2))
+    ctx.translate(x,y);ctx.scale(w/1024,h/256)
+    ctx.beginPath();ctx.rect(0,0,1024,256);ctx.clip()
     ctx.fillStyle='#0c1822';ctx.fillRect(0,0,1024,256)
     ctx.fillStyle=color+'16';ctx.fillRect(10,10,1004,236)
-    ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=15
+    const scale=w/1024
+    ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=15*scale
     ctx.lineWidth=5
     ctx.strokeRect(23,22,978,212)
     ctx.beginPath();ctx.moveTo(50,197);ctx.lineTo(150,197);ctx.moveTo(873,57);ctx.lineTo(973,57);ctx.stroke()
     ctx.font='700 161px "Barlow Condensed", sans-serif'
     ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.fillStyle=color
-    for(let j=0;j<3;j++){ctx.shadowBlur=14+j*13;ctx.fillText(title,512,119,889)}
-    ctx.fillStyle='#fff8f0';ctx.shadowBlur=6
+    for(let j=0;j<3;j++){ctx.shadowBlur=(14+j*13)*scale;ctx.fillText(title,512,119,889)}
+    ctx.fillStyle='#fff8f0';ctx.shadowBlur=6*scale
     ctx.fillText(title,512,119,889)
     ctx.fillStyle=color
     for(let j=0;j<4;j++){
@@ -33,11 +37,14 @@ export function neonAtlas(){
     }
     ctx.restore()
   }
+  drawLabels(ctx)
   return texture(ctx)
 }
 export function sign(batch:Batch,id:number,x:number,y:number,z:number,w:number,h:number,yaw=0){
-  const u=(id%2)/2,v=1-Math.floor(id/2)/12
-  batch.panel(x,y,z,w,h,yaw,u+.003,v-.082,u+.497,v-.003)
+  const [left,top,width,height]=plateRect(id)
+  const pad=width/128
+  batch.lettering(x,y,z,w,h,yaw,(left+pad)/atlasSize,1-(top+height-pad)/atlasSize,
+    (left+width-pad)/atlasSize,1-(top+pad)/atlasSize)
 }
 export function emblemAtlas(){
   const c=canvas(1024,1024)
@@ -128,8 +135,7 @@ export function grain(){
   const c=canvas(512,512),rnd=random(10)
   const image=c.createImageData(512,512)
   for(let i=0;i<image.data.length;i+=4){
-    const p=rnd()*255
-    image.data.set([p,rnd()*255,rnd()*255,255],i)
+    image.data[i]=rnd()*255;image.data[i+1]=rnd()*255;image.data[i+2]=rnd()*255;image.data[i+3]=255
   }
   c.putImageData(image,0,0)
   const t=texture(c);t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping

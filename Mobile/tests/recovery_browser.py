@@ -18,9 +18,10 @@ def run(pw, args):
     errors = []
 
     def start(init):
-        tab = browser.new_page(viewport={"width": 844, "height": 390}, device_scale_factor=1,
-                               is_mobile=True, has_touch=True, user_agent=ANDROID if android else IOS)
-        tab.set_default_timeout(150000)
+        context = browser.new_context(viewport={"width": 844, "height": 390}, device_scale_factor=1,
+                                      is_mobile=True, has_touch=True, user_agent=ANDROID if android else IOS)
+        context.set_default_timeout(150000)
+        tab = context.new_page()
         tab.on("pageerror", lambda e: errors.append(str(e)))
         tab.add_init_script(init)
         tab.goto(args.url)
@@ -49,7 +50,7 @@ def run(pw, args):
         page.locator('[data-act=reopen]').tap()
         page.locator('[data-screen=title]').wait_for()
         assert page.evaluate("JSON.parse(localStorage.getItem('gh.mobile.controls.v1')).graphics") == 'low'
-        page.close()
+        page.context.close()
 
         # Simulate a restricted browsing mode. Both storage APIs may reject.
         page = start("""{
@@ -99,6 +100,122 @@ def run(pw, args):
         assert json.loads(result.value.path().read_text())['state']['shots'] == 1
         assert not errors, errors
         print('Missing GPU, blocked storage, context loss and emergency export passed.', source, flush=True)
+        # Reopen in a clean origin store. Both current copies have valid
+        # checkpoints but invalid live progress. The older complete run wins.
+        run = json.loads(result.value.path().read_text())
+        page.context.close()
+        page = start("void 0")
+        page.evaluate("""async original => {
+          const db = await new Promise((ok,fail)=>{
+            const r=indexedDB.open('glass-harbor-mobile-v1-slots')
+            r.onsuccess=()=>ok(r.result)
+            r.onerror=()=>fail(r.error)
+          })
+          const before={...original,savedAt:101}
+          const damaged={...original,savedAt:102,state:{...original.state,ammo:-1}}
+          localStorage.setItem('gh.mobile.run.v1',JSON.stringify(damaged))
+          const tx=db.transaction('saves','readwrite')
+          const put=(key,value)=>tx.objectStore('saves').put(new TextEncoder().encode(JSON.stringify(value)),key)
+          put('auto',damaged)
+          put('prior-auto',before)
+          await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=()=>fail(tx.error)})
+          db.close()
+        }""", run)
+        page.reload()
+        page.locator('[data-act=start]:has-text("Continue")').wait_for()
+        page.locator('[data-act=saves]').tap()
+        assert "Recovered" in page.locator('.saves').inner_text()
+        assert page.evaluate("JSON.parse(localStorage.getItem('gh.mobile.run.v1')).state.shots") == 1
+        assert page.evaluate("JSON.parse(localStorage.getItem('gh.mobile.run.v1.unreadable')).state.ammo") == -1
+        page.locator('[data-act=back]').tap()
+        page.locator('[data-act=start]').tap()
+        page.locator('#clip:text-is("11")').wait_for()
+        page.locator('.touch-menu').tap()
+        page.locator('[data-act=saves]').tap()
+        page.locator('[data-act=export-0]').wait_for()
+        # The next status is committed synchronously when a mirror succeeds.
+        # Wait for the asynchronous IDB transaction as well.
+        saved = page.evaluate("""async () => {
+          const db=await new Promise((ok,fail)=>{
+            const r=indexedDB.open('glass-harbor-mobile-v1-slots')
+            r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)
+          })
+          try{
+            for(let i=0;i<120;i++){
+              const tx=db.transaction('saves','readonly')
+              const store=tx.objectStore('saves')
+              const keys=store.getAllKeys(),current=store.get('auto'),prior=store.get('prior-auto')
+              await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=()=>fail(tx.error)})
+              if(keys.result.some(key=>key.startsWith('unreadable-auto-'))){
+                return [current,prior].map(r=>JSON.parse(new TextDecoder().decode(r.result)).state.ammo)
+              }
+              await new Promise(ok=>setTimeout(ok,40))
+            }
+          }finally{db.close()}
+        }""")
+        assert saved == [11,11], saved
+        assert not errors, errors
+        print('Damaged mirror and IndexedDB primary recovered. Prior save and damaged bytes retained.', flush=True)
+        # Another tab can advance the IndexedDB copy even when its local
+        # storage quota is exhausted. The paused tab must never rotate that
+        # save away on resume. Exercise the actual transaction and export UI.
+        other = page.context.new_page()
+        other.on("pageerror", lambda e: errors.append(str(e)))
+        other.goto(args.url)
+        other.locator('[data-act=start]:has-text("Continue")').wait_for()
+        other.evaluate("""async () => {
+          const db=await new Promise((ok,fail)=>{
+            const r=indexedDB.open('glass-harbor-mobile-v1-slots')
+            r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)
+          })
+          const newer=JSON.parse(localStorage.getItem('gh.mobile.run.v1'))
+          newer.state.time+=180;newer.state.shots=4;newer.state.ammo=8;newer.savedAt=Date.now()
+          const tx=db.transaction('saves','readwrite')
+          tx.objectStore('saves').put(new TextEncoder().encode(JSON.stringify(newer)),'auto')
+          await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=()=>fail(tx.error)})
+          db.close()
+        }""")
+        other.close()
+        page.bring_to_front()
+        page.locator('[data-act=back]').tap()
+        page.locator('[data-act=back]').tap()
+        page.locator('.touch-fire').tap()
+        page.locator('#clip:text-is("10")').wait_for()
+        page.locator('.touch-menu').tap()
+        page.locator('[data-act=saves]').tap()
+        page.locator('.saves').get_by_text('Other tab saved', exact=False).first.wait_for()
+        with page.expect_download() as result:
+            page.locator('[data-act=export-0]').tap()
+        assert json.loads(result.value.path().read_text())['state']['ammo'] == 10
+        assert page.evaluate("JSON.parse(localStorage.getItem('gh.mobile.run.v1')).state.ammo") == 8
+        page.reload()
+        page.locator('[data-act=start]:has-text("Continue")').wait_for()
+        page.locator('[data-act=saves]').tap()
+        with page.expect_download() as result:
+            page.locator('[data-act=export-0]').tap()
+        assert json.loads(result.value.path().read_text())['state']['ammo'] == 8
+        assert not errors, errors
+        print('Concurrent tab progress protected, local run exported and newer save recovered.', flush=True)
+        # An IDB request may never complete. Keep the valid synchronous
+        # snapshot playable and the unknown durable slot untouched.
+        page.add_init_script("""Object.defineProperty(window, 'indexedDB', {
+            configurable: true, value: { open: () => ({}) }
+        })""")
+        page.reload()
+        page.locator('[data-act=start]:has-text("Continue")').wait_for()
+        page.locator('[data-act=start]').tap()
+        page.locator('#clip:text-is("8")').wait_for()
+        page.locator('.touch-fire').tap()
+        page.locator('#clip:text-is("7")').wait_for()
+        page.locator('.touch-menu').tap()
+        page.locator('[data-act=saves]').tap()
+        page.locator('.saves').get_by_text('Storage busy', exact=False).first.wait_for()
+        with page.expect_download() as result:
+            page.locator('[data-act=export-0]').tap()
+        assert json.loads(result.value.path().read_text())['state']['ammo'] == 7
+        assert page.evaluate("JSON.parse(localStorage.getItem('gh.mobile.run.v1')).state.ammo") == 8
+        assert not errors, errors
+        print("Stalled IndexedDB startup allowed play and export without overwriting a save.", flush=True)
     finally:
         browser.close()
 

@@ -16,7 +16,11 @@ export function enamel(noise:T.Texture,haze:T.Color,scale=1){
       void main() {
         edge=detail;
         surface=uv*scale;
-        vec4 world=modelMatrix*vec4(position,1.);
+        vec4 local=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          local=instanceMatrix*local;
+        #endif
+        vec4 world=modelMatrix*local;
         vec4 view=viewMatrix*world;
         depth=-view.z;
         float level=3.2*clamp((-world.z-96.)*.1,0.,1.);

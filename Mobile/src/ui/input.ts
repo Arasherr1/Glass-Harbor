@@ -28,6 +28,7 @@ export class InputDeck{
   buttons:boolean[]=[]
   hold=0;holding=false;skip=false
   controller=false
+  lane={left:0,right:0,top:0,bottom:0,safeLeft:0,safeRight:0}
   constructor(publicRoot:HTMLElement,getGame:()=>Game,live:()=>boolean,select:(name:string)=>void){
     this.getGame=getGame;this.live=live;this.select=select
     this.touch=publicRoot
@@ -45,21 +46,30 @@ export class InputDeck{
   getGame:()=>Game
   live:()=>boolean
   select:(name:string)=>void
-  refresh(){
+  refresh(resize=false){
     this.pad.prefs={...this.pad.prefs,...prefs(this.getGame().opts)}
-    this.pad.render()
+    if(resize)this.pad.refit()
+    else this.pad.render()
     // Captions and prompts share the safe corridor between the two thumbs.
     const look=this.touch.querySelector<HTMLElement>('.touch-look')
     if(look){
       const center=look.offsetLeft+look.offsetWidth/2
       const hud=this.touch.parentElement!
+      const area=zone(this.touch)
+      this.lane={left:look.offsetLeft,right:look.offsetLeft+look.offsetWidth,
+        top:look.offsetTop,bottom:area.top+area.height,safeLeft:area.left,safeRight:area.left+area.width}
+      hud.classList.toggle('narrow-lane',look.offsetWidth<265)
       hud.style.setProperty('--look-center',center+'px')
       hud.style.setProperty('--look-width',look.offsetWidth+'px')
     }
   }
   reset(){
+    if(this.pad.deck==='scan'){
+      const g=this.getGame()
+      g.scan=0;g.zoomed=g.thermal=false
+    }
     this.pad.reset()
-    this.pressed.clear();this.input=emptyInput();this.hold=0;this.holding=false;
+    this.pressed.clear();this.input=emptyInput();this.hold=0;this.holding=false;this.skip=false
   }
   key(e:KeyboardEvent,start:boolean){
     if(e.metaKey||e.ctrlKey||e.altKey||!this.live())return

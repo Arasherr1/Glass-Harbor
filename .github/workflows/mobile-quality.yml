@@ -1,0 +1,46 @@
+name: Mobile release checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: 1
+      LIBGL_ALWAYS_SOFTWARE: 1
+      LP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install locked packages and test the campaign
+        working-directory: Mobile
+        run: |
+          npm ci
+          npm test
+          npm audit --audit-level=high
+      - name: Type-check and reproduce the Worker assets
+        working-directory: Mobile
+        run: npm run verify-site
+      - name: Verify shared tools and publication boundaries
+        run: python3 -B -m unittest discover -s tools/tests
+      - name: Install the two browser engines
+        run: |
+          python3 -m pip install playwright==1.62.0 pillow==13.0.0
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Check phone controls, HUD and Garden Span
+        run: python3 -B -u Mobile/tests/browser_suite.py --cases layout hud render

@@ -1,4 +1,4 @@
-import {frames} from './performance.ts'
+import {frames,Pacer,Resolution} from './performance.ts'
 import './ui/style.css'
 import './ui/hud.css'
 import {Game} from './sim/game.ts'
@@ -7,7 +7,7 @@ import {siteKeys} from './sim/layout.ts'
 import {isGig} from './sim/campaign.ts'
 import type {State} from './sim/state.ts'
 import {Saves} from './storage.ts'
-import {PREFS,parseSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
+import {PREFS,inspectSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
 import type {Slot} from './sim/save.ts'
 import {View} from './render/view.ts'
 import {warmup} from './render/warmup.ts'
@@ -68,7 +68,8 @@ const slots=vault.slots
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
-let frameAt=0,simAt=0,saveAt=0,blocked=false,ratio=1,slow=0,fast=0,measured=0
+let saveAt=0,blocked=false
+const pacer=new Pacer(),resolution=new Resolution()
 let openedScene=game.scene
 let interruptedDuringLoad=false
 const history:Panel[]=[]
@@ -94,7 +95,7 @@ function draw(world:View,run:Game){
   // setSize clears the WebGL drawing buffer. Resize immediately before a
   // rendered frame so a browser bar or a quality adjustment cannot blank it.
   if(pendingResize){
-    world.size(root.clientWidth,root.clientHeight,low(),ratio)
+    world.size(root.clientWidth,root.clientHeight,low(),resolution.ratio)
     pendingResize=false
   }
   world.render(run)
@@ -102,7 +103,7 @@ function draw(world:View,run:Game){
 function refresh(){
   const node=menu.querySelector('.scroll'),top=node?.scrollTop||0
   const focus=(document.activeElement as HTMLElement|null)?.dataset.act
-  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason)
+  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status)
   const now=menu.querySelector('.scroll')
   if(now)now.scrollTop=top
   if(focus)menu.querySelector<HTMLButtonElement>(`[data-act="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
@@ -116,14 +117,14 @@ function show(name:Panel,saveHistory=true){
   hud.root.hidden=!menu.hidden
   root.dataset.screen=name
   input.reset()
-  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason)
+  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status)
   theme(root,prefs)
   if(name==='play'){
     input.refresh()
     // The GPU may delay the next frame. Reveal a populated HUD with the
     // scene, including after a save change, without a flash of damage UI.
     if(view)hud.render(game,view,input)
-    simAt=0;frameAt=0;measured=0
+    pacer.reset();resolution.reset(true)
   }
 }
 function checkScreen(){
@@ -135,14 +136,17 @@ function checkScreen(){
   if(blocked&&current==='play'){save();show('pause')}
   if(!blocked){
     theme(root,prefs)
-    input.refresh()
+    input.refresh(true)
     setSize()
   }
 }
 function store(slot:Slot,index=0){
-  if(!vault.save(slot,index))return
-  if(index===4)toast('Quick save created.')
-  else if(index>0&&index<4)toast('Saved to slot '+index+'.')
+  void vault.save(slot,index).then(stored=>{
+    if(current==='saves')refresh()
+    if(!stored)return
+    if(index===4)toast('Quick save created.')
+    else if(index>0&&index<4)toast('Saved to slot '+index+'.')
+  })
 }
 function save(){
   if(!inGame||busy)return
@@ -171,8 +175,8 @@ function failed(message:string){
 function connect(next:Game){
   game=next
   game.persist=save
-  game.sound=key=>{
-    audio.play(key,game)
+  game.sound=(key,pan)=>{
+    audio.play(key,game,pan)
     if(key==='hurt'&&prefs.rumble>0&&navigator.vibrate)navigator.vibrate(Math.round(70*prefs.rumble))
   }
 }
@@ -182,7 +186,7 @@ async function launch(slot:Slot|null){
   audio.start(prefs);audio.play('open')
   busy=true;interruptedDuringLoad=false
   show('loading')
-  await nextPaint()
+  await Promise.all([restored,nextPaint()])
   if(blocked||document.hidden){busy=false;show(inGame?'pause':'title');return}
   try{
     if(!view){
@@ -193,7 +197,7 @@ async function launch(slot:Slot|null){
       view=new View(canvas)
     }
     const next=restore(slot,prefs)
-    ratio=1;slow=0;fast=0
+    resolution.reset()
     setSize()
     if(!slot)next.note('Rook','Oyelaran’s at the bar. Drag the stick to walk. Swipe to look.',6)
     next.tick(1/60,{side:0,forward:0,shooting:false,run:false,quiet:false})
@@ -256,9 +260,11 @@ function readFile(){
     if(!f)return
     try{
       if(f.size>512000)throw Error('Too large')
-      incoming=parseSlot(JSON.parse(await f.text()))
-      if(!incoming)throw Error('Invalid')
-      ask('Load this file?','This replaces the autosave. Your three manual saves will stay intact.','Load','restore-import')
+      const result=inspectSlot(JSON.parse(await f.text()))
+      if(!result)throw Error('Invalid')
+      incoming=result.value
+      const warning=result.repair?'Partial recovery ('+result.repair+'). Keep the original file. ':''
+      ask(result.repair?'Recover this file?':'Load this file?',warning+'This replaces the autosave. Your three manual saves will stay intact.','Load','restore-import')
     }catch{toast('Choose a valid Glass Harbor save file.')}
   })
   input.click()
@@ -269,7 +275,7 @@ function storyAction(id:string){
     game.revive()
   }else if(id==='roam'){
     game.scene=null
-    Object.assign(game.s,{x:.5,z:5,yaw:0,pitch:0})
+    game.arrive(.5,5)
     game.reset(game.s)
     game.note('Rook','Back where I started. Different city.',3)
     game.savePoint()
@@ -345,6 +351,7 @@ function action(id:string){
       if(prefs.gyro){input.motion.disable();prefs.gyro=false}
       else{
         void input.motion.enable().then(ok=>{
+          if(ok===null)return
           prefs.gyro=ok;options();refresh()
           if(!ok)toast('Motion aiming needs a secure page and motion permission.')
         });return
@@ -361,7 +368,7 @@ function action(id:string){
     input.motion.disable()
     frames.stop()
     Object.assign(prefs,defaults,{keys:{},still:reduce})
-    ratio=1;options();setSize();refresh();return
+    resolution.reset();options();setSize();refresh();return
   }
   if(['map','journal','guide','settings','keys','saves','credits','performance'].includes(id)){
     if(live()){release()}
@@ -387,7 +394,7 @@ menu.addEventListener('input',e=>{
       Object.assign(prefs,{[key]:Number(el.value)})
       if(el.nextElementSibling)el.nextElementSibling.textContent=String(Number(el.value))
     }else Object.assign(prefs,{[key]:el.value})
-    if(key==='graphics'){frames.stop();ratio=1;slow=fast=0;setSize()}
+    if(key==='graphics'){frames.stop();resolution.reset();setSize()}
   }
   write(PREFS,prefs);theme(root,prefs);audio.settings(prefs)
 })
@@ -431,11 +438,9 @@ function frame(now:number){
   audio.step(game,live())
   if(!live())return
   if(game.scene){show('story');return}
-  if(!view||now<frameAt-.8)return
-  const elapsed=simAt?(now-simAt):0
-  simAt=now
-  // Hold a 30 Hz presentation cadence even on 90/120 Hz phones.
-  frameAt=frameAt&&now-frameAt<1000/30?frameAt+1000/30:now+1000/30
+  if(!view)return
+  const elapsed=pacer.advance(now)
+  if(elapsed===null)return
   const dt=Math.min(.125,elapsed/1000)
   try{
     game.tick(dt,input.poll(dt,pad))
@@ -447,15 +452,7 @@ function frame(now:number){
     console.error(error);failed('The game stopped while drawing the harbor. A copy of your run is available in Save files.');return
   }
   if(game.s.time-saveAt>=10||game.s.time<saveAt)save()
-  if(++measured>15){
-    slow=elapsed>43?slow+1:Math.max(0,slow-.4)
-    fast=elapsed<36?fast+1:0
-    const floor=view.fast?.7:.75
-    if(slow>12&&ratio>floor||fast>260&&ratio<1){
-      ratio=Math.max(floor,Math.min(1,Math.round((ratio+(slow>12?-.1:.1))*100)/100))
-      slow=fast=0;setSize()
-    }
-  }
+  if(resolution.adjust(elapsed,view.fast))setSize()
 }
 show('title')
 const restored=vault.recover().then(changed=>{

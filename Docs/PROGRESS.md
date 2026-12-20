@@ -1,5 +1,41 @@
 # Progress
 
+## 20 December 2026 · Mobile production upgrade
+
+**Scope.** English only. Keep the existing first-person campaign, both phone tiers, landscape touch, offline saves and free static Worker. No additional platforms or unapproved perks. Baseline [e990d37](https://github.com/Arasherr1/Glass-Harbor/commit/e990d3754a39f96b1bd538d7204883854d24de8a) matched all seven public files on Worker version 5. Its 36 mobile tests and 133 tooling tests passed.
+
+**Save safety.** Reproduced a Spring landing that rejected the next save and a damaged browser copy that hid an intact IndexedDB run. Recovery now ranks complete revisions before partial data, preserves failed records, tracks durable writes separately from in-memory progress and accepts reachable cargo tops. Seven additional tests pass. The v1 keys and backup format remain unchanged.
+
+**Encounters.** Garden Span blocks low shots through its ramp. Guards that lose a direct route now take a short detour around cover. The navigation grid reuses static terrain, with gates and tide evaluated for each route. All 49 mobile tests pass, including the six new encounter and sightline cases.
+
+**Timing and navigation.** The frame report now holds 60,000 intervals. It can cover a half hour at 30 FPS. Resolution responds to sustained missed frames over 40 ms, recovering one step after ten stable seconds. A stationary runner reuses their route until a gate, tide or target changes. All 52 mobile tests pass, including timing simulations at 60, 90 and 120 Hz. WebKit also recovered the older intact IndexedDB copy when both current revisions were damaged.
+
+**Phone HUD and touch.** AP and Shock share a spaced row with Lull. Enemy health fills use an explicit color. The compact campaign status row accommodates 500 × 264 safe CSS pixels after insets and gutters, retaining the regular 112 px stick, 64 px Fire and 48 px minimum hit size. The older study keeps its previous gate. Crouch and other toggles survive equipment changes. Browser-bar resizes retain touch captures. Width, height, inset, handedness and control-size stress checks passed 60 layouts per engine in Chromium and WebKit. Chromium delivered simultaneous stick movement and gunfire through a resize. Both engines restored the same save five times, reused one graphics context and one audio context and recovered from a simulated interruption.
+
+**Offline release.** One version covers all five cached files, worker logic and response headers. The generated script policy approves only the compiled inline module and same-origin scripts. Tests in Chromium and WebKit rejected a truncated update, loaded the prior app during an outage, installed the repaired version, then fired a shot after the server stopped. The updated build dependency resolved the audit findings.
+
+**Targeting.** A guard 0.86 m to one side at 6 m could steal a centered shot at 17 m. Firearms now prefer bodies directly under the reticle. Aligned enemies still provide cover. Two new tests cover target order, assist strength and ally safety. All 20 encounter, mission and machinery tests passed.
+
+**Crowd and rendering.** The crowd walks connected lanes and six vendors now walk between shifts when the tide changes. Near figures bend knees and plant boots. Signs face both approaches, the skybridge carries segmented edge lights, and nearby characters track the player. Two instanced pickup groups replace individual caches and Echoes. A reflection pass can reuse a recent view while the camera is nearly still. Seven new tests passed. Nine WebKit views showed 62–115 Medium peak draws and 80–91 Low at this stage. Lantern Row fell from 147 to 115 and the dock went from 52 to 62. These are software-renderer counters.
+
+**Sound.** Only a running, enabled audio context can schedule sound. Interruptions clear short-lived voices. A closed context rebuilds on a gesture. Warning tones pan toward charging enemies and simultaneous alerts share a cue. Shelter filters rain and footsteps change on steel. Three unit tests passed. Both browser engines reused one graph over five restores and rebuilt sound after an explicit close while keeping the original WebGL context.
+
+**Chained jumps.** Starting a second jump from a crate can reach surfaces above the initial deck limit. Four reproduced landing heights (2.8, 2.9, 3.1 and 3.9 m) now survive during movement, save, restore, retry and lift travel. A v1 state can include optional `supportY` only for a higher support. The height must match the map. Unannotated saves retain their original checks. All 31 targeted save, campaign and navigation tests passed.
+
+**Motion aiming.** A pending permission request is cancelled by a reset or newer request. Non-finite sensor timestamps are ignored. All three simulated tests pass, including opposite landscape directions. Both phones still need sensor and permission checks.
+
+**District art.** The Salt Saints counter, Kettle & Static, service walk, freight and roof now carry original local detail. Repacking the sign canvas reduced its base RGBA data from 24 to 16 MiB. WebKit checked nine saved views, at both tide heights, with 82–93 Low and 62–115 Medium draws. All six renderer tests passed, including clearance around the sealed case. The new browser suite serves the staged Worker headers and game on a private test origin.
+
+**Small screens.** A 516 × 280 landscape layout with large controls and 26 px subtitles put the prompt over the speaker. A single compact action line now clears subtitles. The action comes before the location name, which can truncate on narrow layouts. Turn arrows sit inside the look area and enemy markers respect cutouts. Both engines passed 60 layout checks each with overlapping combat, objective and interaction states.
+
+**Renderer storage.** The district mesh check counts 9,594,952 bytes of unique typed arrays, down from 14,187,100. Base RGBA paint surfaces measured 25.25 MiB, down from 33.25. Both counts exclude the rest of the tab. Smooth shapes now share identical positions and normals. Flat faces retain separate lighting. Frustum culling includes the reflection and the mirror omits fine fittings using the same index buffers. Restores snap to the saved tide. Twelve geometry and render tests passed, including a simulated draw failure. The main view regains its full detail even on error.
+
+**Multiple tabs and imports.** A second tab could replace a 193-second run with an older 40-second run on blur. The current slot is checked in local storage and again within the IndexedDB write. On conflict the stale run stays available for file export. Chromium and WebKit confirmed that a reload recovered the newer run. Validation now rejects enemy coordinates and animation values outside the supported range. A stalled database stops blocking startup after eight seconds. Unread slots stay protected. All fourteen save tests pass.
+
+**Offline reliability.** The installed game now handles a network that claims to be online but stops delivering bytes. An eight-second fallback only cancels the connection when a cached copy is available. Three transfer tests passed. With the prior production version installed, both Chromium and WebKit preserved autosave, quicksave and manual slot 1 through a local upgrade and fired offline without changing the manual file. Repeat the upgrade on the final staged bytes.
+
+**Next.** Complete browser replays, check the clean build and verify the Worker release. Hardware acceptance is pending.
+
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
 **Owner decision.** Glass Harbor is exclusively for phones. The release supports landscape touch in Android Chrome and iPhone Safari. A computer displays a handoff link and QR code. This supersedes every earlier PC, dual-platform and Windows release plan below. The owner retained the Galaxy S24 FE and an iPhone 15 Pro or newer for the [physical test](MOBILE.md#device-protocol).

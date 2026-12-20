@@ -460,6 +460,8 @@ export function appearance(root, prefs, area) {
   root.classList.toggle('gh-tight', area.width < 600 * size || area.height < 315)
   root.classList.toggle('gh-strong', prefs.highContrast)
 }
+// These four regions keep their positions on every action layer.
+const continuous = new Set(['move', 'look', 'sprint', 'crouch'])
 export class TouchDeck {
   constructor(root, spec, emit, prefs = {}) {
     this.root = root
@@ -499,13 +501,27 @@ export class TouchDeck {
     el.classList.toggle('latched', this.held.has(key))
     el.setAttribute('aria-pressed', String(this.held.has(key)))
   }
+  // Browser bars can resize the viewport while the player is moving.
+  // Reposition existing nodes so their captures and toggles survive. Active
+  // touches keep the bounds at the start of the gesture until they lift.
+  refit() {
+    const { root, prefs, spec } = this
+    const area = boundsFor(root, spec)
+    if (area.error || !root.childElementCount) return this.render()
+    const data = spec.sizes[prefs.size][this.deck]
+    for (const {key, x, y, w, h} of regions(data, area, prefs.left)) {
+      const el = root.querySelector('[data-action="' + key + '"]')
+      if (!el) return this.render()
+      el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
+    }
+  }
   render(keepMotion = false) {
     const { root, prefs, spec } = this
     const area = boundsFor(root, spec)
     const keep = !area.error && keepMotion
     this.release(keep)
     for (const node of Array.from(root.children)) {
-      if (!keep || !['move', 'look'].includes(node.dataset.action)) node.remove()
+      if (!keep || !continuous.has(node.dataset.action)) node.remove()
     }
     root.classList.toggle('contrast', prefs.highContrast)
     root.classList.toggle('labels', prefs.labels)
@@ -515,12 +531,15 @@ export class TouchDeck {
     if (area.error) return area.error
     const data = spec.sizes[prefs.size][this.deck]
     for (const {key, x, y, w, h} of regions(data, area, prefs.left)) {
-      if (keep && ['move', 'look'].includes(key)) continue
+      if (keep && continuous.has(key)) continue
       const el = document.createElement(key === 'look' || key === 'move' ? 'div' : 'button')
       el.className = 'touch touch-' + key
       el.dataset.action = key
       el.setAttribute('aria-label', spec.labels[key])
-      if (prefs.toggles.includes(key)) el.setAttribute('aria-pressed', 'false')
+      if (prefs.toggles.includes(key)) {
+        el.classList.toggle('latched', this.held.has(key))
+        el.setAttribute('aria-pressed', String(this.held.has(key)))
+      }
       el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
       if (key === 'move') {
         el.innerHTML = '<i class="grip"></i>'
@@ -563,7 +582,9 @@ export class TouchDeck {
       const key = el.dataset.action
       if (Array.from(this.active.values()).some(p => p.key === key)) return
       event.preventDefault()
-      el.setPointerCapture(id)
+      // The OS can revoke a touch as the browser chrome changes.
+      // Start a held action only if we can observe its release.
+      try { el.setPointerCapture(id) } catch { return }
       const p = { el, key, x: event.clientX, y: event.clientY, bounds: el.getBoundingClientRect() }
       this.active.set(id, p)
       el.classList.add('pressed')
@@ -619,10 +640,11 @@ export class TouchDeck {
   }
   release(keepMotion = false) {
     for (const [id, p] of this.active) {
-      if (keepMotion && ['move', 'look'].includes(p.key)) continue
+      if (keepMotion && continuous.has(p.key)) continue
       this.lift(p)
       this.active.delete(id)
     }
+    if (keepMotion) return
     for (const key of this.held) this.send(key, 'end')
     this.held.clear()
     this.root.querySelectorAll('.latched').forEach(el => {
@@ -728,7 +750,9 @@ export class SaveBank {
     }).catch(error => { this.db = null; throw error })
     return this.db
   }
-  async read(name, previous = false) {
+  // Recovery can compare intact and partially recoverable copies before
+  // committing to a checkpoint. Public read() still rejects invalid payloads.
+  async readRaw(name, previous = false) {
     const key = (previous ? 'prior-' : '') + slotName(name)
     await this.queue
     const db = await this.open()
@@ -740,10 +764,15 @@ export class SaveBank {
     })
     if (value === undefined) return null
     checkBytes(value)
+    return value
+  }
+  async read(name, previous = false) {
+    const value = await this.readRaw(name, previous)
+    if (!value) return null
     if (!await this.validate(value)) throw new Error('Save is incompatible with this build')
     return value
   }
-  write(name, data, keepPrevious = false) {
+  write(name, data, keepPrevious = false, intact = null, unchanged = null) {
     slotName(name)
     checkBytes(data)
     // Copy now. A view into linear memory can become invalid on heap growth.
@@ -757,7 +786,29 @@ export class SaveBank {
         if (keepPrevious) {
           const old = store.get(name)
           old.onsuccess = () => {
-            if (old.result !== undefined) store.put(old.result, 'prior-' + name)
+            // Compare inside this write transaction. Another tab may have
+            // saved since startup, even when localStorage is unavailable.
+            if (unchanged && !unchanged(old.result)) {
+              tx.abort()
+              return
+            }
+            if (old.result === undefined) return
+            // Never rotate damaged data over the last known good revision.
+            // Quarantine is in the same transaction, so a quota error aborts
+            // the replacement too. The optional guard must be synchronous.
+            if (intact && !intact(old.result)) {
+              store.add(old.result, 'unreadable-' + name + '-' + Date.now())
+              return
+            }
+            const prior = 'prior-' + name
+            if (intact) {
+              const copy = store.get(prior)
+              copy.onsuccess = () => {
+                if (copy.result !== undefined && !intact(copy.result))
+                  store.add(copy.result, 'unreadable-' + prior + '-' + Date.now())
+              }
+            }
+            store.put(old.result, prior)
           }
         }
         store.put(bytes, name)
@@ -1040,7 +1091,8 @@ export class MotionLook {
     this.stop = () => { this.last = 0 }
     this.sample = event => {
       const rate = event.rotationRate
-      if (!this.active() || !Number.isFinite(rate?.beta) || !Number.isFinite(rate?.gamma)) {
+      if (!this.active() || !Number.isFinite(event.timeStamp) ||
+          !Number.isFinite(rate?.beta) || !Number.isFinite(rate?.gamma)) {
         this.last = 0
         return
       }
@@ -1059,9 +1111,16 @@ export class MotionLook {
     this.disable()
     const api = window.DeviceMotionEvent
     if (!isSecureContext || !api) return false
+    const request = this.pending = {}
+    let granted = false
     try {
-      if (api.requestPermission && await api.requestPermission() !== 'granted') return false
-    } catch { return false }
+      granted = !api.requestPermission || await api.requestPermission() === 'granted'
+    } catch { /* A rejected request is the same as a denial. */ }
+    // A reset or a newer tap supersedes an outstanding OS permission dialog.
+    // Let callers distinguish cancellation from a denied permission.
+    if (this.pending !== request) return null
+    this.pending = null
+    if (!granted) return false
     this.listeners = new AbortController()
     const options = { signal:this.listeners.signal }
     window.addEventListener('devicemotion', this.sample, options)
@@ -1071,6 +1130,7 @@ export class MotionLook {
     return true
   }
   disable() {
+    this.pending = null
     this.listeners?.abort()
     this.listeners = null
     this.stop()

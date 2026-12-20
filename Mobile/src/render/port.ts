@@ -4,25 +4,83 @@ import {base, blocks, floor, width, sites, echoes, caches, annexes, aisle} from 
 import type {Block, SiteKey, Annex, Ending} from '../sim/layout.ts'
 import { Batch, metal, iron, black, brass, linen, gold, ice, pink, white, red, mint, random, canvas, texture } from './kit.ts'
 import {neonAtlas,emblemAtlas,highRise,sign,emblem} from './graphics.ts'
+import {label} from './labels.ts'
+import type {Visibility} from './visibility.ts'
+import {brothStand,canopy,triage,wardWindows} from './fittings.ts'
 
 const side=Math.PI/2,redPaint='#ae3832',rust='#89422d',dark='#0b1520'
 const beams='#53616e', slate='#203143'
 const rnd=random(16)
 const pick=<T>(list:T[])=>list[Math.floor(rnd()*list.length)]
 
+// A pool for every signal and one for the caches. Each type submits one
+// instanced solid and one light batch, independent of the number left.
+export class PickupBatch{
+  items:{key:SiteKey;x:number;y:number;z:number}[]
+  mesh:T.InstancedMesh
+  lights:T.Points
+  local=new T.Object3D()
+  position=new T.Vector3()
+  offsets:number[]
+  constructor(scene:T.Scene,keys:readonly SiteKey[],source:Batch,geometry:T.ShaderMaterial,halo:T.ShaderMaterial){
+    this.items=keys.map(key=>{
+      const {x,z}=sites[key]
+      return {key,x,y:floor(x,z),z}
+    })
+    this.mesh=new T.InstancedMesh(source.mesh(geometry).geometry,geometry,keys.length)
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.mesh.frustumCulled=false
+    this.offsets=source.glows
+    const lamps=new Batch()
+    for(let i=0;i<keys.length;i++){
+      lamps.glows.push(...source.glows);lamps.glowColors.push(...source.glowColors);lamps.radius.push(...source.radius)
+    }
+    this.lights=lamps.halos(halo)
+    this.lights.frustumCulled=false
+    scene.add(this.mesh,this.lights)
+  }
+  place(taken:SiteKey[],viewer:{x:number;z:number;yaw:number},rotation=0,visibility?:Visibility){
+    const {mesh,local,lights,position:p}=this
+    const positions=lights.geometry.getAttribute('position')
+    const sn=Math.sin(viewer.yaw),cs=Math.cos(viewer.yaw)
+    let n=0,m=0
+    local.rotation.y=rotation
+    for(const {key,x,y,z} of this.items){
+      if(taken.includes(key))continue
+      const dx=x-viewer.x,dz=z-viewer.z
+      if(dx*sn+dz*cs< -2||dx*dx+dz*dz>10000)continue
+      if(visibility&&!visibility.item(x,y+.56,z,1.6))continue
+      local.position.set(x,y,-z)
+      local.updateMatrix()
+      mesh.setMatrixAt(n++,local.matrix)
+      for(let i=0;i<this.offsets.length;i+=3){
+        p.fromArray(this.offsets,i).applyMatrix4(local.matrix)
+        positions.setXYZ(m++,p.x,p.y,p.z)
+      }
+    }
+    mesh.visible=lights.visible=n!==0
+    mesh.count=n;lights.geometry.setDrawRange(0,m)
+    if(n){
+      mesh.instanceMatrix.needsUpdate=true
+      positions.needsUpdate=true
+    }
+  }
+}
+
 class Section {
   hull=new Batch()
   letters=new Batch()
   badges=new Batch()
   windows=new Batch()
+  constructor(){this.hull.trimThreshold=.16}
 }
-export type SectionMesh={group:T.Group; start:number; end:number}
+export type SectionMesh={group:T.Group; start:number; end:number; bounds:T.Box3}
 export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
   flood:T.Group
-  signals=new Map<SiteKey,T.Group>()
-  chests=new Map<SiteKey,T.Group>()
+  signals:PickupBatch
+  chests:PickupBatch
   hazard=new T.Group()
   hand=new T.Group()
   box:T.Group
@@ -50,7 +108,7 @@ export class Port{
     c.restore();this.bulletin.needsUpdate=true
   }
   geometry:T.ShaderMaterial
-  plates=new T.MeshBasicMaterial({vertexColors:true,map:neonAtlas(),side:T.DoubleSide})
+  plates=new T.MeshBasicMaterial({vertexColors:true,map:neonAtlas()})
   insignia=new T.MeshBasicMaterial({vertexColors:true,map:emblemAtlas(),alphaTest:.4,side:T.DoubleSide})
   glass=new T.MeshBasicMaterial({vertexColors:true,map:highRise()})
   halo:T.ShaderMaterial
@@ -70,7 +128,8 @@ export class Port{
     // Group by neighbourhood. The skyline stays visible, fittings outside the fog can be culled.
     const add=(s:Section,start:number,end:number)=>{
       const group=this.group(s)
-      this.sections.push({group,start,end})
+      // Light sprites extend beyond their point centers.
+      this.sections.push({group,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)})
       scene.add(group)
     }
     const skyline=new Section()
@@ -110,12 +169,13 @@ export class Port{
     for(const [y,z] of [[3.82,15.61],[3.3,62.53],[7.66,137.19]]){
       fixture.hull.box(0,y,z+.078,5.37,1.06,.13,iron)
       for(const x of [-2.52,2.52])fixture.hull.post(x,y+1.14,z+.069,.021,1.47,metal)
-      banners.panel(0,y,z,5.24,.98,0)
+      banners.lettering(0,y,z,5.24,.98,0)
+      banners.lettering(0,y,z+.156,5.24,.98,Math.PI)
     }
-    this.news.add(this.group(fixture),banners.mesh(new T.MeshBasicMaterial({map:this.bulletin,side:T.DoubleSide})))
+    this.news.add(this.group(fixture),banners.mesh(new T.MeshBasicMaterial({map:this.bulletin})))
     this.news.visible=false;scene.add(this.news)
     const supply=new Section()
-    sealed(supply.hull,2.4,1.15,87)
+    sealed(supply.hull,2.4,1.21,87)
     this.box=this.group(supply);scene.add(this.box)
     const leak=new Section()
     for(let i=0;i<14;i++){
@@ -128,30 +188,20 @@ export class Port{
     dial.hull.box(0,.85,0,.092,1.81,.062,red)
     dial.hull.glow(0,1.75,0,.54,'#ff6560')
     this.hand=this.group(dial);this.hand.position.set(-9.61,9.79,-30.17);scene.add(this.hand)
-    for(const key of caches){
-      const {x,z}=sites[key],supply=new Section()
-      sealed(supply.hull,0,.2,0)
-      supply.hull.glow(0,.44,0,1.7,'#ff8f25')
-      const grp=this.group(supply)
-      grp.position.set(x,floor(x,z),-z);grp.scale.set(.69,.8,.67)
-      scene.add(grp);this.chests.set(key,grp)
+    const crate=new Batch()
+    sealed(crate,0,.2,0)
+    crate.glow(0,.44,0,1.7,'#ff8f25')
+    this.chests=new PickupBatch(scene,caches,crate,this.geometry,halo)
+    this.chests.local.scale.set(.69,.8,.67)
+    const echo=new Batch()
+    echo.post(0,.14,0,.29,.28,metal)
+    echo.post(0,.29,0,.21,.04,'!#987eff')
+    for(let i=0;i<9;i++){
+      const h=.09+.39*Math.sin(i*7)**2
+      echo.box((i-4)*.053,.86,0,.03,h,.04,'!#dfbbff')
     }
-    for(const key of echoes){
-      const {x,z}=sites[key]
-      const echo=new Section()
-      const b=echo.hull
-      b.post(0,.14,0,.29,.28,metal)
-      b.post(0,.29,0,.21,.04,'!#987eff')
-      for(let i=0;i<9;i++){
-        const h=.09+.39*Math.sin(i*7)**2
-        b.box((i-4)*.053,.86,0,.03,h,.04,'!#dfbbff')
-      }
-      b.glow(0,.81,0,1.9,'#ad69ff',.89)
-      const g=this.group(echo)
-      g.position.set(x,floor(x,z),-z)
-      scene.add(g)
-      this.signals.set(key,g)
-    }
+    echo.glow(0,.81,0,1.9,'#ad69ff',.89)
+    this.signals=new PickupBatch(scene,echoes,echo,this.geometry,halo)
   }
 }
 
@@ -310,6 +360,7 @@ function banner(b:Batch,x:number,y:number,z:number,w:number,h:number,color:strin
 }
 function lantern(s:Section){
   const b=s.hull
+  brothStand(b,s.letters)
   bridge(b,15.9,8.3)
   b.wire([-7,5.3,5],[6.8,6.11,8.8],1.4,.033,black)
   b.wire([-7,5.1,5],[6.8,6.04,8.8],1.72,.013,black,18)
@@ -480,13 +531,26 @@ function prop(s:Section,o:Block){
       b.box(x,mid+j*(h/2-.18),z,w-.32,.04,d-.04,black)
       b.box(x+j*(w*.25),mid,z,.056,h+.012,d+.012,black)
       b.box(x,mid+.03,z+j*(d/2-.012),w*.36,h*.31,.052,black)
-      for(let k=-1;k<=1;k++)b.box(x+k*.065,mid+.03,z+j*(d/2+.019),.035,.15,.02,brass,0,-.39)
+      const cargo=kind==='planter'?'seed':z>=74&&z<96||x< -13&&z>48?'cold':'freight'
+      const idWidth=Math.min(w*.35,h*.58)
+      label(s.letters,cargo,x,mid+.03,z+j*(d/2+.02),idWidth,idWidth*.5,j>0?Math.PI:0)
+      b.box(x+j*w*.25,mid+h*.37,face-.014,.116,.072,.027,brass)
+      b.box(x+j*w*.25,mid-h*.36,face-.014,.116,.046,.027,metal)
+      if(w>1.5){
+        b.box(x+j*(w/2-.08),mid,face-.014,.083,h*.34,.037,cargo==='cold'?mint:brass)
+        b.box(x+j*(w/2-.08),mid+h*.264,face-.014,.081,h*.048,.037,black)
+      }
     }
     b.box(x-w*.27,mid+h*.27,face,.18,.043,.017,gold)
+    if(kind==='crate'&&d>=1.2)for(const j of [-1,1]){
+      const width=Math.min(h*.83,d*.67)
+      b.box(x+j*(w/2-.004),mid,z,.041,width*.5,width,iron)
+      label(s.letters,z>70&&z<95?'cold':'freight',x+j*(w/2+.02),mid,z,width*.9,width*.44,j*side)
+    }
     if(kind==='planter')plants(b,x,y+h,z,w,d)
   }else if(kind==='counter'){
     b.box(x,mid,z,w-.06,h-.12,d-.035,z<15?'#863b28':beams)
-    b.box(x,y+h-.036,z,w,.08,d,z<16?brass:linen)
+    b.box(x,y+h-.036,z,w,.08,d,z<16?brass:'#869797')
     b.box(x,mid,z,w-.031,h*.13,d+.015,iron)
     b.box(x,y+h-.17,z,w-.011,.028,d+.012,z<16?gold:mint)
     for(let j=face+.35;j<z+d/2;j+=.62)b.box(x,mid,j,w-.023,h-.15,.065,iron)
@@ -507,12 +571,18 @@ function prop(s:Section,o:Block){
     if(z===66.28)emblem(s.badges,3,x,y+2.19,z,.93)
   }else if(kind==='bay'){
     const curtain=z>80&&z<90
-    const main=curtain?'#48767b':z<100?'#638284':metal
+    const main=curtain?'#398581':z<100?'#638284':metal
     b.box(x,mid,z,w-.1,h,d-.05,main)
     const n=Math.ceil(Math.max(w,d)/(curtain?.22:.52))
     for(let i=0;i<n;i++){
       const f=(i+.5)/n-.5
-      b.box(x+(w>d?f*w:0),mid,z+(w>d?0:f*d),w>d?.053:w,h,d>w?.053:d,curtain?'#36535c':iron)
+      const drop=curtain?.046*(1+Math.cos(i*1.71)):0
+      b.box(x+(w>d?f*w:0),mid+drop,z+(w>d?0:f*d),w>d?.076:w,h-drop*2,d>w?.076:d,curtain?i%2?'#30636c':'#448280':iron)
+    }
+    if(curtain){
+      b.box(x,mid*.37,z,w+.014,.115,d+.014,'#c1c7ac')
+      b.box(x,mid*.52,z,w+.014,.039,d+.014,'#de8349')
+      b.box(x,h+.038,z,w+.019,.076,d+.016,beams)
     }
     for(const f of [-1,1])b.box(x,mid+f*h*.431,z,w+.012,.11,d+.025,iron)
     b.box(x,mid+h*.32,z,w+.012,.048,d+.025,z<100?mint:gold)
@@ -527,7 +597,13 @@ function prop(s:Section,o:Block){
       for(const j of [-1,1]){
         b.box(x+j*w/2,h-.25,zz,.13,.047,3.5,k%2?pink:ice)
         b.box(x+j*w/2,.17,zz,.13,.095,3.1,ice)
-        sign(s.letters,pick([8,9,11,12]),x+j*(w/2+.018),2.22,zz+1.01,1.74,.53,j*side)
+        // A facing sign should describe this walk, not point to the roof.
+        const xx=x+j*(w/2+.031)
+        label(s.letters,j<0?(k%2?'ferry':'tide'):k%2?'freight':'broth',xx,2.21,zz+1.01,1.55,.76,j*side)
+        for(const q of [1.01,1.31,1.61]){
+          b.box(xx+j*.038,q,zz-.87,.076,.111,1.31,iron)
+          for(const t of [-1,1])b.box(xx+j*.043,q,zz-.87+t*.47,.092,.127,.066,k%2?brass:metal)
+        }
       }
       b.box(x,h+.13,zz,w+.24,.28,4.09,iron)
       if(k%2===0)b.box(x,h+1.33,zz,3.55,2.2,4.13,c)
@@ -605,6 +681,7 @@ function market(s:Section){
 
 function clinic(s:Section){
   const b=s.hull
+  triage(b,s.letters)
   b.box(0,6.9,85,15,.34,22.23,slate)
   b.box(0,5.32,74.85,14,2.69,1.1,metal)
   sign(s.letters,3,0,5.22,74.18,5.95,1.39)
@@ -620,6 +697,7 @@ function clinic(s:Section){
       b.box(j*6.64,3.1,z,.24,6.2,.37,slate)
       b.box(j*6.58,2.42,z+1.93,.22,1.46,2.94,iron)
       b.box(j*6.46,2.42,z+1.93,.06,1.11,2.46,'#2f6376')
+      wardWindows(b,s.letters,j,z)
       b.box(j*6.56,5.14,z+1.94,.19,1.24,3.14,slate)
       b.box(j*6.49,5.6,z+1.95,.13,.16,2.91,white)
       b.box(j*6.45,.26,z+1.91,.11,.082,2.36,mint)
@@ -658,6 +736,10 @@ function garden(s:Section){
       if(z>99&&z<123&&!(j>0&&Math.abs(z-111.5)<5)){
         b.box(x+j*.55,y+.25,z,1.08,.47,4.52,metal)
         plants(b,x+j*.53,y+.56,z,1.12,4.51)
+        if(j<0||z===104||z===122){
+          canopy(b,x+j*.84,y+.49,z+.91,2.63+(z%5)*.23,z%4===0)
+          b.glow(x+j*.59,y+1.23,z+.91,2.5,'#67ffad',.29)
+        }
       }
       if(z>98)b.wire([j*width(z-6),base(z-6)+4.73,z-6],[x,y+4.68,z],.56,.025,iron)
     }
@@ -704,17 +786,29 @@ function dock(s:Section){
 function outpost(s:Section,a:Annex){
   const b=s.hull,dir=a.side,y=a.y,join=dir*width(a.entry),inner=dir*a.inner,outer=dir*a.outer
   const start=base(a.entry),w=a.outer-a.inner,x=(inner+outer)*.5
-  const accent=a.id==='yard'?gold:a.id==='ward'?mint:pink
+  const accent=a.id==='yard'?gold:a.id==='ward'?mint:'!#f575a7'
   const tint=a.id==='yard'?'#ffa545':a.id==='ward'?'#00ff9c':'#fe4194'
   const plate=a.id==='yard'?16:a.id==='ward'?18:20
   const rim=(x1:number,z1:number,x2:number,z2:number)=>{
     const n=Math.ceil(Math.hypot(x1-x2,z1-z2)/3.6)
     for(let i=0;i<=n;i++)rail(b,x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n)
-    for(const k of [.19,.85])b.span([x1,y+k,z1],[x2,y+k,z2],.05,k<.6?beams:accent,true)
+    for(const k of [.19,.85])b.span([x1,y+k,z1],[x2,y+k,z2],.05,k<.6?beams:iron,true)
+    for(let i=0;i<n;i++){
+      const u=(i+.16)/n,v=(i+.84)/n
+      b.span([x1+(x2-x1)*u,y+.907,z1+(z2-z1)*u],[x1+(x2-x1)*v,y+.907,z1+(z2-z1)*v],.013,accent,true)
+    }
   }
   for(const f of [-1,1]){
     const z=a.entry+f*aisle
-    for(const h of [.21,.93])b.span([join,start+h,z],[inner,y+h,z],.049,h<.4?metal:accent,true)
+    for(const h of [.21,.93])b.span([join,start+h,z],[inner,y+h,z],.049,metal,true)
+    for(let i=0;i<5;i++){
+      const u=(i+.07)/5,v=(i+.93)/5
+      b.span([join+(inner-join)*u,start+(y-start)*u+.993,z],
+        [join+(inner-join)*v,start+(y-start)*v+.993,z],.018,accent,true)
+      const xx=join+(inner-join)*(i+.5)/5,yy=start+(y-start)*(i+.5)/5
+      b.box(xx,yy+.214,z,.17,.13,.134,iron)
+      b.box(xx,yy+.216,z,.084,.059,.144,gold)
+    }
     for(let i=0;i<=5;i++)rail(b,join+(inner-join)*i/5,start+(y-start)*i/5,z)
     b.span([join,start-.17,z],[inner,y-.17,z],.17,black,true)
     b.box(join+dir*.27,start+1.89,z,.21,3.8,.22,metal)
@@ -724,6 +818,7 @@ function outpost(s:Section,a:Annex){
   const signAt=(n:number,xx:number,yy:number,zz:number,d:number)=>{
     b.box(xx+dir*.079,yy,zz,d+.1,1.32,.16,black,dir*side)
     sign(s.letters,n,xx-dir*.018,yy,zz,d,1.18,dir*side)
+    sign(s.letters,n,xx+dir*.176,yy,zz,d,1.18,dir*side)
     b.glow(xx-dir*.15,yy,zz,3.4,tint,.36)
   }
   signAt(plate,join+.14*dir,start+3.43,a.entry,4.6)
@@ -755,8 +850,7 @@ function outpost(s:Section,a:Annex){
       for(const j of [inner+dir*.85,outer-dir*.85]){
         const h=rnd()*1.08+2.25
         if(Math.abs(z-a.entry)<3||Math.abs(z-a.entry)<5&&j<20)continue
-        b.post(j,y+h*.5,z,.113,h,'#5c4637')
-        for(let i=0;i<7;i++)b.ball(j+(rnd()-.5)*2,y+h+rnd(),z+(rnd()-.5)*2,1+rnd(),1+rnd(),1+rnd(),pick(['#12585d','#0d775f','#8a2e51','#b72a59']))
+        canopy(b,j,y,z,h,(z+j)%4<1.84)
       }
     }
   }

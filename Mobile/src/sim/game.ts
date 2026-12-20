@@ -1,4 +1,4 @@
-import {angle,bearing,blocked,clamp,clearLine,coverHeight,dist,floor,sites,path,nextTurn} from './layout.ts'
+import {angle,bearing,blocked,clamp,clearLine,coverHeight,deckReach,dist,floor,sites,path,nextTurn,lastZ} from './layout.ts'
 import type {Point,SiteKey} from './layout.ts'
 import {activate,aimSignal,devices,machines} from './devices.ts'
 import {exchange,isContact} from './contacts.ts'
@@ -24,7 +24,7 @@ export class Game{
   feedback=''
   interviewing=false
   notice:{who:string;line:string;time:number}|null=null
-  sound:(key:Sound)=>void=()=>{}
+  sound:(key:Sound,pan?:number)=>void=()=>{}
   persist:()=>void=()=>{}
   checkpoint:State
   dockSave:State|null=null
@@ -36,6 +36,7 @@ export class Game{
   crouch=false;aiming=false;thermal=false;zoomed=false
   turnPoint:Point|null=null
   route:Point[]=[];routeDelay=0;murmur=0;travelTime=0;recents='';rewardTime=0
+  private routeFrom:{x:number;z:number;gx:number;gz:number;gate:number;high:boolean}|null=null
   voices:Record<string,number>={}
   hold=0;lastHit=0;weaponSwap=0;lastBark=0;turning=false;reply=false;tutorial=0
   shotRay:Point&{y:number}|null=null
@@ -160,7 +161,7 @@ export class Game{
   }
   aim(forHack=false):Drone|null{
     const s=this.s,o=this.opts
-    let best=Infinity,target:Drone|null=null
+    let best=Infinity,target:Drone|null=null,centered=false
     for(const d of s.drones){
       if(d.ally||!this.visible(d))continue
       const range=dist(s,d)
@@ -170,8 +171,14 @@ export class Game{
       const spread=Math.atan((airborne(d)?.54:.43)/Math.max(.18,range))
       const allowance=forHack?.62:!this.ready?.78:(o.assist?.255*o.assistStrength:.009)+(mod(s,3)?.04:0)+(s.weapon==='bellows'?.075:0)
       if(Math.abs(yaw)>1.25||off>spread+allowance)continue
+      // A body under the sights takes precedence over every assisted
+      // near miss. Within that group the closest body still blocks the shot.
+      // Keep the existing wide acquisition cones for hacking and melee.
+      const direct=!forHack&&this.ready&&off<=spread
       const priority=Math.max(0,off-spread)+range*.008
-      if(priority<best){target=d;best=priority}
+      if(direct&&!centered||direct===centered&&priority<best){
+        target=d;best=priority;centered=direct
+      }
     }
     return target
   }
@@ -312,6 +319,14 @@ export class Game{
     if(this.scene||this.jumps>=(this.s.aug[1]>0?2:1))return
     this.vertical=6.95;this.jumps++;this.slide=0;this.sound('jump')
   }
+  arrive(x:number,z:number,yaw=0){
+    const s=this.s
+    s.x=x;s.z=z;s.yaw=yaw;s.pitch=0
+    this.air=coverHeight(x,z)
+    this.vertical=this.jumps=this.slide=0
+    this.routeDelay=0;this.turnPoint=null;this.routeFrom=null
+    delete s.supportY
+  }
   private move(dt:number,input:Input){
     const s=this.s
     if(input.run&&input.quiet&&!this.crouch&&this.air<.1)this.slide=s.aug[1]>=2?.75:.48
@@ -327,6 +342,10 @@ export class Game{
     if(!blocked(x,s.z,s,.32,this.air))s.x=x
     if(!blocked(s.x,z,s,.32,this.air))s.z=z
     const ground=coverHeight(s.x,s.z)
+    // Only a chained jump needs this extra v1 field. Never trust a height
+    // from disk for placement. Restore derives the deck from the collision map.
+    if(ground>deckReach(s.aug[1]>0))s.supportY=ground
+    else if(s.supportY!==undefined)delete s.supportY
     if(this.air<=ground){
       if(this.vertical< -5)this.sound('step')
       this.air=ground;this.jumps=0;this.vertical=0
@@ -388,9 +407,15 @@ export class Game{
     const oldZ=s.z
     this.move(dt,input)
     if((this.routeDelay-=dt)<=0){
-      const goal=this.objective()
-      this.route=path(s,goal,s)
-      this.turnPoint=nextTurn(s,goal,this.route,s)
+      const goal=this.objective(),prev=this.routeFrom,gate=lastZ(s)
+      // Keep the half-metre route while stationary, even during repeated
+      // objective taps. A new target, moving enemy, gate or tide invalidates it.
+      if(!prev||s.x!==prev.x||s.z!==prev.z||goal.x!==prev.gx||goal.z!==prev.gz||
+         prev.high!==s.high||prev.gate!==gate){
+        this.routeFrom={x:s.x,z:s.z,gx:goal.x,gz:goal.z,gate,high:s.high}
+        this.route=path(s,goal,s)
+        this.turnPoint=nextTurn(s,goal,this.route,s)
+      }
       this.routeDelay=.46
     }
     if(this.turning){

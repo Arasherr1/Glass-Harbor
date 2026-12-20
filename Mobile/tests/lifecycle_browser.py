@@ -115,10 +115,13 @@ def run(pw, args):
             dispatch("touchStart", [stick])
             try:
                 dispatch("touchStart", [stick, fire])
+                page.evaluate("window.dispatchEvent(new Event('resize'))")
+                assert page.locator(".touch-fire.pressed, .touch-move.pressed").count() == 2
                 page.evaluate("""new Promise(ok => requestAnimationFrame(() =>
                     requestAnimationFrame(() => requestAnimationFrame(() => ok(true)))))""")
             finally:
-                dispatch("touchEnd", [])
+                dispatch("touchCancel", [])
+            wait("!document.querySelector('.gh-touch .pressed')")
             wait("Number(document.querySelector('#clip').textContent)<12")
         else:
             touch("fire")
@@ -154,7 +157,17 @@ def run(pw, args):
             assert saved["shots"] == before["shots"] and abs(before["z"] - saved["z"]) < .35
             assert page.evaluate("window.graphics.size === 1 && window.sounds.length === 1")
             print(args.engine, "restore", count, "with one graphics and one audio context", flush=True)
+        touch("crouch")
+        touch("aim")
+        touch("weapons")
+        page.locator(".touch-sparrow").wait_for()
+        assert page.locator('.touch-crouch[aria-pressed=true]').count() == 1
+        touch("close")
+        assert page.locator('.touch-aim[aria-pressed=true]').count() == 1
         touch("scan")
+        assert page.locator('.touch-crouch[aria-pressed=true]').count() == 1
+        touch("zoom")
+        touch("thermal")
         shot("scan")
         page.set_viewport_size({"width": height, "height": width})
         page.locator("#gate:not([hidden])").wait_for()
@@ -164,9 +177,19 @@ def run(pw, args):
         act("back")
         scene("play")
         clip(before["ammo"])
+        assert page.locator('.gh-touch .latched, .gh-touch .pressed, #hud.thermal').count() == 0
+        assert page.locator('.gh-touch[data-deck="play"]').count() == 1
+        # Losing the audio device can also close, rather than suspend, a
+        # context. Recover on the next gesture without reloading the scene.
+        page.evaluate('window.sounds[0].close()')
+        wait('window.sounds[0].state==="closed"')
+        touch("fire")
+        wait('window.sounds.length===2 && window.sounds[1].state==="running"')
+        clip(before["ammo"]-1)
+        assert page.evaluate("window.graphics.size === 1")
         touch("menu")
         assert not errors, errors
-        print(args.engine, "touch, audio, autosave, five manual restores and rotation passed", flush=True)
+        print(args.engine, "touch, audio recreation, autosave, five manual restores and rotation passed", flush=True)
     finally:
         browser.close()
 

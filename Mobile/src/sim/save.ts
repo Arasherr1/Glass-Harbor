@@ -24,13 +24,20 @@ export function parseOptions(data:unknown,lessMotion=false):Options{
   o.gyro=false
   return o
 }
-export function parseSlot(raw:unknown):Slot|null{
+export function inspectSlot(raw:unknown){
   if(!raw||typeof raw!=='object')return null
   const save=raw as Slot
-  if(!validState(save.checkpoint))return null
-  const state=validState(save.state)?save.state:copy(save.checkpoint)
+  const current=validState(save.state),backup=validState(save.checkpoint)
+  if(!current&&!backup)return null
+  const state=current?save.state:copy(save.checkpoint)
+  const checkpoint=backup?save.checkpoint:copy(state)
   const dock=validState(save.dock)&&save.dock.cargo&&!save.dock.ending?save.dock:null
-  return {state,checkpoint:save.checkpoint,dock,finished:Boolean(state.ending&&save.finished===true)}
+  const repair=!current?'checkpoint only':!backup?'rebuilt checkpoint':!dock&&save.dock!=null?'missing dock replay':null
+  const value={state,checkpoint,dock,finished:Boolean(state.ending&&save.finished===true)}
+  return {value,repair}
+}
+export function parseSlot(raw:unknown):Slot|null{
+  return inspectSlot(raw)?.value??null
 }
 export function snapshot(g:Game):Slot{
   return {state:copy(g.s.hp>0?g.s:g.checkpoint),checkpoint:copy(g.checkpoint),dock:g.dockSave&&copy(g.dockSave),finished:g.scene==='end'}

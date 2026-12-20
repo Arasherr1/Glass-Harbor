@@ -48,10 +48,10 @@ function pause(g:Game){
     </div></div>`
 }
 export const slotLabel=(slot:Slot|null)=>!slot?'Empty':district(slot.state.z,slot.state.x)+' · '+Math.floor(slot.state.time/60)+'m '+Math.floor(slot.state.time%60)+'s'
-function saves(slots:(Slot|null)[],playing:boolean){
+function saves(slots:(Slot|null)[],playing:boolean,status:string[]){
   return `<div class="saves">
     <div class="slot">${playing?second('quick','Quick save','shield'):''}${second('import','Import','logs')}${playing?second('checkpoint','Retry checkpoint','rewind'):''}</div>
-    ${[0,4,5,1,2,3].map(i=>{const slot=slots[i];return `<div class="slot"><p>${i===5?'Before the radio call':i===4?'Quick save':i?'Manual save '+i:'Autosave'}<span>${slotLabel(slot)}</span></p>
+    ${[0,4,5,1,2,3].map(i=>{const slot=slots[i];return `<div class="slot"><p>${i===5?'Before the radio call':i===4?'Quick save':i?'Manual save '+i:'Autosave'}<span>${slotLabel(slot)}${status[i]?' · '+status[i]:''}</span></p>
       ${i>0&&i<4&&playing?second('save-'+i,'Save','shield'):''}
       ${slot?second('load-'+i,'Load','play'):''}
       ${slot?second('export-'+i,'Export','logs'):''}
@@ -66,7 +66,7 @@ export function gate(kind:'expand'|'rotate'){
    ${document.fullscreenEnabled&&!document.fullscreenElement?primary('full','Fullscreen','full'):''}</div></div>`
 }
 export type Confirmation={title:string;body:string;confirm:string;label:string}
-export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confirm:Confirmation,armed:string,reason:string){
+export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confirm:Confirmation,armed:string,reason:string,status:string[]=[]){
   const o=g.opts
   if(name==='play')return ''
   if(name==='story')return story(g)
@@ -82,14 +82,14 @@ export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confi
     case 'guide':return page('How to play','Field guide',guide())
     case 'settings':return page('Settings','Halo   /   Personal',settings(o))
     case 'keys':return page('Keyboard',armed?'Press a key or Esc to cancel':'Select an action to rebind',keyboard(o,armed))
-    case 'saves':return page('Save files','Local storage',saves(slots,inGame))
+    case 'saves':return page('Save files','Local storage',saves(slots,inGame,status))
     case 'confirm':return page(confirm.title,'Glass Harbor',`<div class="copy"><p>${confirm.body}</p><div class="confirmation">${primary('confirm',confirm.label,'yes')}${second('back','Cancel','close')}</div></div>`,'dialog-page')
     case 'performance':return page('Frame report','Display',`<div class="copy">
       <p>Record the time between gameplay frames and the draw calls for each frame. Menus and pauses are excluded. Your recording stays in this tab until you reload or start a new one.</p>
       ${frames.samples?`<p id="frame-summary">${frames.summary()}</p>`:''}
       <div class="slot">${frames.running?second('stop-report','Stop recording','close'):second('start-report',frames.samples?'Record again':'Start recording','play')}
       ${frames.samples?second('download-report','Export CSV','logs'):''}</div>
-      <p>${frames.running?'Recording when you play. Return here to save your results.':'Choose a graphics setting before recording.'} Up to 36,000 frames. Memory and temperature require separate device tools.</p>
+      <p>${frames.running?'Recording when you play. Return here to save your results.':'Choose a graphics setting before recording.'} Up to 60,000 frames (about 33 minutes at 30 FPS). Memory and temperature require separate device tools.</p>
       </div>`)
     case 'credits':return page('Credits','Glass Harbor',`<div class="copy"><h3>Glass Harbor</h3><p>Halcyon Reach · Lullaby for a Dead Server</p><p>Based on the Glass Harbor design by Arash. Web edition developed with Codex. Original title and character paintings created with OpenAI image generation. Runtime landscapes, sound and music are generated locally.</p>
       <h3>Third-party licenses</h3><pre>${licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre></div>`)
