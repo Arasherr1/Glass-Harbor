@@ -82,7 +82,8 @@
 #task{color:var(--mint)}
 #cost{color:var(--gold)}
 .fight #task{color:#ffc6a0;background:#6e2518df}
-#prompt{top:57%;color:var(--gold);left:47%;max-width:calc(100% - 355px);font-weight:bold;border-bottom:2px solid var(--gold);line-height:1.17}
+#prompt{top:57%;color:var(--gold);font-weight:bold;border-bottom:2px solid var(--gold);line-height:1.17;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.narrow-lane #prompt{font-family:var(--head);font-size:15px;padding-inline:4px}
 #prompt.holding{background:linear-gradient(90deg,#18585b var(--progress),#021a1f var(--progress))}
 #caption{bottom:calc(var(--bottom) + 4.1vh);left:47%;width:min(57vw,calc(100% - 355px),73ch);line-height:1.22;font-size:var(--subs);text-wrap:balance}
 #caption>span{color:white;background:rgb(0 12 18 / var(--backing));padding:2px 5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
@@ -111,8 +112,8 @@
   #prompt{font-size:15px}
 }
 @media(max-height:320px){
-  #caption{bottom:calc(var(--bottom) + 5px)}
-  #prompt{top:55%;padding:3px 5px}
+  #caption{bottom:calc(var(--bottom) + 5px);line-height:1.12}
+  #prompt{top:calc(50% + 15px);padding:2px 5px;line-height:1}
 }
 #hud #caption,#hud #prompt{
   left:var(--look-center,50%);

@@ -26,7 +26,9 @@
 
 **District art.** The Salt Saints counter, Kettle & Static, service walk, freight and roof now carry original local detail. Repacking the sign canvas reduced its base RGBA data from 24 to 16 MiB. WebKit checked nine saved views, at both tide heights, with 82–93 Low and 62–115 Medium draws. All six renderer tests passed, including clearance around the sealed case. The new browser suite serves the staged Worker headers and game on a private test origin.
 
-**Next.** Check compact text and mesh storage, then verify the full release. Hardware acceptance is pending.
+**Small screens.** A 516 × 280 landscape layout with large controls and 26 px subtitles put the prompt over the speaker. A single compact action line now clears subtitles. The action comes before the location name, which can truncate on narrow layouts. Turn arrows sit inside the look area and enemy markers respect cutouts. Both engines passed 60 layout checks each with overlapping combat, objective and interaction states.
+
+**Next.** Check mesh storage, then verify the full release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

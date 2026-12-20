@@ -26,10 +26,10 @@ FIXTURE = """async ([left, insets]) => {
     hp:'100',bw:'100',plate:'+100',clip:'45',reserve:'/ 999',gunName:'Bellows',
     objective:'Cross Garden Span',remaining:'NE  ·  Dock radio  ·  120 m',
     tide:'↑ High tide · 3 heat',charges:'Lull  3/3',task:'Detected',cost:'+250 scrip',
-    words:'Signal restored.',round:'Shock'
+    words:'Get to cover.',round:'Shock',prompt:'Hold Use · Talk · Kettle & Static'
   }))node(id).textContent=content
   node('caption').hidden=false
-  node('caption').querySelector('strong').textContent='Halo'
+  node('caption').querySelector('strong').textContent='Oyelaran'
   await document.fonts.ready
   const failures=[]
   const rect=id=>{
@@ -41,6 +41,15 @@ FIXTURE = """async ([left, insets]) => {
     const w=Math.min(x.right,y.right)-Math.max(x.left,y.left)
     const h=Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)
     if(w>.5&&h>.5)failures.push([a,b,w,h])
+  }
+  const prompt=node('prompt').getBoundingClientRect()
+  const caption=node('caption').getBoundingClientRect()
+  apart('prompt','caption',prompt,caption)
+  apart('prompt','reticle',prompt,node('reticle').getBoundingClientRect())
+  const lane=document.querySelector('.touch-look').getBoundingClientRect()
+  for(const [name,box] of [['prompt',prompt],['caption',caption]]){
+    if(!box.height||box.left<lane.left-.5||box.right>lane.right+.5||box.bottom>innerHeight-insets[2])
+      failures.push([name,'outside input lane',box.x,box.y])
   }
   for(const round of ['AP','Shock']){
     node('round').textContent=round

@@ -28,6 +28,7 @@ export class InputDeck{
   buttons:boolean[]=[]
   hold=0;holding=false;skip=false
   controller=false
+  lane={left:0,right:0,top:0,bottom:0,safeLeft:0,safeRight:0}
   constructor(publicRoot:HTMLElement,getGame:()=>Game,live:()=>boolean,select:(name:string)=>void){
     this.getGame=getGame;this.live=live;this.select=select
     this.touch=publicRoot
@@ -54,6 +55,10 @@ export class InputDeck{
     if(look){
       const center=look.offsetLeft+look.offsetWidth/2
       const hud=this.touch.parentElement!
+      const area=zone(this.touch)
+      this.lane={left:look.offsetLeft,right:look.offsetLeft+look.offsetWidth,
+        top:look.offsetTop,bottom:area.top+area.height,safeLeft:area.left,safeRight:area.left+area.width}
+      hud.classList.toggle('narrow-lane',look.offsetWidth<265)
       hud.style.setProperty('--look-center',center+'px')
       hud.style.setProperty('--look-width',look.offsetWidth+'px')
     }
