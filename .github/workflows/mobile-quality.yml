@@ -36,11 +36,25 @@ jobs:
       - name: Type-check and reproduce the Worker assets
         working-directory: Mobile
         run: npm run verify-site
+      - name: Traverse the district and restore progress after all three endings
+        working-directory: Mobile
+        run: node tests/endurance.mjs
       - name: Verify shared tools and publication boundaries
         run: python3 -B -m unittest discover -s tools/tests
       - name: Install the two browser engines
         run: |
           python3 -m pip install playwright==1.62.0 pillow==13.0.0
           python3 -m playwright install --with-deps chromium webkit
-      - name: Check phone controls, HUD and Garden Span
-        run: python3 -B -u Mobile/tests/browser_suite.py --cases layout hud render
+      - name: Check phone controls, HUD, gameplay and Garden Span
+        run: python3 -B -u Mobile/tests/browser_suite.py --cases layout hud play render
+      - name: Test interruptions, storage recovery and offline reloads
+        run: python3 -B -u Mobile/tests/browser_suite.py --cases lifecycle recovery offline
+      - name: Fetch the original published v1 app for the installed-copy test
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: e990d3754a39f96b1bd538d7204883854d24de8a
+          path: .prior-release
+          sparse-checkout: Mobile/site
+          persist-credentials: false
+      - name: Upgrade an installed v1 game and resume offline
+        run: python3 -B -u Mobile/tests/upgrade_browser.py --previous-site .prior-release/Mobile/site
