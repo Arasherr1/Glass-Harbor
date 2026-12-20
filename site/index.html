@@ -283,10 +283,33 @@ h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;le
 .scroll label span { flex:1 }
 .scroll output {color:var(--mint);min-width:3em;text-align:right}
 .scroll h3 {color:var(--gold);font-size:16px;padding-top:12px}
-#gate:not([hidden]) {display:grid;place-content:center;text-align:center;gap:12px;background:#03131cd9}
-#gate p {max-width:410px;font-size:16px}
-#gate h2 {font-size:clamp(24px,6vw,40px);line-height:1}
-#gate button {background:var(--mint);color:#001b20;min-height:52px;font-weight:700;text-align:center}
+/* Keep the deck measurable during rotation. Hide the landscape HUD and any open menu. */
+#canvas[data-blocked] :is(.readouts,#sheet) {display:none}
+#gate:not([hidden]) {
+  display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  gap:12px;text-align:center;background:#03131cdd;overflow:auto;overscroll-behavior:contain
+}
+#gate > * {flex:none}
+#gate p {max-width:34ch;color:#d7e6e9;text-wrap:balance}
+#gate h2 {font-size:clamp(24px,6vw,38px);line-height:1.08;text-wrap:balance}
+.gate-brand,.rotate-icon {display:none}
+#gate svg {fill:none;stroke:var(--mint);stroke-linejoin:round;stroke-linecap:round}
+@media (min-height:420px) {
+  #canvas[data-blocked=rotate] #gate {
+    justify-content:flex-start;
+    padding:calc(var(--t) + 4dvh) calc(var(--r) + 22px) calc(var(--b) + 8dvh) calc(var(--l) + 22px);
+    background:linear-gradient(#03121cda 0%,#03121c11 27%,#03121c00 36%,#02121ad9 72%,#02121a 100%)
+  }
+  [data-blocked=rotate] #gate .gate-brand {
+    display:flex;align-items:center;gap:10px;margin-bottom:auto;text-align:start;
+    text-transform:uppercase;text-shadow:0 2px 10px #00101b
+  }
+  .gate-brand svg {width:38px;stroke-width:3.5}
+  .gate-brand b {display:block;font:bold italic 22px/1 system-ui;letter-spacing:-.04em}
+  .gate-brand small {font:700 12px/1.6 ui-monospace,monospace;letter-spacing:.18em;color:var(--mint)}
+  [data-blocked=rotate] #gate .rotate-icon {display:block;width:clamp(44px,7dvh,68px);stroke-width:2.8;filter:drop-shadow(0 1px 6px #011)}
+  [data-blocked=rotate] #gate h2 {max-width:14ch;font-size:clamp(27px,8.6vw,38px);letter-spacing:-.025em}
+}
 @media (max-width:740px),(max-height:359px) {
  .heading i { width:22px }
  .identity .brand-icon,.weapons span {display:none}
@@ -347,7 +370,20 @@ h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;le
       </div>
       <section class="gh-touch" id="deck" aria-label="Control rehearsal"></section>
       <div class="overlay" id="sheet" hidden></div>
-      <div class="overlay" id="gate" hidden></div>
+      <div class="overlay" id="gate" role="status" hidden>
+        <div class="gate-brand">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M3 12q9-7 17 0t17 0M3 20q9-7 17 0t17 0M3 28q9-7 17 0t17 0"/>
+          </svg>
+          <div><b>Glass Harbor</b><small>Touch study</small></div>
+        </div>
+        <svg class="rotate-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="17" y="9" width="30" height="46" rx="5" transform="rotate(-45 32 32)"/>
+          <path d="M41 44l3-3M9 25A24 24 0 0 1 26 8M8 16l1 9 8-4M55 39a24 24 0 0 1-17 17m18-8-1-9-8 4"/>
+        </svg>
+        <h2></h2>
+        <p></p>
+      </div>
     </div>
     <noscript>JavaScript is needed for the touch study.</noscript>
   </main>
@@ -1092,7 +1128,15 @@ function fit() {
   const blocked = controls.render()
   appearance(frame, settings, boundsFor(deck,spec))
   if (!sheet.hidden && selected === 'device') updateReport()
-  if (blocked) { statusCard(gate, blocked); return }
+  if (blocked) {
+    frame.dataset.blocked = blocked
+    gate.querySelector('h2').textContent = notices[blocked][0]
+    gate.querySelector('p').textContent = blocked === 'rotate' ?
+      'If the screen stays upright, unlock rotation on your phone.' : notices[blocked][1]
+    gate.hidden = false
+    return
+  }
+  delete frame.dataset.blocked
   gate.hidden = true
   const look = deck.querySelector('.touch-look')
   const caption = frame.querySelector('.caption')
@@ -1315,7 +1359,7 @@ sheet.addEventListener('click', async event => {
   finally { if (key !== 'import') output?.scrollIntoView({block:'nearest'}) }
 })
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape') sheet.hidden ? panel('main') : selected === 'main' ? resume() : panel('main')
+  if (gate.hidden && event.key === 'Escape') sheet.hidden ? panel('main') : selected === 'main' ? resume() : panel('main')
 })
 function interrupt() {
   controls.reset()

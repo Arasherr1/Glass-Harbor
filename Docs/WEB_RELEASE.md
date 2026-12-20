@@ -2,7 +2,9 @@
 
 ## Connected GitHub project
 
-The connected Worker opens the **touch study** at `/`. The page shows the approved Lantern Row still, interactive controls and an optional Wasm logic check. It contains no Unreal runtime or playable 3D level. Open the root URL on the Galaxy S24 FE in landscape Chrome. Tap **Halo → Ping**, then **Menu → Device checks → Test Wasm logic**.
+Open [Glass Harbor on Cloudflare](https://glass-harbor.arasher1200.workers.dev/) in Chrome on the Galaxy S24 FE. Turn the phone sideways and tap **Halo → Ping**, then **Menu → Device checks → Test Wasm logic**.
+
+The connected Worker serves the touch study at `/`. The page shows the approved Lantern Row still, interactive controls and an optional Wasm logic check. It contains no Unreal runtime or playable 3D level.
 
 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) → **glass-harbor** → **Settings → Build** uses these [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
 

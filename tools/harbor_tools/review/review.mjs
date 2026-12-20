@@ -53,7 +53,15 @@ function fit() {
   const blocked = controls.render()
   appearance(frame, settings, boundsFor(deck,spec))
   if (!sheet.hidden && selected === 'device') updateReport()
-  if (blocked) { statusCard(gate, blocked); return }
+  if (blocked) {
+    frame.dataset.blocked = blocked
+    gate.querySelector('h2').textContent = notices[blocked][0]
+    gate.querySelector('p').textContent = blocked === 'rotate' ?
+      'If the screen stays upright, unlock rotation on your phone.' : notices[blocked][1]
+    gate.hidden = false
+    return
+  }
+  delete frame.dataset.blocked
   gate.hidden = true
   const look = deck.querySelector('.touch-look')
   const caption = frame.querySelector('.caption')
@@ -276,7 +284,7 @@ sheet.addEventListener('click', async event => {
   finally { if (key !== 'import') output?.scrollIntoView({block:'nearest'}) }
 })
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape') sheet.hidden ? panel('main') : selected === 'main' ? resume() : panel('main')
+  if (gate.hidden && event.key === 'Escape') sheet.hidden ? panel('main') : selected === 'main' ? resume() : panel('main')
 })
 function interrupt() {
   controls.reset()

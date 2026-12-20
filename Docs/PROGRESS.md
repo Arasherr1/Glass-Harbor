@@ -37,7 +37,9 @@ The owner reduced physical testing to the Galaxy S24 FE and an iPhone 15 Pro or 
 - The owner confirmed the Cloudflare GitHub connection and requested a launchable repository. The [Worker](WEB_RELEASE.md#connected-github-project) reads only the tracked `site/` directory at `/` with the default `npx wrangler deploy` command and no build command. This replaces the manual command workaround for the study. The 3D game's Pages configuration moved to `wrangler.pages.jsonc`.
 - A local Wrangler 4.176.0 dry run found the site. The Worker served the study, the isolated browser headers and a pixel-identical lossless copy of the Lantern Row concept. Sixteen missing or private paths returned 404. Chromium and WebKit exercised portrait recovery, five landscape sizes, Halo, a hack, a weapon change, the menu and the embedded Wasm diagnostic.
 - 130 unit tests and 24 standalone C++ checks passed. The new checks separate Worker and Pages targets, detect stale study output, and verify the web artwork is present even without Git LFS.
-- The control study uses a still image. Verify the connected build against the new commit. A Windows UE 5.9 Shipping cook and physical tests on both phones remain pending.
+- [Workers Builds](https://github.com/Arasherr1/Glass-Harbor/runs/156136946377) published `fdce779` to the [live phone study](https://glass-harbor.arasher1200.workers.dev/). Cloudflare routed 100% of traffic to that version. The page and artwork matched GitHub byte for byte. Both browsers passed live touch and Wasm checks and retained the left-handed layout after a reload.
+- The first portrait visit showed landscape readouts behind the rotation prompt. The revised prompt hides the readouts and any open menu until the phone turns sideways. Chromium and WebKit each passed eight simulated layouts, including cutouts and enlarged text.
+- The study uses a still image. A Windows UE 5.9 Shipping cook and physical tests on the Galaxy S24 FE and iPhone remain pending.
 
 ## 20 December 2026 · Cloudflare build f2a42a81
 

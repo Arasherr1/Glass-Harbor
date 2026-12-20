@@ -4,6 +4,8 @@ A courier takes a job to buy back their leased eye. Then the cargo starts talkin
 
 Glass Harbor is a single-player first-person action RPG set in Halcyon Reach, a terraced port where the tide changes every six minutes. The planned Windows vertical slice spans one district and three endings.
 
+**[Try the phone controls](https://glass-harbor.arasher1200.workers.dev/)** · Turn your phone sideways and tap **Halo → Ping**. This interactive study uses a still image of Lantern Row. The 3D Quay is still in development.
+
 [![Approved Lantern Row concept showing Kettle & Static and the tide tower](Docs/Reference/01-Lantern-Row.png)](Docs/ART_TARGETS.md)
 
 *Lantern Row, approved concept 01. All six visual targets are approved. The test tools are in source. An Unreal build and in-engine screenshots are pending.*
@@ -24,9 +26,9 @@ Without an engine, run `python tools/harbor.py local` with Python 3.10+ and a C+
 
 ## Phone controls and UE 5.9 testing
 
-**Cloudflare and GitHub** · The [root Wrangler config](wrangler.jsonc) serves the [phone control study](site/) from the repository. Keep the root at `/`, leave the build command blank and use `npx wrangler deploy`. Open the Worker's root URL in landscape and tap **Halo → Ping**. See [deployment settings and local checks](Docs/WEB_RELEASE.md#connected-github-project).
+**Cloudflare and GitHub** · The [root Wrangler config](wrangler.jsonc) serves the [phone control study](site/) from the repository. Keep the root at `/`, leave the build command blank and use `npx wrangler deploy`. See [deployment settings and local checks](Docs/WEB_RELEASE.md#connected-github-project).
 
-The study runs on a still image of Lantern Row. The playable **3D Quay** needs a separate [Windows UE 5.9 build](Docs/PHONE_BUILD.md) and [Pages and R2 staging](Docs/WEB_RELEASE.md#future-3d-game). Its planned entry is `/phone` on the game site.
+The playable **3D Quay** needs a separate [Windows UE 5.9 build](Docs/PHONE_BUILD.md) and [Pages and R2 staging](Docs/WEB_RELEASE.md#future-3d-game). Its planned entry is `/phone` on the game site.
 
 To transfer a clean checkout to a Windows workstation, run `python3 -B tools/harbor.py phone-build --handoff`. The versioned source ZIP includes the LFS images, checked project files, instructions and blank worksheets. The optional [development container](.devcontainer/devcontainer.json) provides Linux tooling for offline checks.
 
