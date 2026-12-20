@@ -9,7 +9,7 @@ await mkdir(dir,{recursive:true})
 if((await lstat(dir)).isSymbolicLink())throw Error('Refusing to write through a symbolic link')
 const intended=[
   ...await Promise.all(assets.map(async file=>[file,await readFile('dist/'+file)])),
-  ...await Promise.all(['_headers','404.html'].map(async file=>[file,await readFile('static/'+file)])),
+  ['_headers',await readFile('dist/_headers')],['404.html',await readFile('static/404.html')],
   ['.assetsignore',Buffer.from(['*',...assets.map(f=>'!'+f),'!404.html',''].join('\n'))]
 ]
 const check=process.argv.includes('--check')

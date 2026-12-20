@@ -1,46 +1,49 @@
-// Cache the game on its own origin. Never cache requests for unknown files,
-// private paths, cross-origin URLs, or a redirect to an authentication page.
+// All five assets install together. An interrupted upgrade, login portal or
+// mixed release must never evict the player's previous working copy.
 const version='glass-harbor-__VERSION__'
+const integrity=__INTEGRITY__
 const base=self.registration.scope
 const files=['./','./manifest.webmanifest','./gh-192.png','./gh-512.png','./harbor.svg']
   .map(f=>new URL(f,base).href)
-async function shell(cache){
-  const page=await fetch(base,{cache:'no-cache'})
-  if(!page.ok||page.redirected||!page.headers.get('content-type')?.includes('text/html'))throw Error('Game unavailable')
-  if(!(await page.clone().text()).includes('id="glass-harbor-game"'))throw Error('Unexpected page')
-  await cache.put(base,page.clone())
-  return page
-}
+const index=new URL('index.html',base).href
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version)
-  await shell(cache)
-  await cache.addAll(files.slice(1))
+  await cache.addAll(files.map((url,i)=>new Request(url,{
+    cache:'no-cache',redirect:'error',integrity:integrity[i]
+  })))
   await self.skipWaiting()
 })()))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  await self.clients.claim()
   for(const name of await caches.keys()){
     if(/^glass-harbor-[0-9a-f]{16}$/.test(name)&&name!==version)await caches.delete(name)
   }
-  await self.clients.claim()
 })()))
+
+async function serve(request,key){
+  // Cached icons and manifest are tied to this worker. Prefer a current
+  // navigation online. Only install writes the offline copy, so an aborted
+  // cache transaction cannot turn a successful online load into an error.
+  const cached=()=>caches.match(key,{cacheName:version}).catch(()=>null)
+  if(key!==base||self.navigator.onLine===false){
+    const hit=await cached()
+    if(hit)return hit
+  }
+  if(key!==base)return fetch(request)
+  try{
+    const page=await fetch(base,{cache:'no-cache',redirect:'error'})
+    if(!page.ok||!page.headers.get('content-type')?.includes('text/html'))throw Error('Game unavailable')
+    if(!(await page.clone().text()).includes('id="glass-harbor-game"'))throw Error('Unexpected page')
+    return page
+  }catch(error){
+    const copy=await cached()
+    if(copy)return copy
+    throw error
+  }
+}
 self.addEventListener('fetch',event=>{
   const request=event.request
   if(request.method!=='GET')return
-  const key=request.url===new URL('index.html',base).href?base:request.url
-  if(!files.includes(key))return
-  event.respondWith((async()=>{
-    const cache=await caches.open(version)
-    if(key===base){
-      if(self.navigator.onLine===false){
-        const cached=await cache.match(base)
-        if(cached)return cached
-      }
-      try{return await shell(cache)}
-      catch{
-        const copy=await cache.match(base)
-        return copy||fetch(request)
-      }
-    }
-    return (await cache.match(key))||fetch(request)
-  })())
+  const key=request.url===index?base:request.url
+  if(files.includes(key))event.respondWith(serve(request,key))
 })

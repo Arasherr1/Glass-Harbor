@@ -49,14 +49,26 @@ class WorkerSiteTests(unittest.TestCase):
         for icon in manifest["icons"]:
             png = (public / icon["src"]).read_bytes()
             self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
-        for file in ["404.html", "_headers"]:
-            self.assertEqual((public / file).read_bytes(), (base / "static" / file).read_bytes())
-        self.assertIn("no-cache", (public / "_headers").read_text(encoding="utf-8"))
+        self.assertEqual((public / "404.html").read_bytes(), (base / "static/404.html").read_bytes())
+        scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S)
+        self.assertEqual(len(scripts), 1)
+
+        def digest(data):
+            return base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+
+        headers = (base / "static/_headers").read_text(encoding="utf-8")
+        headers = headers.replace("__SCRIPT_HASH__", digest(scripts[0].encode()))
+        self.assertIn("no-cache", headers)
+        self.assertIn("script-src 'self' 'sha256-", headers)
+        self.assertNotIn("'unsafe-inline'", headers.split("script-src", 1)[1].split(";")[0])
+        self.assertEqual((public / "_headers").read_bytes(), headers.encode())
         sw_template = (base / "scripts" / "worker.js").read_text(encoding="utf-8")
-        version = hashlib.sha256((public / "index.html").read_bytes() +
-                                 (public / "manifest.webmanifest").read_bytes()).hexdigest()[:16]
+        files = [(public / name).read_bytes() for name in
+                 ("index.html", "manifest.webmanifest", "gh-192.png", "gh-512.png", "harbor.svg")]
+        version = hashlib.sha256(b"".join(files) + sw_template.encode() + headers.encode()).hexdigest()[:16]
+        hashes = json.dumps(["sha256-" + digest(f) for f in files], separators=(",", ":"))
         self.assertEqual((public / "sw.js").read_text(encoding="utf-8"),
-                         sw_template.replace("__VERSION__", version))
+                         sw_template.replace("__VERSION__", version).replace("__INTEGRITY__", hashes))
 
     def test_archived_study_assets_are_available_without_lfs_and_exclude_source(self):
         site = worker_site.SITE

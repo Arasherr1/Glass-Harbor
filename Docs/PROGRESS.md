@@ -10,9 +10,11 @@
 
 **Timing and navigation.** The frame report now holds 60,000 intervals. It can cover a half hour at 30 FPS. Resolution responds to sustained missed frames over 40 ms, recovering one step after ten stable seconds. A stationary runner reuses their route until a gate, tide or target changes. All 52 mobile tests pass, including timing simulations at 60, 90 and 120 Hz. WebKit also recovered the older intact IndexedDB copy when both current revisions were damaged.
 
-**Phone HUD and touch.** AP and Shock share a spaced row with Lull. Enemy health fills use an explicit color. The compact campaign status row accommodates 500 × 264 safe CSS pixels after insets and gutters, retaining the regular 112 px stick, 64 px Fire and 48 px minimum hit size. The older study keeps its previous gate. Crouch and other toggles survive equipment changes. Browser-bar resizes retain touch captures. Width, height, inset, handedness and control-size stress checks passed 60 layouts per engine in Chromium and WebKit. Multitouch interruption testing continues.
+**Phone HUD and touch.** AP and Shock share a spaced row with Lull. Enemy health fills use an explicit color. The compact campaign status row accommodates 500 × 264 safe CSS pixels after insets and gutters, retaining the regular 112 px stick, 64 px Fire and 48 px minimum hit size. The older study keeps its previous gate. Crouch and other toggles survive equipment changes. Browser-bar resizes retain touch captures. Width, height, inset, handedness and control-size stress checks passed 60 layouts per engine in Chromium and WebKit. Chromium delivered simultaneous stick movement and gunfire through a resize. Both engines restored the same save five times, reused one graphics context and one audio context and recovered from a simulated interruption.
 
-**Next.** Check offline upgrades, crowd movement, character presentation and district lighting, then compare the result with the baseline. Hardware acceptance is pending.
+**Offline release.** One version covers all five cached files, worker logic and response headers. The generated script policy approves only the compiled inline module and same-origin scripts. Tests in Chromium and WebKit rejected a truncated update, loaded the prior app during an outage, installed the repaired version, then fired a shot after the server stopped. The updated build dependency resolved the audit findings.
+
+**Next.** Compare the new crowd and renderer with the baseline, then test audio, campaign and release readiness. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
