@@ -14,6 +14,8 @@
 
 **Offline release.** One version covers all five cached files, worker logic and response headers. The generated script policy approves only the compiled inline module and same-origin scripts. Tests in Chromium and WebKit rejected a truncated update, loaded the prior app during an outage, installed the repaired version, then fired a shot after the server stopped. The updated build dependency resolved the audit findings.
 
+**Targeting.** A guard 0.86 m to one side at 6 m could steal a centered shot at 17 m. Firearms now prefer bodies directly under the reticle. Aligned enemies still provide cover. Two new tests cover target order, assist strength and ally safety. All 20 encounter, mission and machinery tests passed.
+
 **Next.** Compare the new crowd and renderer with the baseline, then test audio, campaign and release readiness. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server

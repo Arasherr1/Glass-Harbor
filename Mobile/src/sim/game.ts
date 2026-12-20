@@ -161,7 +161,7 @@ export class Game{
   }
   aim(forHack=false):Drone|null{
     const s=this.s,o=this.opts
-    let best=Infinity,target:Drone|null=null
+    let best=Infinity,target:Drone|null=null,centered=false
     for(const d of s.drones){
       if(d.ally||!this.visible(d))continue
       const range=dist(s,d)
@@ -171,8 +171,14 @@ export class Game{
       const spread=Math.atan((airborne(d)?.54:.43)/Math.max(.18,range))
       const allowance=forHack?.62:!this.ready?.78:(o.assist?.255*o.assistStrength:.009)+(mod(s,3)?.04:0)+(s.weapon==='bellows'?.075:0)
       if(Math.abs(yaw)>1.25||off>spread+allowance)continue
+      // A body under the sights takes precedence over every assisted
+      // near miss. Within that group the closest body still blocks the shot.
+      // Keep the existing wide acquisition cones for hacking and melee.
+      const direct=!forHack&&this.ready&&off<=spread
       const priority=Math.max(0,off-spread)+range*.008
-      if(priority<best){target=d;best=priority}
+      if(direct&&!centered||direct===centered&&priority<best){
+        target=d;best=priority;centered=direct
+      }
     }
     return target
   }

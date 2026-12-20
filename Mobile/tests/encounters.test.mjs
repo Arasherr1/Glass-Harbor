@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Game,fresh,validState,emptyInput} from '../src/sim/game.ts'
+import {Game,fresh,makeDrone,validState,emptyInput} from '../src/sim/game.ts'
 import {bearing,blocked,clearLine,coverHeight,blocks,floor,base,path,lastZ} from '../src/sim/layout.ts'
 import {hostiles,relativePitch} from '../src/sim/encounters.ts'
 import {step} from './helpers.mjs'
@@ -91,4 +91,33 @@ test('Shared grid honors successive gate changes and both tides',()=>{
       if(lifted&&!high)assert.ok(Math.hypot(route.at(-1).x-goal.x,route.at(-1).z-goal.z)<1.1)
     }
   }
+})
+
+test('Aim assist never diverts a centered shot to an off-axis guard',()=>{
+  for(const reverse of [false,true])for(const assistStrength of [0,.65,1]){
+    const drones=[makeDrone(10,.86,6,'Guard'),makeDrone(11,0,17,'Guard')]
+    const g=new Game({...fresh(),job:true,path:0,drones:reverse?drones.reverse():drones})
+    const near=g.s.drones.find(d=>d.id===10),center=g.s.drones.find(d=>d.id===11)
+    g.opts.assistStrength=assistStrength
+    g.s.pitch+=relativePitch(g,center)
+    assert.ok(g.visible(near)&&g.visible(center))
+    assert.equal(g.aim()?.id,11)
+    g.fire()
+    assert.equal(near.hp,near.max)
+    assert.equal(center.hp,center.max-22)
+    near.x=.12
+    assert.equal(g.aim()?.id,10,'nearer body now covers the target')
+  }
+})
+test('Off-center assistance still respects its switch, strength and target team',()=>{
+  const g=new Game({...fresh(),job:true,path:0,drones:[makeDrone(10,.86,6,'Guard')]})
+  const near=g.s.drones[0]
+  g.opts.assist=false
+  assert.equal(g.aim(),null)
+  g.opts.assist=true;g.opts.assistStrength=.1
+  assert.equal(g.aim(),null)
+  g.opts.assistStrength=.65
+  assert.equal(g.aim(),near)
+  near.ally=true
+  assert.equal(g.aim(),null)
 })
