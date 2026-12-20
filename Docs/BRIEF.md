@@ -25,4 +25,4 @@ These are the implemented rules in the [mobile campaign](../Mobile/README.md). T
 
 ## Production choices
 
-The owner chose mobile browsers exclusively. The active release uses English text, procedural music and synthesized effects. The [proposed 18 perks](PERKS.md) await the review described in section 4.8. Voice acting and Persian localization with a dedicated right-to-left UI pass are open. Determine the minimum device specification after testing the Galaxy S24 FE and an iPhone 15 Pro or newer with the [phone protocol](MOBILE.md#device-protocol).
+The owner chose mobile browsers and English only. The active release uses procedural music and synthesized effects. The [proposed 18 perks](PERKS.md) await the review described in section 4.8. Voice acting remains open. Determine the minimum device specification after testing the Galaxy S24 FE and an iPhone 15 Pro or newer with the [phone protocol](MOBILE.md#device-protocol).

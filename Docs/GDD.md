@@ -290,7 +290,7 @@ Minimal HUD: health, Bandwidth, Lull Charges, ammo, Heat level, tide icon. Minim
 
 ## 6. Technical targets
 
-- Mobile browsers only. Chrome on Galaxy S24 FE and Safari on an iPhone 15 Pro or newer are the two physical validation paths. Landscape with safe-area insets. Single player, no account and no backend.
+- English only, mobile browsers only. Chrome on Galaxy S24 FE and Safari on an iPhone 15 Pro or newer are the two physical validation paths. Landscape with safe-area insets. Single player, no account and no backend.
 - Current implementation uses TypeScript and Three.js with WebGL 2, Web Audio and IndexedDB. The GitHub-connected Cloudflare Worker serves the static build on the free plan. All game logic and rendering run on the device.
 - Phone Low up to 960 × 540, Phone Medium up to 1280 × 720. Dynamic resolution, reduced reflections and rain at Low, full-size UI at either setting. Preserve forty identities and promote the nearest twelve or twenty residents to full models. Validate the scene with all forty in range separately.
 - Both tiers target 30 FPS. Mean frame time at most 33⅓ ms, p99 at most 40 ms, zero traversal frames over 50 ms. Use [the mobile budgets](MOBILE.md#phone-rendering-budgets) for draw calls, whole-tab memory, textures and transfer. Measure cold load against 20 seconds on a recorded connection.
@@ -339,11 +339,11 @@ If time runs short, cut from the bottom of Should first.
 
 **Changed from v1:** added identity (Lull, Tide, Ripples), mid-game consequences and gated endings, a full stealth and hacking spec, five enemy archetypes and weapon mods, exploration and economy, Heat and the Halo lease as gameplay, life paths and Rook's journal, accessibility, stutter plan, art cohesion rules, Steam AI disclosure, MoSCoW priorities.
 
-**Decisions needed from the developer**
+**Current decisions and open questions**
 
 1. Should Rook be voiced, or stay text-only for the slice?
-2. Music source: commission a composer, use a licensed library, or use AI music (which would need disclosure)?
-3. When to add Persian localization (the text pipeline is ready for it, right-to-left needs its own pass)?
+2. The mobile game uses original procedural music and synthesized effects.
+3. The owner chose English only. Localization is outside the release scope.
 4. The validation phones are Galaxy S24 FE and iPhone 15 Pro or newer. Record their exact operating systems and browsers.
 5. Final minimum spec after the first real performance captures.
 

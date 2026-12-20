@@ -38,6 +38,7 @@ Run `python3 -B -m unittest discover -s tools/tests -v` from the repository root
 
 - [Game design](Docs/GDD.md) and [brief](Docs/BRIEF.md)
 - [Phone controls, budgets and physical-device tests](Docs/MOBILE.md)
+- [Mobile quality review and release notes](Docs/MOBILE_QUALITY.md)
 - [Build, verification and campaign coverage](Mobile/README.md)
 - [Progress, known limits and decisions](Docs/PROGRESS.md)
 - [Reference gallery](Docs/Reference/README.md), [art direction](Docs/ART_TARGETS.md) and [asset log](Docs/ASSET_LOG.md)

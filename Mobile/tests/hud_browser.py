@@ -10,6 +10,18 @@ from playwright.sync_api import sync_playwright
 from play_browser import ANDROID, IOS
 from layout_browser import SIZES, METRICS, check
 
+LAYERS = """() => {
+  const measure = """ + METRICS + """
+  const layers = {play: measure()}
+  for(const key of ['weapons','ammo','close','scan','lull','close']){
+    document.querySelector('.touch-'+key).click()
+    const name=document.querySelector('.gh-touch').dataset.deck
+    if(name!==(key==='close'?'play':key))throw Error('Failed to open '+key)
+    if(name!=='play')layers[name]=measure()
+  }
+  return layers
+}"""
+
 
 # Populate existing elements in the title page's inactive HUD. A separate
 # rendering check exercises the live combat state with a version 1 save.
@@ -76,13 +88,14 @@ def run(pw, args):
     errors = []
     count = 0
     try:
-        for left, size in itertools.product((False, True), ("regular", "large", "compact")):
+        variants = (("regular", 1, 1), ("large", 1.5, 3), ("compact", 1, 1),
+                    ("regular", 1, 2), ("compact", .8, 0))
+        for left, (size, scale, subs) in itertools.product((False, True), variants):
             page = browser.new_page(viewport={"width": 844, "height": 390}, device_scale_factor=1,
                                     user_agent=ANDROID if android else IOS, is_mobile=True,
                                     has_touch=True, service_workers="block")
             page.on("pageerror", lambda e: errors.append(str(e)))
-            pref = {"leftHand": left, "size": size, "uiScale": 1.5 if size == "large" else 1,
-                    "subs": 3 if size == "large" else 1}
+            pref = {"leftHand": left, "size": size, "uiScale": scale, "subs": subs}
             page.add_init_script("localStorage.setItem('gh.mobile.controls.v1'," +
                                  json.dumps(json.dumps(pref)) + ")")
             page.goto(args.url)
@@ -90,17 +103,21 @@ def run(pw, args):
             for w, h, cuts in SIZES + [(516, 280, (0, 0, 0, 0))]:
                 page.set_viewport_size({"width": w, "height": h})
                 bad = page.evaluate(FIXTURE, [left, list(cuts)])
-                key = f"{args.engine}-{w}x{h}-{size}-{'left' if left else 'right'}-{cuts[3]}"
+                key = f"{args.engine}-{w}x{h}-{size}-{'left' if left else 'right'}-{cuts[3]}-subs{subs}"
                 if bad or w == 516 or w == 844:
                     page.screenshot(path=str(out / (key + ".png")))
                 if bad:
                     errors.append((key, bad))
-                controls = page.evaluate(METRICS)
-                check(controls, w, h, cuts, left, size)
+                assert page.locator('#caption').evaluate("e=>getComputedStyle(e).fontSize") == (
+                    "16px", "19px", "22px", "26px")[subs]
+                layers = page.evaluate(LAYERS)
+                assert set(layers) == {"play", "scan", "weapons", "ammo", "lull"}
+                for deck, controls in layers.items():
+                    check(controls, w, h, cuts, left, size, deck)
                 count += 1
             page.close()
         assert not errors, errors
-        print(count, "layouts passed with both AP and Shock, health, armor, Lull, heat and rewards")
+        print(count, "layouts passed with AP, Shock, health, armor, Lull, heat, rewards and five control layers")
     finally:
         browser.close()
 

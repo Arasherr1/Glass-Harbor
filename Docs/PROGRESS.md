@@ -34,7 +34,9 @@
 
 **Offline reliability.** The installed game now handles a network that claims to be online but stops delivering bytes. An eight-second fallback only cancels the connection when a cached copy is available. Three transfer tests passed. With the prior production version installed, both Chromium and WebKit preserved autosave, quicksave and manual slot 1 through a local upgrade and fired offline without changing the manual file. Repeat the upgrade on the final staged bytes.
 
-**Next.** Complete browser replays, check the clean build and verify the Worker release. Hardware acceptance is pending.
+**Automated checks.** A clean checkout reproduced the staged release. All 85 mobile tests, 134 shared Python checks and 24 historical C++ assertions passed. Both npm audits returned zero known vulnerabilities. Wrangler's dry run succeeded. Its local runtime served seven matching files with all nine expected headers and returned the correct 404 page on six excluded paths. Chromium passed the expanded 100-layout HUD check across all five control layers. The [quality review](MOBILE_QUALITY.md) records evidence from the supplied stills, the defects found independently and the phone checks that remain.
+
+**Next.** Complete both browser runs and verify the connected Worker at the released commit. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
@@ -60,7 +62,7 @@
 - The [high-density browser check](../Mobile/tests/lifecycle_browser.py) pressed the stick and Fire simultaneously in Chromium. Rook moved 2.59 m and fired three shots. All five manual reloads restored the saved state using one WebGL context and one audio context. Both hands passed the WebKit layout check at five simulated viewport sizes including cutouts.
 - A fresh checkout rebuilt the tracked Worker assets byte for byte. Local Wrangler served all seven public files with their expected content, and 17 private or missing routes returned the custom 404. A Chromium walkthrough covered movement, shooting, Halo, equipment, optional dialogue, manual saves, file import, left-handed controls, IndexedDB recovery and offline restart. A separate WebKit test reopened and fired after the server shut down.
 - A slow startup exposed an uninitialized HUD. The game now fills it before revealing the controls and pauses after an interruption while loading. WebKit verified both changes. A WebKit recovery test blocked storage and 3D initialization, forced a WebGL context loss and exported an emergency save. An initial WebKit walkthrough completed Clean Exit and rewound the final choice. Its Low trace recorded 448 intervals and peaked at 163 draw calls. With software rendering and screenshots it ran at about 4.3 FPS, far below the goal. This is a functional test. Actual mobile timing, memory, heat, audio interruptions and touch comfort have no hardware measurements yet.
-- The release contains a stylized district of about 76 × 158 m. The 400 × 400 m district and 60–90 minute main story remain [design targets](GDD.md#12-web-and-phone). A practiced route is shorter. More complex movement, AI, full art fidelity, the 18-perk design and Persian localization remain open. See the [current coverage](../Mobile/README.md#campaign-coverage).
+- The release contains a stylized district of about 76 × 158 m. The 400 × 400 m district and 60–90 minute main story remain [design targets](GDD.md#12-web-and-phone). A practiced route is shorter. More complex movement, AI, full art fidelity, and the 18-perk design remain open. The owner has since confirmed an English-only release. See the [current coverage](../Mobile/README.md#campaign-coverage).
 
 ### Next
 
