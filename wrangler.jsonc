@@ -1,6 +1,7 @@
 {
   "name": "glass-harbor",
   "compatibility_date": "2026-12-16",
+  "previews": {},
   "assets": {
     "directory": "./Mobile/site",
     "not_found_handling": "404-page"
