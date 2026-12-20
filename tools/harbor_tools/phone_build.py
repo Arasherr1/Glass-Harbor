@@ -10,8 +10,8 @@ import sys
 
 from tools.editor_smoke import editor_invocation, engine_tools
 from .launcher import GENERATOR, new_run, write_json
-from .phone_course import (ROOT, MAP, MODE, TEMPLATE, course_layout, install_companion,
-                           manifest)
+from .phone_course import ROOT, MAP, MODE, TEMPLATE, course_layout, manifest
+from .quay_stage import finish_cook
 from .web_package import inspect
 
 SDK = "6.0.10"
@@ -44,6 +44,7 @@ def readiness(root, kind, revision=None, platform=sys.platform, *, sdk_only=Fals
             problems.append("Missing or invalid version or changelist in Engine/Build/Build.version")
         else:
             report["engine"] = {k: raw[k] for k in fields}
+            report["branch_name"] = raw.get("BranchName")  # local report only
             if (raw["MajorVersion"], raw["MinorVersion"]) != (5, 9):
                 problems.append("This course targets UE 5.9")
             if kind == "launcher" and not raw["Changelist"]:
@@ -172,8 +173,14 @@ def run_tool(name, args, run, root):
 
 
 def launch(options):
+    if options.bundle and not options.cook:
+        raise ValueError("--bundle requires --cook. Use --handoff for a source-only ZIP.")
     if options.course_config and not (options.cook or options.prepare):
         raise ValueError("--course-config goes with --prepare or --cook")
+    if options.handoff:
+        from .phone_bundle import handoff
+        print("Windows source kit only (no Unreal build):", handoff(new_run()))
+        return
     root = options.engine_root.resolve() if options.engine_root else None
     report = readiness(root, options.install_type, options.source_revision, sdk_only=options.verify_sdk)
     if options.dry_run:
@@ -220,10 +227,13 @@ def launch(options):
     stage = run / "Shipping/Wasm"
     if not any(f.stat().st_size for f in stage.rglob("*.wasm") if f.is_file()):
         raise RuntimeError("No staged .wasm file")
-    entry = install_companion(stage)
+    entry = finish_cook(run, report)
     # This raw stock stage is for local testing. The release will require a Pages/R2 split.
     limits = inspect(stage, stock=True)
     write_json(run / "raw-stage-check.json", limits)
     print("Local course entry", entry)
     print("Raw stage meets Pages constraints:", limits["ok"])
+    if options.bundle:
+        from .phone_bundle import bundle
+        print("Local Quay QA ZIP:", bundle(run))
     print("Inspect the selected texture set and HTTP traces on both devices. No upload was performed.")

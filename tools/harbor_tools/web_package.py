@@ -132,9 +132,11 @@ def _private(name):
     if Path(normalized).suffix in ENCODINGS:
         normalized = normalized.rsplit(".", 1)[0]
     parts = normalized.split("/")
-    return (any(x in (".git", "wasm-debug", "node_modules") for x in parts)
+    return (any(x in (".git", ".wrangler", "wasm-debug", "node_modules", "intermediate", "saved") for x in parts)
             or parts[-1].startswith(".env") or parts[-1] in ("rclone.conf", "_worker.js")
-            or normalized.endswith((".symbols", ".pdb", ".pem", ".key", ".uproject", ".map")))
+            or parts[-1].startswith(".dev.vars")
+            or normalized.endswith((".symbols", ".pdb", ".pem", ".key", ".pfx", ".crt", ".uproject", ".map",
+                                    ".log", ".ini", ".py", ".bat", ".ps1", ".sh", ".cpp", ".h", ".cs", ".exe")))
 
 
 def _check_pages(folder, errors):
@@ -279,6 +281,7 @@ def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False, phone=F
                         "session_reads": 0, "wasm_objects": pages["wasm_objects"]}
               for variant in ("bc", "astc")}
     inventory = None
+    details = {}
     if r2 is not None:
         r2 = Path(r2)
         p, q = folder.resolve(), r2.resolve()
@@ -287,6 +290,11 @@ def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False, phone=F
         inventory = _r2_plan(r2, routes, errors)
     if phone:
         stock = True
+        from .web_stage import check_release
+        try:
+            details = check_release(folder, files, r2)
+        except (OSError, ValueError, RuntimeError) as exc:
+            errors.append(str(exc))
         for lane in routes:
             if not inventory or lane not in inventory["declared_texture_variants"]:
                 errors.append(f"{lane}: no dedicated .ucas or .pak payload in the R2 plan")
@@ -300,7 +308,12 @@ def inspect(folder, *, r2=None, budget_bytes=INITIAL_BYTES, stock=False, phone=F
         if route["start_reads"] > R2_START_READS or route["session_reads"] > R2_RUN_READS:
             errors.append(f"{variant}: R2 reads exceed {R2_START_READS} startup or {R2_RUN_READS} session")
     worst = max(r["session_reads"] for r in routes.values())
-    return {"ok": not errors, "errors": errors, "scope": "offline stock UE" if stock else "offline limits",
+    if phone:
+        details.update(deployed=False, device_verified=False, delivery_verified=False)
+        if details.get("request_counts") != "supplied" or errors:
+            worst = 0
+    scope = "offline phone package" if phone else "offline stock UE" if stock else "offline limits"
+    return {"ok": not errors, "errors": errors, "scope": scope, **details,
             "pages": pages, "r2_staging": inventory, "routes": routes,
             "initial_bytes": max(r["initial_bytes"] for r in routes.values()),
             "budget_bytes": budget_bytes,

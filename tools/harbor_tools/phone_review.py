@@ -82,13 +82,19 @@ def render(*, wasm_check=False):
     image = (ROOT / "Docs/Reference/01-Lantern-Row.png").read_bytes()
     if not image.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Use git lfs pull for the approved Lantern Row image")
+    source = "data:image/png;base64," + base64.b64encode(image).decode("ascii")
+    return study_html(source, compile_check() if wasm_check else None)
+
+
+def study_html(art_source, check):
+    """The downloaded study and the GitHub-connected site share all controls and behavior."""
     script = "\n".join((WEB / name).read_text(encoding="utf-8")
                        for name in ("controls.mjs", "saves.mjs", "session.mjs", "motion.mjs"))
     page = (STUDY / "index.html").read_text(encoding="utf-8")
     return (page.replace("/*CONTROL_STYLE*/", (WEB / "controls.css").read_text(encoding="utf-8"))
             .replace("/*REVIEW_STYLE*/", (STUDY / "review.css").read_text(encoding="utf-8"))
-            .replace("ART_DATA", base64.b64encode(image).decode("ascii"))
+            .replace("ART_SOURCE", art_source)
             .replace("/*MODULES*/", script)
-            .replace("/*CHECK*/", json.dumps(compile_check() if wasm_check else None))
+            .replace("/*CHECK*/", json.dumps(check))
             .replace("/*SPEC*/", json.dumps(spec(), separators=(",", ":")))
             .replace("/*APP*/", (STUDY / "review.mjs").read_text(encoding="utf-8")))

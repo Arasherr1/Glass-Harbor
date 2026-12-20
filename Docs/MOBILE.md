@@ -11,6 +11,7 @@
 | Python and standalone C++ tests | Layout geometry, offline package checks, performance arithmetic and existing editor tooling can be checked without Unreal. |
 | Local Chromium and WebKit | The study, controls, IndexedDB, backup, gyro math and recovery tests passed. Emscripten 6.0.10 compiled the shared C++ code to Wasm. A deterministic test driver exercised the actual JS/C++ bridge and CSV export with synthetic world, GPU and timing inputs. |
 | Ready for engine testing | The [isolated course](PHONE_BUILD.md) has an editor level recipe, UE character, game mode, input and save bindings, HUD, a local Shipping cook command and frame recorder. Only the source preparation and non-UE paths have run here. |
+| Offline delivery test | The [local staging tool](WEB_RELEASE.md) separates Pages from R2. Chromium and WebKit tested an isolated page, a compressed Emscripten driver and raw 206 responses on two temporary loopback origins. Wrangler 4.176.0 served the synthetic phone page locally. |
 | Unverified | The exact installed revision, Turnkey, engine compilation, level generation, Shipping cook, WebGPU rendering, game content, phone comfort and performance, and Cloudflare responses. No package or deployment exists. |
 
 The game will run locally in a browser as UE 5.9 WebAssembly with WebGPU. Pages serves a static loader. R2 Standard serves bulk files and range requests. There is one player, no account and no backend. All rendering, memory, battery use and heat belong to the player's device. Desktop browsers run the same web release with keyboard, mouse and controller routing. Keep touch off on desktop unless explicitly selected. A static control study must never be presented as the game.
@@ -117,6 +118,8 @@ The [layout source](../tools/harbor_tools/touch.py) produces the same data used 
 
 **Fit.** Use CSS pixels. Subtract all four `env(safe-area-inset-*)` values plus 8 px on each edge. Require at least 500 × 286 usable and landscape. Otherwise show a rotation or expand prompt. Recompute on resize and after rotation. The active stick and look region can remain captured through a layer switch. Release held actions on cancellation, pausing or loss of focus. Never map a translated text direction to a change in handedness.
 
+**Short-screen check.** Select large buttons and 150% UI scale. Check both hands with the browser toolbar visible. The health strip must clear Sprint and Crouch. At 780 × 304 with a 10 px bottom inset, the usable height is 278 px and the page should ask for more room. Increase the viewport height to 312 px with the same inset. The controls must return at exactly 286 usable pixels. Rotate to portrait and back and check again. These dimensions are simulated cases. Record the actual phone values separately.
+
 | Preset | Movement stick | Fire | Other targets | Minimum separation |
 | --- | --- | --- | --- | --- |
 | Compact | 100 | 60 | 48 | 8 |
@@ -178,7 +181,7 @@ Use the same camera anchors, aspect-aware crops, luminance, swatches and contras
 
 ## Static hosting and transfer
 
-Checked **19 December 2026**. Prompt 11W and `Docs/WEB_RELEASE.md` were absent from this checkout. The owner fixed the hosting model. The following project allowances must be reconciled with 11W before distribution. No Cloudflare account, DNS, billing, bucket or origin was touched.
+Checked **19 December 2026**. The [local packaging guide](WEB_RELEASE.md) now covers the Quay test course. Prompt 11W remains unavailable. Reconcile the following project allowances with 11W before distribution. No Cloudflare account, DNS, billing, bucket or production origin was changed.
 
 | Service | Published limits or behavior | Consequence |
 | --- | --- | --- |
@@ -217,11 +220,11 @@ python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --s
 python3 -B tools/harbor.py web-check Packaged/Web/Pages --r2 Packaged/Web/R2 --phone
 ```
 
-The first checks a static directory in isolation. The second adds bulk objects and stock loader checks. The third adds phone requirements. Exit 0 means only that the inspected local constraints passed. A nonzero exit or missing input blocks sign-off. No endpoint is contacted. The checker cannot validate an actual HTTP response, MIME inference, CORS, cache behavior, engine imports, contents of a compressed stream, downloaded object selection or real request count.
+The first checks a static directory in isolation. The second adds bulk objects and stock loader checks. The third checks the complete output of [web-stage](WEB_RELEASE.md), including the companion, redirects and hashes. Exit 0 means only that the inspected local constraints passed. A nonzero exit or missing input blocks sign-off. No endpoint is contacted. Use a real trace for actual HTTP responses, isolation, CORS, cache behavior, engine imports, device texture selection and request counts.
 
 - Every regular file counts toward the conservative Pages count. All payload bytes count toward first load except `_headers` and `_redirects`. Every Wasm file, including staged `.wasm.br` or `.wasm.gz`, needs an applicable `application/wasm` rule. Encoded variants need their matching encoding. Include explicit rules even if a provider infers a MIME type. Use site-relative URL rules. The scanner rejects absolute-host patterns because the local directory has no hostname. Never stage private config, symbols or symlinks.
 - `--stock` checks entry, isolation and revalidation headers and the presence of a startup module on each texture path. The Pages example below reserves `/immutable/` for independent, content-hashed assets. The narrower rule first detaches the broader cache directive. The checker verifies the declared cache policy. Verify actual hash names and loader references separately. Add a dedicated encoding rule for compressed copies only if requested by the generated loader.
-- `--phone` includes `--stock` and requires a nonempty, separately declared `.ucas` or `.pak` in the R2 plan for **each** of BC and ASTC. A shared file or a table of contents alone cannot satisfy this staging policy. Confirm the real texture formats in the cook logs. Both modes check the module MIME for `.mjs` and the isolation rules for `/phone` and `/phone.html` when the latter is present.
+- `--phone` includes `--stock` and requires the checked cook receipt, both original and phone entries, current touch assets and a matching manifest. The launcher matches distinct BC and ASTC data to the staged `.ucas` or `.pak` by hash. The checker validates compressed Wasm against the original and verifies the logical object routes. A shared file or a table of contents alone cannot satisfy this staging policy. Confirm the real texture formats in the cook logs. Both modes check the module MIME for `.mjs` and the isolation rules for `/phone` and `/phone.html` when the latter is present.
 
 ```text
 /*
@@ -255,7 +258,7 @@ The first checks a static directory in isolation. The second adds bulk objects a
   Cache-Control: public, max-age=31536000, immutable
 ```
 
-Keep `r2-plan.json` at the root of the R2 **local staging tree only**. Do not upload this inventory. Each key must match one local object, including its relative path. Only one compression form should be declared for each actually fetched whole object. Use `common`, `bc` or `astc`. A startup object is counted at its full staged byte size even if the browser might read a smaller range. Streamed objects have zero `start_reads`. Include all expected range requests and HEADs in `session_reads`. Verify the plan against a real network trace. A single illustrative inventory follows.
+Keep `r2-plan.json` at the root of the R2 **local staging tree only**. Do not upload this inventory. Each key must match one local object, including its relative path. Only one compression form should be declared for each actually fetched whole object. Use `common`, `bc` or `astc`. A startup object is counted at its full staged byte size even if the browser might read a smaller range. Streamed objects have zero `start_reads`. Include all expected range requests and HEADs in `session_reads`. Verify the plan against a real network trace. The example below illustrates `--stock` accounting only. For `--phone`, use the generated plan including source paths, hashes and redirects.
 
 ```json
 {
@@ -341,17 +344,18 @@ python3 -B -m unittest discover -s tools/tests -v
 python3 -B tools/harbor.py local
 ```
 
-Optional browser checks require Python Playwright and its Chromium and WebKit binaries. They use in-memory responses on a local origin and require no game, GPU, credentials or deployment.
+Optional browser checks require Python Playwright and its Chromium and WebKit binaries. They use in-memory responses or temporary loopback origins and require no game, GPU, credentials or deployment.
 
 ```sh
 python3 -B tools/tests/browser_phone.py --browser chromium
 python3 -B tools/tests/browser_phone.py --browser webkit
 ```
 
-With Emscripten 6.0.10 active, add `--wasm-check` to each browser command to exercise the embedded diagnostic. For a separate check of the live C++ packet exchange, run the following command. It compiles a temporary test driver with `MEMORY64=2` and supplies synthetic distances, timing, pipeline counts, draw calls and a compatible adapter. It never adds the driver to a game stage.
+With Emscripten 6.0.10 active, add `--wasm-check` to each browser command to exercise the embedded diagnostic. The following checks compile a temporary test driver with `MEMORY64=2` and supply synthetic world data. The delivery test uses two local origins for the phone page and the simulated object store. Neither adds the driver to a real game stage.
 
 ```sh
 python3 -B tools/tests/browser_course.py --browser both
+python3 -B tools/tests/browser_delivery.py --browser both
 ```
 
 Use `--executable <path>` with a compatible local Chromium if needed. Browser engine emulation cannot certify mobile hardware, an actual iOS WebKit version, downloads from a deployed origin or UE runtime support.

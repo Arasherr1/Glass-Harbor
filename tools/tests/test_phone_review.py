@@ -2,15 +2,17 @@
 
 from contextlib import redirect_stdout
 import csv
+import hashlib
 import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from tools import harbor
-from tools.harbor_tools import launcher, phone_perf, phone_review, touch
+from tools.harbor_tools import launcher, phone_bundle, phone_perf, phone_review, touch, web_package
 
 
 class StudyTests(unittest.TestCase):
@@ -54,6 +56,41 @@ class StudyTests(unittest.TestCase):
             compile_module.assert_not_called()
             self.assertIn('const checkModule = "dGVzdA=="', phone_review.render(wasm_check=True))
             compile_module.assert_called_once()
+
+    def test_pages_zip_has_root_entry_and_no_private_run_files(self):
+        runs = self.folder / "runs"
+        with patch.object(launcher, "SAVED", runs), redirect_stdout(io.StringIO()):
+            harbor.main(["phone-review", "--pages-zip"])
+        run, = runs.iterdir()
+        package, = run.glob("*.zip")
+        pages = self.folder / "extracted"
+        with ZipFile(package) as site:
+            self.assertCountEqual(site.namelist(), ["index.html", "_headers", "404.html", "SHA256SUMS.txt"])
+            self.assertEqual(site.read("index.html"), (run / "phone.html").read_bytes())
+            self.assertIn(b"Touch study", site.read("index.html"))
+            self.assertIn(b'href="/"', site.read("404.html"))
+            self.assertIn(b"Cross-Origin-Embedder-Policy: require-corp", site.read("_headers"))
+            site.extractall(pages)
+        self.assertEqual(package.with_suffix(".zip.sha256").read_text().split()[0],
+                         hashlib.sha256(package.read_bytes()).hexdigest())
+        self.assertTrue(web_package.inspect(pages)["ok"])
+        self.assertFalse(web_package.inspect(pages, phone=True)["ok"])
+
+    def test_pages_zip_can_include_the_offline_wasm_diagnostic(self):
+        runs = self.folder / "runs"
+        with patch.object(launcher, "SAVED", runs), redirect_stdout(io.StringIO()), \
+                patch.object(phone_review, "compile_check", return_value="dGVzdA==") as compile_check:
+            harbor.main(["phone-review", "--pages-zip", "--wasm-check"])
+        compile_check.assert_called_once()
+        with ZipFile(next(runs.glob("*/*.zip"))) as site:
+            self.assertIn(b'const checkModule = "dGVzdA=="', site.read("index.html"))
+
+    def test_pages_zip_rejects_empty_and_oversize_assets_before_writing(self):
+        with patch.object(phone_bundle, "MAX_ASSET", 4):
+            for value in (b"", b"12345"):
+                with self.assertRaisesRegex(ValueError, "25 MiB"):
+                    phone_bundle.study_pages(self.folder, value)
+        self.assertFalse(list(self.folder.glob("*.zip*")))
 
     def test_wrong_sdk_never_compiles_the_optional_check(self):
         with patch("subprocess.check_output", return_value="em++ 6.0.100"), patch("subprocess.run") as invoke:

@@ -15,6 +15,7 @@ from unittest.mock import Mock, patch
 
 from tools import harbor
 from tools.harbor_tools import launcher, phone_build as build, phone_course as course
+from tools.tests.quay_fixture import MODULE, LOADER, raw_stage
 
 
 class PhoneBuildTests(unittest.TestCase):
@@ -215,7 +216,7 @@ class PhoneBuildTests(unittest.TestCase):
             self.assertEqual((new_run / "Project/Source" / name).read_bytes(),
                              (course.ROOT / "Source" / name).read_bytes())
 
-    def invoke(self, flag, omit=()):
+    def invoke(self, flag, omit=(), bundle=False):
         self.ran = []
 
         def record(name, args, run, root):
@@ -236,14 +237,16 @@ class PhoneBuildTests(unittest.TestCase):
                 first.parent.mkdir(parents=True)
                 first.write_bytes(b"astc fixture")
             if name == "shipping":
-                out = run / "Shipping/Wasm"
-                out.mkdir(parents=True)
-                (out / "index.html").write_text("original")
-                (out / "game.wasm").write_bytes(b"wasm fixture")
+                out = raw_stage(run)
+                if "final_astc" in omit:
+                    (out / "mobile/data.ucas").unlink()
+                if "module" in omit:
+                    (out / "game.wasm").write_bytes(b"placeholder")
 
         with patch.object(launcher, "SAVED", self.run_dir / "jobs"), \
                 patch.object(build, "run_tool", side_effect=record), redirect_stdout(io.StringIO()):
-            harbor.main(["phone-build", "--engine-root", str(self.root), "--install-type", "launcher", flag])
+            args = ["phone-build", "--engine-root", str(self.root), "--install-type", "launcher", flag]
+            harbor.main(args + (["--bundle"] if bundle else []))
 
     def test_sdk_only_does_not_require_editor_or_cook(self):
         self.engine_tree()
@@ -279,6 +282,33 @@ class PhoneBuildTests(unittest.TestCase):
         self.engine_tree()
         self.invoke("--cook")
         self.assertEqual(self.ran, ["turnkey", "editor", "map", "astc", "shipping", "check"])
-        self.assertEqual((self.job / "Shipping/Wasm/index.html").read_text(), "original")
+        self.assertEqual((self.job / "Shipping/Wasm/index.html").read_text(), LOADER)
         self.assertTrue((self.job / "Shipping/Wasm/phone.html").exists())
+        manifest = json.loads((self.job / "Shipping/Wasm/phone/manifest.json").read_text())
+        self.assertEqual(manifest["textureSets"], ["astc", "bc"])
         self.assertFalse(json.loads((self.job / "raw-stage-check.json").read_text())["ok"])
+
+    def test_cook_requires_valid_wasm_and_distinct_archived_data(self):
+        self.engine_tree()
+        for omit, reason in (("module", "invalid Wasm"), ("final_astc", "distinct ASTC")):
+            with self.subTest(omit=omit), self.assertRaisesRegex(ValueError, reason):
+                self.invoke("--cook", {omit}, bundle=True)
+            self.assertFalse((self.job / "quay-stage.json").exists())
+            self.assertFalse(list(self.job.glob("*.zip")))
+
+    def test_cook_then_offline_bundle(self):
+        from zipfile import ZipFile
+        self.engine_tree()
+        self.invoke("--cook", bundle=True)
+        only, = self.job.glob("GlassHarbor-Quay-QA-*.zip")
+        with ZipFile(only) as z:
+            self.assertEqual(z.read("Wasm/game.wasm"), MODULE)
+            self.assertIn("Wasm/phone.html", z.namelist())
+            self.assertIn("Docs/WEB_RELEASE.md", z.namelist())
+            guide = z.read("Docs/QUAY_PHONE.html").decode("utf-8")
+            self.assertIn("Galaxy S24 FE", guide)
+            self.assertIn("Checklist only.", guide)
+            self.assertNotIn("Reference/01-Lantern-Row.png", guide)
+            self.assertFalse(any(name.startswith(("Wasm/Docs/", "Wasm/Worksheets/")) for name in z.namelist()))
+            self.assertFalse(any(name.endswith((".log", ".ini", ".cpp", ".py", ".key")) for name in z.namelist()))
+            self.assertFalse(json.loads(z.read("build.json"))["device_verified"])

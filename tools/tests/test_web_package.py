@@ -209,10 +209,11 @@ class PackageTests(unittest.TestCase):
         self.sparse("phone.ucas", 100, self.r2)
         self.plan(files)
         output = io.StringIO()
-        with redirect_stdout(output):
+        with redirect_stdout(output), self.assertRaisesRegex(RuntimeError, "preflight"):
             harbor.main(["web-check", str(self.root), "--r2", str(self.r2), "--phone"])
         data = json.loads(output.getvalue())
-        self.assertTrue(data["ok"])
+        self.assertFalse(data["ok"])
+        self.assertIn("phone.html", str(data["errors"]))
         self.assertEqual(data["r2_staging"]["declared_texture_variants"], ["astc", "bc"])
 
     def test_split_variants_use_larger_startup_and_shared_payload(self):

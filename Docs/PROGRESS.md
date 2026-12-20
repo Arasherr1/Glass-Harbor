@@ -32,6 +32,47 @@ The owner separately **approved all three** [phone requirements](MOBILE.md#owner
 
 The owner reduced physical testing to the Galaxy S24 FE and an iPhone 15 Pro or newer. Test startup failures through browser fixtures. The approvals set targets and do not establish hardware results.
 
+## 20 December 2026 · GitHub-connected Cloudflare Worker
+
+- The owner confirmed the Cloudflare GitHub connection and requested a launchable repository. The [Worker](WEB_RELEASE.md#connected-github-project) reads only the tracked `site/` directory at `/` with the default `npx wrangler deploy` command and no build command. This replaces the manual command workaround for the study. The 3D game's Pages configuration moved to `wrangler.pages.jsonc`.
+- A local Wrangler 4.176.0 dry run found the site. The Worker served the study, the isolated browser headers and a pixel-identical lossless copy of the Lantern Row concept. Sixteen missing or private paths returned 404. Chromium and WebKit exercised portrait recovery, five landscape sizes, Halo, a hack, a weapon change, the menu and the embedded Wasm diagnostic.
+- 130 unit tests and 24 standalone C++ checks passed. The new checks separate Worker and Pages targets, detect stale study output, and verify the web artwork is present even without Git LFS.
+- The control study uses a still image. Verify the connected build against the new commit. A Windows UE 5.9 Shipping cook and physical tests on both phones remain pending.
+
+## 20 December 2026 · Cloudflare build f2a42a81
+
+- Reproduced the missing static directory with Wrangler 4.176.0 on GitHub `main` at `855e2b2`. The Worker had no build step. The checkout contains no compiled Unreal client. The npm warning also appeared in a passing dry run.
+- Added two optional touch study paths. The original dashboard workaround worked with the earlier GitHub revision. The local `phone-review --pages-zip` option creates an isolated Pages Direct Upload archive, including a real 404 and headers. Neither path creates a playable 3D release. The Windows, web and phone targets are unchanged.
+- Tested the Worker commands on fresh checkouts of `855e2b2` and `a99f790`. Both dry runs read only the study entry. Chromium and WebKit passed the touch flow on five landscape sizes after portrait in local Workers and Pages. The Pages diagnostic passed, and both servers returned 404 for ten missing or private paths. The ordinary web limits check accepted the ZIP contents and the Quay release check rejected them. 127 unit tests and 24 standalone C++ checks passed.
+- No remote changes or deployment. A real Cloudflare run, Windows UE 5.9 Shipping cook and both hardware tests are still pending. Keep automatic build triggers in mind before pushing to the connected repository.
+
+## 20 December 2026 · Codespaces and short landscape screens
+
+- GitHub returned no existing Codespaces for this account. Creating one for `Arasherr1/Glass-Harbor` failed with HTTP 403. GitHub identified `codespaces=write` as the required permission. The local Linux run passed 124 tests, 24 standalone C++ checks and the embedded Wasm diagnostic. No remote workspace, push or deployment resulted.
+- In the offline touch study the health strip overlapped Sprint and Crouch with large controls near the minimum height. Moved the strip up 12 CSS pixels and adjusted the tide and feedback spacing. Control sizes, subtitle sizes, phone budgets, PC visuals and game scope remain unchanged.
+- Chromium and WebKit each reproduced the overlap in nine of ten short viewport cases. After the fix, both passed all 240 layout combinations per browser in that check. Added [minimum-size and asymmetric cutout cases](MOBILE.md#approved-touch-layout) to the study and course HUD regression tests.
+- These tests use simulated screens. Windows UE 5.9 packaging, WebGPU rendering and real Galaxy S24 FE and iPhone measurements remain open.
+
+## 19 December 2026 · Phone Quay build and Cloudflare staging
+
+### Done
+
+- Preserved the 3D Unreal target for the Galaxy S24 FE. The Git checkout has no cooked site for the automatic Workers command. Added a Pages-only output path, a [release checklist](WEB_RELEASE.md), a [first-lap guide](QUAY_PHONE.html) and a source handoff for a Windows UE 5.9 workstation. No change to Windows visuals or gameplay scope.
+- Added a [Linux development container](../.devcontainer/devcontainer.json) and separate source and QA ZIPs. The QA ZIP requires a successful cook and keeps the standalone S24 FE checklist, release instructions and worksheets outside the web root. The phone page gets its texture choices from the actual output. The launcher checks Wasm, stock loader references, matching BC and ASTC data and the phone files.
+- Added offline `web-stage` and strengthened `web-check --phone`. The previous phone check could pass without a phone page. The new check ties the Pages files, R2 objects and redirects to one checked cook, validates compressed Wasm and blocks damaged or incomplete packages.
+
+### Verified here
+
+- 124 unit tests passed on Linux. The container also passed six standalone C++ checks on each of four maps. The local image includes Python 3.10.12, GCC 11.4, Node 24.19, Emscripten 6.0.10 and Git LFS. Codespaces was unavailable to the connected integration.
+- Chromium 156 and Linux WebKit 26.5 each passed 1,200 control layouts, 480 study and 480 course HUD layouts. Two loopback origins exercised the Start gate, compressed test Wasm, Fire, and raw 206 byte ranges. The four checklist screen sizes passed in both browsers. These used synthetic inputs and a test module.
+- Wrangler 4.176.0 served `/phone`, JavaScript modules, isolation headers, a real 404 and the expected R2 redirects on a temporary local fixture. A Worker dry run refused the checkout. No Cloudflare deployment was performed.
+
+### Pending
+
+1. Superseded by the owner's 20 December decision to use the connected Worker for the static site. The cooked game still has a separate Pages and R2 release.
+2. No Windows UE 5.9 machine, exact engine version, GPU or phone was connected. The live cook stopped at missing `UE_ROOT`. The actual release check failed because `Packaged/Web/Pages` does not exist. No playable build or verified phone link exists.
+3. Follow the [build guide](PHONE_BUILD.md) on Windows, then verify the real loader, service worker, shader warm-up, CORS, texture selection, memory, timing and interruptions on the two phones. Keep release and hardware results separate from the fixture evidence.
+
 ## 19 December 2026 · Prompt 12W course and phone checks
 
 ### Implemented

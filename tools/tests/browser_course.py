@@ -31,7 +31,7 @@ window.ready = true
 </script></body></html>"""
 
 
-def prepare(folder, compiler):
+def prepare(folder, compiler, *, companion=True):
     compiler = shutil.which(compiler) or compiler
     version = subprocess.check_output([compiler, "--version"], text=True).splitlines()[0]
     if "6.0.10 " not in version:
@@ -43,7 +43,8 @@ def prepare(folder, compiler):
                     str(Path(__file__).with_name("phone_wasm.cpp")), "-o", str(folder / "test.mjs")],
                    check=True)
     (folder / "index.html").write_text(TEST_PAGE, encoding="utf-8")
-    install_companion(folder)
+    if companion:
+        install_companion(folder, texture_sets=("astc", "bc"))  # synthetic test-only capabilities
     print("Test-only Wasm bytes", (folder / "test.wasm").stat().st_size)
 
 

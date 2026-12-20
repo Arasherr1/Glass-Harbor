@@ -138,10 +138,12 @@ h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;le
 #canvas .menu select {max-width:100%}
 .gh-tight .heading i {width:16px}
 .gh-tight .heading em,.gh-tight .identity .brand-icon,.gh-tight .weapons span {display:none}
-.gh-tight .heading div {padding:3px 5px}
-.gh-tight .vitals {gap:5px;padding:4px 6px;top:calc(var(--t) + 73px)}
+/* At the 286px playable height, large Sprint and Crouch start 98px below the safe edge. */
+.gh-tight .topline {top:calc(var(--t) + 8px)}
+.gh-tight .heading div {top:20px;padding:1px 5px}
+.gh-tight .vitals {gap:5px;padding:3px 6px;top:calc(var(--t) + 61px)}
 .gh-tight .weapons {gap:2px}
 .gh-tight .weapons b {font-size:24px}
-#canvas.gh-tight #signal {top:calc(var(--t) + 112px);font-size:min(var(--gh-hud,15px),17px);padding:4px 6px}
+#canvas.gh-tight #signal {top:calc(var(--t) + 99px);font-size:min(var(--gh-hud,15px),17px);padding:3px 6px}
 .gh-strong .shade {background:linear-gradient(180deg,#011018 0%,#00121b99 20%,transparent 45%,#01101880 70%,#011018 100%)}
 .gh-strong :is(.vitals,.identity,.weapons,.heading,.heading div) {background:#04151d}

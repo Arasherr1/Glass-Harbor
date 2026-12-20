@@ -31,8 +31,9 @@ python3 -B tools/harbor.py perf PerfTraverse --device-profile phone --tier low -
 ```
 
 - `phone-review` needs the LFS copy of Lantern Row. It writes `phone.html`, `touch.json` and three empty CSV worksheets in a fresh ignored run folder. The optional `--wasm-check` compiles a small embedded diagnostic with Emscripten 6.0.10. See [how to test the study](MOBILE.md#control-study).
-- `phone-build` with no mode inspects a supplied engine. `--dry-run` prints a plan and `--prepare` writes a disposable source project only. `--verify-sdk` and `--cook` require engine tools. Follow [the Quay guide](PHONE_BUILD.md) for exact commands, expected evidence and the limits of this diagnostic.
-- `web-check` needs a static directory. Use `--r2` for a distinct staged object tree with its local inventory. Add `--stock` for the Epic template checks or `--phone` for these checks plus separate BC and ASTC payloads in the R2 inventory. See [header rules and the inventory format](MOBILE.md#check-a-package).
+- `phone-build` with no mode inspects a supplied engine. `--dry-run` prints a plan, `--handoff` packages a committed source revision, and `--prepare` writes a disposable source project only. `--verify-sdk` and `--cook` require engine tools. Add `--bundle` to the cook for a private QA ZIP. Follow [the Quay guide](PHONE_BUILD.md).
+- `web-stage` verifies a completed Quay cook and prepares the [Pages and R2 output](WEB_RELEASE.md) offline. The source handoff, development tools and control study cannot be used as release input.
+- `web-check` needs a static directory. Use `--r2` for a distinct staged object tree with its local inventory. Add `--stock` for the Epic template checks or `--phone` for the complete Quay receipt, phone entry, BC and ASTC payloads and redirects. See [header rules and the inventory format](MOBILE.md#check-a-package).
 - `perf --device-profile phone` needs actual captured intervals and draw calls, plus whole-tab and Wasm readings. The dry run only prints the contract. See [sample formats and pass criteria](MOBILE.md#read-a-capture). A missing measurement or a failed threshold gives a nonzero exit. Desktop is still the default.
 
 ## Maps and cameras
@@ -128,7 +129,7 @@ If startup fails, check the engine path and the first build error. If a marker i
 
 ## Checks without Unreal
 
-Use Python 3.10 or newer. The local C++ host needs a Visual Studio developer shell with `cl`, or a C++17 compiler named `g++` or `clang++`. No Python package installation is required.
+Use Python 3.10 or newer. The local C++ host needs a Visual Studio developer shell with `cl`, or a C++17 compiler named `g++` or `clang++`. The package tests also use Git and Node.js for a temporary source checkout and real WebAssembly validation. Use the SDK's Node or a current version on PATH. No Python package installation is required for the unit suite.
 
 ```powershell
 py -3 -B -m unittest discover -s tools/tests -v

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06181e">
+<title>Glass Harbor · Quay phone checklist</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#9ef1dd;--light:#f4f7f0;--dim:#b8cdd0;--gold:#ffc28a;--line:#28434b}
+body{margin:0;background:#06181e;color:var(--light);font:16px/1.55 system-ui,sans-serif}
+main{max-width:800px;margin:auto}
+header{position:relative;isolation:isolate;padding:24px 24px 16px;min-height:clamp(255px,52vw,358px);display:flex;flex-direction:column;justify-content:end}
+img,header:after{position:absolute;inset:0;object-fit:cover;height:100%;width:100%;z-index:-2}
+header:after{content:"";background:linear-gradient(0deg,#06181e 1%,#06181ec9 27%,transparent 88%);z-index:-1}
+h1,h2,p{margin:0}h1{letter-spacing:-.045em;font-size:clamp(2.1rem,8vw,3.4rem);line-height:1.1}
+h2{font-size:1.4rem;line-height:1.2;margin:28px 0 8px}
+small{font:650 .78rem/1.5 ui-monospace,monospace;color:var(--ice);text-transform:uppercase;letter-spacing:.12em}
+header small{text-shadow:0 1px 4px #000}
+header p{color:var(--dim);font-size:.88rem;margin-top:8px}
+aside{color:#ffdbb5;background:#322920;border-left:3px solid var(--gold);padding:13px 15px;margin-top:6px}
+strong{color:var(--ice);font-weight:600}aside strong{color:var(--gold)}
+article,header{padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+article{padding-bottom:max(36px,env(safe-area-inset-bottom))}
+label{display:flex;align-items:flex-start;gap:13px;padding:15px 0;border-block-start:1px solid var(--line);cursor:pointer}
+input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--ice)}
+label:has(input:checked) span{color:var(--dim)}
+nav{display:flex;align-items:center;gap:14px;padding:12px 0 8px}
+progress{width:100%;height:10px;accent-color:var(--ice)}
+output{min-width:5ch;color:var(--ice);font:600 15px ui-monospace,monospace}
+button,summary{min-height:48px;cursor:pointer;color:var(--light);font:600 16px system-ui,sans-serif}
+button{background:#0d2b33;border:1px solid #41656d;padding:0 16px;border-radius:6px}
+summary{padding:16px 0}details{border-top:1px solid var(--line)}details p{margin-bottom:16px}
+li{margin-block:9px}ul{padding-left:21px}
+p,li{color:var(--dim)}code{color:var(--ice);font-size:.96rem;overflow-wrap:anywhere}
+footer{padding-top:18px;color:var(--dim);font-size:.9rem;border-top:1px solid var(--line)}
+@media(orientation:landscape) and (max-height:500px){header{min-height:155px}h1{font-size:2.1rem}}
+</style>
+<main>
+<header>
+  <img src="Reference/01-Lantern-Row.png" alt="Lantern Row concept at high tide, with the quay and an overhead bridge">
+  <small>Glass Harbor &nbsp; / &nbsp; Galaxy S24 FE</small>
+  <h1>Quay phone checklist</h1>
+  <p>Lantern Row concept art · Test guide</p>
+</header>
+<article>
+  <aside><strong>Checklist only.</strong> To play the 3D course, open a UE 5.9 Shipping build over trusted HTTPS. You can tick off each step here as you go.</aside>
+  <h2>First lap</h2>
+  <p>Use current Chrome in landscape. Start cool, with power saving off. Record Android, One UI and browser versions.</p>
+  <form id="lap" autocomplete="off">
+    <nav aria-label="First lap progress">
+      <output id="count" aria-live="polite">0 / 6</output>
+      <progress id="meter" value="0" max="6" aria-label="Steps completed"></progress>
+      <button type="reset">Reset</button>
+    </nav>
+    <label><input type="checkbox"><span><strong>Enter the quay.</strong> Open the game’s <code>/phone</code> link or the local test server’s <code>/phone.html</code>. Tap Start, accept the engine prompt and wait for both tides to warm up. Keep the phone sideways.</span></label>
+    <label><input type="checkbox"><span><strong>Talk to the dispatcher.</strong> Tap Use near the start and select one of four replies. Check that the menu closes and you can move again.</span></label>
+    <label><input type="checkbox"><span><strong>Test the Sparrow.</strong> Face the camera straight ahead. Fire once. Ammo should change from 12 / 96 to 11 / 96, then to 12 / 95 after Reload.</span></label>
+    <label><input type="checkbox"><span><strong>Scan with Halo.</strong> Keep the camera in sight for one second per upload. Try Surge, Blind and Ping, then turn away during another upload.</span></label>
+    <label><input type="checkbox"><span><strong>Return through the gate.</strong> Pass either side of the camera pole. Tap Use between the two posts at the end. Verify the lap counter increases and you return to the start.</span></label>
+    <label><input type="checkbox"><span><strong>Restore a save.</strong> Pause, open Save files and save a slot. Download a backup. Make a change, then use Load on resume. Check the previous state returns.</span></label>
+  </form>
+  <details>
+    <summary>Performance and tides</summary>
+    <p>Test Low and Medium separately. Pause and choose <strong>Options &amp; recording → Record on resume</strong>. Resume and play uninterrupted for 15 minutes. The water falls at minute 6 and rises at minute 12 from a fresh high-tide start.</p>
+    <ul>
+      <li>Record the 10-minute average, 1% lows, frame-time p99 and hitches. The goal is 30 FPS, p99 at most 40 ms and no traversal frame above 50 ms.</li>
+      <li>Compare the first and fifteenth minutes. Stop if the phone gives a heat warning.</li>
+      <li>Pause and export frames and memory before closing. Use device tools for whole-tab memory. Record unavailable counters as missing.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Interruptions and comfort</summary>
+    <p>In separate runs, rotate during loading, rotate after loading, switch apps, lock and unlock, take a call and resume sound with a tap. After saving, close the tab and reopen it on the same origin.</p>
+    <p>Check both landscape directions, the camera cutout, left-handed mode and the largest subtitles. Ask three testers to report missed taps, reach and fatigue. Five practice laps share one world. Real level loads require a separate test.</p>
+  </details>
+  <details>
+    <summary>Preparing the build</summary>
+    <p>Extract the source ZIP on a licensed Windows UE 5.9 workstation. Follow <code>Docs/PHONE_BUILD.md</code> to verify the SDK and create the local QA ZIP. Serve only its <code>Wasm</code> folder. See <code>Docs/WEB_RELEASE.md</code> for offline Cloudflare checks.</p>
+    <p>Use the blank device log for measurements. On the second test device, use Safari on iPhone 15 Pro or newer with iOS 27 or later.</p>
+  </details>
+  <footer>These checkboxes are for your current session. They do not submit measurements or change any game save.</footer>
+</article>
+</main>
+<script>
+const form = document.querySelector('#lap')
+function update() {
+  const n = form.querySelectorAll('input:checked').length
+  document.querySelector('#meter').value = n
+  document.querySelector('#count').textContent = n + ' / 6'
+}
+form.addEventListener('change', update)
+form.addEventListener('reset', () => requestAnimationFrame(update))
+window.addEventListener('pageshow', update)
+</script>
+</html>

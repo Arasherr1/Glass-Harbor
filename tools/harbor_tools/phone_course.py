@@ -14,6 +14,8 @@ CORE = ROOT / "Source/GlassHarbor/Phone"
 TEMPLATE = Path(__file__).with_name("phone_ue")
 MAP = "/Game/Phone/Quay"
 MODE = "/Script/GlassHarbor.GHPhoneMode"
+COMPANION_FILES = ("backups.mjs", "companion.mjs", "controls.css", "controls.mjs", "course.css",
+                   "course.mjs", "motion.mjs", "page.mjs", "recording.mjs", "saves.mjs", "session.mjs")
 
 
 def schema():
@@ -41,8 +43,9 @@ def schema():
     return data
 
 
-def manifest():
-    return {"wire": schema(), "controls": touch.spec()}
+def manifest(texture_sets=()):
+    """An uncooked source copy has no verified textures."""
+    return {"wire": schema(), "controls": touch.spec(), "textureSets": sorted(texture_sets)}
 
 
 def course_layout():
@@ -78,7 +81,7 @@ def course_layout():
     return level
 
 
-def install_companion(wasm):
+def install_companion(wasm, *, texture_sets=()):
     """Add phone.html and modules to a new local QA stage. Never replace Epic's page."""
     wasm = Path(wasm)
     entry = wasm / "phone.html"
@@ -88,10 +91,9 @@ def install_companion(wasm):
     if entry.exists() or folder.exists() or entry.is_symlink() or folder.is_symlink():
         raise ValueError("The phone companion destination already exists")
     folder.mkdir()
-    for path in sorted(UI.iterdir()):
-        if path.suffix in (".mjs", ".css"):
-            shutil.copyfile(path, folder / path.name)
-    (folder / "manifest.json").write_text(json.dumps(manifest(), separators=(",", ":")),
+    for name in COMPANION_FILES:
+        shutil.copyfile(UI / name, folder / name)
+    (folder / "manifest.json").write_text(json.dumps(manifest(texture_sets), separators=(",", ":")),
                                           encoding="utf-8")
     shutil.copyfile(UI / "course.html", entry)
     return entry

@@ -73,7 +73,11 @@ function feedback() {
   }
 }
 
-export function openCourse({ controls:spec, wire }, probe) {
+export function openCourse({ controls:spec, wire, textureSets }, probe) {
+  if (!Array.isArray(textureSets) || !textureSets.length ||
+      textureSets.some(set => set !== 'bc' && set !== 'astc')) {
+    throw new Error('Missing cooked texture inventory')
+  }
   const stage = by('stage'), hud = document.querySelector('.hud')
   const settings = by('settings'), dialog = by('choice')
   const sound = feedback()
@@ -178,7 +182,7 @@ export function openCourse({ controls:spec, wire }, probe) {
     }
   }
   phone = mountPhone({ input:deck,card,spec,engine,warn,preferences:readSettings(spec),
-    sets:['bc','astc'], probe, onPaused:paused })
+    sets:textureSets, probe, onPaused:paused })
   preferences = phone.touch.prefs
   appearance(document.body,preferences,boundsFor(deck,spec))
   new ResizeObserver(() => requestAnimationFrame(fit)).observe(deck)

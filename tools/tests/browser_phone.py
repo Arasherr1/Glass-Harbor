@@ -67,12 +67,20 @@ def readability(page, course=False):
     check = Path(__file__).with_name("phone_readability.mjs").read_text(encoding="utf-8")
     errors = {}
     count = 0
-    for w, h in touch.VIEWPORTS:
+    cases = [(w, h, touch.INSETS) for w, h in touch.VIEWPORTS]
+    # Browser chrome can shrink the usable area to the last playable pixel.
+    # Include the 500 x 286 limit and both directions of an asymmetric cutout.
+    cases.extend([
+        (516, 302, [(0, 0, 0, 0)]),
+        (634, 326, [(0, 59, 24, 59)]),
+        (780, 312, [(0, 12, 10, 42), (0, 42, 10, 12)]),
+    ])
+    for w, h, insets in cases:
         page.set_viewport_size({"width": w, "height": h})
-        page.wait_for_function("w => innerWidth === w", arg=w)
-        result = page.evaluate(check, {"cuts": touch.INSETS, "course": course})
+        page.wait_for_function("([w,h]) => innerWidth === w && innerHeight === h", arg=[w, h])
+        result = page.evaluate(check, {"cuts": insets, "course": course})
         if result["errors"]:
-            errors[w] = result["errors"]
+            errors[(w, h)] = result["errors"]
         count += result["count"]
     assert not errors, errors
     return count

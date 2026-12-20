@@ -11,6 +11,8 @@
 | Rights | Generated output under the applicable OpenAI service terms. No separate third-party asset license supplied. Review commercial rights and disclosure requirements before any use in a distributed game. |
 | SHA-256 | `5f4b109e3e503202de2d85df2bf97543c7c331eeb995fb9400d35fb775f82335` |
 
+The [public controls study](../site/lantern-row.webp) uses a lossless WebP copy, 2,411,000 bytes, tracked directly in Git so Workers Builds can use it with LFS disabled. The PNG and WebP both decode to the same 1672 × 941 RGB24 pixels, with SHA-256 `e498090e5dcc8cb3711ea2d7db277947ebe31464ee9b5ce1324646938acf3079`. The reference, framing and Windows art targets are unchanged.
+
 The concept depicts an eye-level rainstorm on a pedestrian quay. Look along the open path to a clock tower with a luminous tide gauge, with a skybridge above, stairs to the flooded city on the left and warm food service on the right. See the [generation prompt](Reference/01-Lantern-Row.prompt.txt) and [art targets](ART_TARGETS.md).
 
 ## GH-REF-02 · Kettle & Static, wide interior

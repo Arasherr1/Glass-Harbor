@@ -43,6 +43,7 @@
       const state = {left,uiScale,subtitles,notch}
       const [t,r,b,l] = notch, area = box(frame)
       const keys = [...controls.root.querySelectorAll('.touch:not(.touch-look)')].map(el=>[el.dataset.action,box(el)])
+      if (!keys.length) problem('no controls at a supported size', state, area)
       const regions = names.map(id=>[id,box(find(id))])
       for (const [name,a] of regions) {
         if (a.left < area.left+l || a.right > area.right-r || a.top < area.top+t || a.bottom > area.bottom-b)

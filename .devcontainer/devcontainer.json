@@ -1,0 +1,7 @@
+{
+  "name": "Glass Harbor phone checks",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "postCreateCommand": "git lfs install --local && git lfs pull --include='Docs/Reference/*.png'",
+  "portsAttributes": { ".*": { "onAutoForward": "ignore" } }
+}

@@ -2,6 +2,8 @@
 
 Use this procedure to try the **isolated Quay validation level** once a Windows UE 5.9 workstation is available. The files here are source. No Unreal build, render, physical device result or hosted game has been verified. The [control study](MOBILE.md#control-study) runs without an editor.
 
+**Source handoff.** Run `python3 -B tools/harbor.py phone-build --handoff` from a clean Git revision with the reference PNGs present. The source ZIP includes a start guide, all project inputs, SHA-256 checksums and blank worksheets. The standalone phone checklist next to the ZIP has its artwork embedded. Extract the source to a short path on Windows. Start at step 1. The Shipping QA ZIP is a separate output that requires a completed cook.
+
 ## What the course tests
 
 The [launcher](../tools/harbor_tools/phone_build.py) makes a fresh project under `Saved/HarborTests/<run>/Project`. It copies the runtime and editor modules, enables the course game mode only in that copy and sets `/Game/Phone/Quay` as its default map. The stock checkout, Windows defaults, `Target.cs` files, editor test maps and approved art remain unchanged.
@@ -13,7 +15,7 @@ The [shared C++ code](../Source/GlassHarbor/Phone/GHPhoneRun.h) covers interacti
 ## 1. Check the workstation
 
 1. Use Windows, a local UE 5.9 install with the Wasm platform and editor, Visual Studio with the Unreal C++ workload and matching SDK, Git LFS, Python 3.10+ and current Chrome or Edge. Use a short local checkout path to leave room for UAT output. Follow [Epic's Wasm guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/packaging-your-project-for-webassembly) for the installed revision.
-2. The current guide specifies Emscripten **6.0.10**. Use the exact SDK if this also matches the installed platform. The activated `EMSDK` environment or a matching `WASM_EMSDK_ROOT` must be visible to both the shell and the editor. The latter takes precedence. Restart tools after changing it. A standalone `em++` version check alone cannot verify the UE toolchain.
+2. The current guide specifies Emscripten **6.0.10**. Use the exact SDK if this also matches the installed platform. The activated `EMSDK` environment or a matching `WASM_EMSDK_ROOT` must be visible to both the shell and the editor. The latter takes precedence. Restart tools after changing it. Keep the SDK's Node.js installed for WebAssembly validation. A standalone `em++` version check alone cannot verify the UE toolchain.
 3. Set `UE_ROOT` to the directory containing `Engine`. In PowerShell, from the project checkout, run the appropriate commands below. Replace example paths. Keep local engine, editor and browser logs private.
 
 ```powershell
@@ -50,12 +52,14 @@ This command needs no Unreal installation. It prints a new project path and writ
 
 ```powershell
 $QAConfig = 'C:\GH\Saved\HarborTests\<prepared-run>\Project\Config'
-py -3 -B tools/harbor.py phone-build @EngineArgs --cook --course-config $QAConfig
+py -3 -B tools/harbor.py phone-build @EngineArgs --cook --bundle --course-config $QAConfig
 ```
 
 The launcher runs Turnkey, builds `GlassHarborEditor`, invokes the isolated editor map generator, verifies a nonempty `Quay.umap` and stages ASTC with `-cookflavor=ASTC`. It then runs the base BC Shipping build with `-WasmAddTextureSet=<run>\ASTC\Wasm_ASTC`. Check UAT paths and texture metadata against the installed engine. Empty stages and missing Wasm fail the checks. Successful process exits alone cannot prove the variant actually selected by a browser.
 
-Epic's `check_stage.py` runs on the original `Shipping/Wasm` directory. The launcher keeps `index.html` and adds `phone.html` plus local files in `phone/`. The [offline package check](MOBILE.md#check-a-package) writes `raw-stage-check.json`. A local build may succeed while the raw stage fails Pages policy. Stage the final Pages and R2 trees separately for the strict release check. Keep `Wasm-Debug`, symbols, local plans, logs and editor files out of both public trees.
+Epic's `check_stage.py` runs on the original `Shipping/Wasm` directory. The launcher validates the engine module, checks direct links, compares the shipped content to the two UAT stages by hash, keeps `index.html` and installs `phone.html` plus its dependencies. The launcher writes `quay-stage.json` outside the web root. Preserve that receipt and both staging directories for [local Pages and R2 preparation](WEB_RELEASE.md).
+
+With `--bundle`, a successful cook also creates `GlassHarbor-Quay-QA-<id>.zip`. Verify its adjacent checksum, extract it, and serve **only** the enclosed `Wasm` folder. The separate `Docs/QUAY_PHONE.html` checklist works offline on the phone. The QA archive keeps all guides and worksheets outside the web root. The [raw Pages report](MOBILE.md#check-a-package) may fail on the unsplit build because ranged data belongs on R2. Keep `Wasm-Debug`, symbols, logs, certificates and editor files outside every web root.
 
 ## 3. Test the local stage
 
@@ -69,11 +73,13 @@ $Server = Join-Path $env:UE_ROOT 'Engine\Platforms\Wasm\Build\Tools\web\serve.py
 ```
 
 - On the workstation check `http://127.0.0.1:8800/index.html?compat=1` first. Then use `index.html?debug=1` and verify the actual `UE_RUN READY` or `UE_RUN ERROR` output. The desktop course uses the stock page, WASD or left stick, mouse or right stick, Space to jump, Shift to sprint, C to crouch, E to use, R to reload, mouse buttons to shoot and aim, and Q plus 1–3 to choose a hack. Use 1–4 to equip or answer. These are QA bindings only. The touch HUD, phone cap and phone save panel belong to the separate phone route.
-- On the two test phones use the same local stage through an owner-trusted HTTPS origin. Epic documents TLS options for `serve.py`. Use the workstation's approved local TLS configuration, keep certificates and keys out of the repository, and serve only the stage. A phone's `127.0.0.1` refers to the phone itself. USB forwarding of the offline study is a different procedure. No public site is needed for the local checks.
+- On the two test phones use the same local stage through an owner-trusted HTTPS origin. Stop the desktop server. Use Epic's TLS options with the workstation's trusted LAN address and a certificate valid for the hostname the phone opens. Keep the key outside the repository and every web root. On a private test network the command is `& $Python $Server --root $Stage --port 8800 --bind $LanAddress --tls-cert $CertFile --tls-key $KeyFile`. Set these last three variables to your LAN address and certificate paths first. Stop the server when testing ends. A phone's `127.0.0.1` refers to the phone itself.
 - Check the stock `/index.html?compat=1` route on each phone. Open `/phone.html` in landscape on the same origin. Tap **Start** and, if displayed, confirm the original Epic warning and Click screen inside the frame. Inspect errors before changing any flags. The page checks a non-fallback WebGPU adapter, isolation and supported texture candidates. Epic's actual compatibility screen and network trace determine the selected renderer and texture set.
 - The phone bridge expects a same-origin, main-thread UE runtime in the stock page frame. Confirm the frame can load, the worker is in scope, the game can read the parent and there is no full-screen or pointer-lock takeover. Verify the first state message reaches the parent. If the installed template uses a different execution model, resolve that integration before counting a phone pass. Keep the client-side architecture.
 
 ## 4. Run the Quay checks
+
+Use the [Galaxy S24 FE checklist](QUAY_PHONE.html) to follow the first lap. Its tick boxes do not produce device measurements.
 
 | Step | Expected result |
 | --- | --- |

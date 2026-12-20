@@ -35,3 +35,9 @@ rclone.conf
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Local Cloudflare state and certificate material
+.wrangler/
+.dev.vars*
+*.key
+*.pfx

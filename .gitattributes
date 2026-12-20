@@ -21,3 +21,9 @@
 *.mp3    filter=lfs diff=lfs merge=lfs -text
 *.ogg    filter=lfs diff=lfs merge=lfs -text
 *.mp4    filter=lfs diff=lfs merge=lfs -text
+
+# The Worker can start with LFS disabled. Keep its public files byte-stable.
+site/*.webp binary
+site/*.html text eol=lf linguist-generated=true
+site/_headers text eol=lf
+site/.assetsignore text eol=lf
