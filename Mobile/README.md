@@ -43,7 +43,7 @@ For a local run, emulate a touch phone and reload the page, or use an HTTPS deve
 
 ## Browser checks
 
-From the repository root run `npx wrangler@4.176.0 dev --local`. In a separate terminal use a Python environment with Playwright, Chromium and WebKit installed. Start from `Mobile/`. Pass `--url` to change the origin. The offline test opens and shuts down its own temporary web server.
+From the repository root run `npx wrangler@4.176.0 dev --local`. In a separate terminal use a Python environment with Playwright, Chromium and WebKit installed. The optional high-density screen checks also use [Pillow](https://pypi.org/project/pillow/) to measure the captured first frame. Start from `Mobile/`. Pass `--url` to change the origin. The offline test opens and shuts down its own temporary web server.
 
 ```sh
 python3 -B tests/play_browser.py --engine chromium --offline
@@ -52,8 +52,10 @@ python3 -B tests/layout_browser.py --engine chromium
 python3 -B tests/layout_browser.py --engine webkit
 python3 -B tests/offline_browser.py --engine webkit
 python3 -B tests/recovery_browser.py --engine webkit
+python3 -B tests/lifecycle_browser.py --engine webkit
+python3 -B tests/lifecycle_browser.py --engine chromium
 python3 -B tests/finish_browser.py
 python3 -B tests/finish_browser.py --roam
 ```
 
-The walkthroughs operate the release controls. The Chromium stick uses touch dispatch. The WebKit driver uses a pointer for a held stick, taps in menus and accessible button activation for repeated waypoint turns. They check the phone gate, controls, gameplay, IndexedDB restoration, save backup, layout, CSV frame reports and game completion. The recovery check simulates blocked storage and failed graphics initialization, then exercises context loss and save export. The final two commands take the same route to Clean Exit. One rewinds the last choice and the other returns to Oyelaran after the ending. Browser emulation cannot establish real touch comfort or mobile GPU timing. Use the [two-phone protocol](../Docs/MOBILE.md#device-protocol) before claiming performance.
+The walkthroughs operate the release controls. The Chromium stick uses touch dispatch. The WebKit driver uses a pointer for a held stick, taps in menus and accessible button activation for repeated waypoint turns. They check the phone gate, controls, gameplay, IndexedDB restoration, save backup, layout, CSV frame reports and game completion. The recovery check simulates blocked storage and failed graphics initialization, then exercises context loss and save export. The lifecycle check covers initial graphics, audio after the first gesture, an interruption and five manual restores. On Chromium it presses the stick and Fire simultaneously. Run one test at a time on a software renderer. The final two commands take the same route to Clean Exit. One rewinds the last choice and the other returns to Oyelaran after the ending. Browser emulation cannot establish real touch comfort or mobile GPU timing. Use the [two-phone protocol](../Docs/MOBILE.md#device-protocol) before claiming performance.

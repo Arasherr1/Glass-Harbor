@@ -10,6 +10,7 @@ import {Saves} from './storage.ts'
 import {PREFS,parseSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
 import type {Slot} from './sim/save.ts'
 import {View} from './render/view.ts'
+import {warmup} from './render/warmup.ts'
 import {HarborAudio} from './audio.ts'
 import {Hud} from './ui/hud.ts'
 import {theme,zone,InputDeck} from './ui/input.ts'
@@ -197,12 +198,21 @@ async function launch(slot:Slot|null){
     if(!slot)next.note('Rook','Oyelaran’s at the bar. Drag the stick to walk. Swipe to look.',6)
     next.tick(1/60,{side:0,forward:0,shooting:false,run:false,quiet:false})
     draw(view,next)
-    await nextPaint()
-    if(view.renderer.getContext().isContextLost())throw Error('Graphics context lost')
+    const gl=view.renderer.getContext() as WebGL2RenderingContext
+    await warmup(gl)
+    if(!busy)return
+    if(gl.isContextLost()){
+      failed('Graphics memory was reclaimed. Close other tabs and reload.')
+      return
+    }
+    // WebKit can discard a canvas buffer under an opaque loading page.
+    // Submit the scene with the HUD in the same paint, using the current size.
+    const paused=interruptedDuringLoad||blocked||document.hidden
+    if(!paused)draw(view,next)
     connect(next)
     busy=false;inGame=true
     save()
-    show(interruptedDuringLoad||blocked||document.hidden?'pause':game.scene?'story':'play')
+    show(paused?'pause':game.scene?'story':'play')
   }catch(error){
     console.error(error)
     failed('The harbor could not finish loading. Try the Low graphics setting.')

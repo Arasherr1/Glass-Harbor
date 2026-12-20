@@ -1,6 +1,6 @@
 // Cache the game on its own origin. Never cache requests for unknown files,
 // private paths, cross-origin URLs, or a redirect to an authentication page.
-const version='glass-harbor-ccc46c0edc98136c'
+const version='glass-harbor-d6c649961c1b30f6'
 const base=self.registration.scope
 const files=['./','./manifest.webmanifest','./gh-192.png','./gh-512.png','./harbor.svg']
   .map(f=>new URL(f,base).href)

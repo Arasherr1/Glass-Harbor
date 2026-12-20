@@ -8,7 +8,9 @@ Open in Chrome on Android or Safari on iPhone. Turn sideways and tap **Start gam
 
 Glass Harbor is a mobile-only, single-player action RPG. The first campaign, *Lullaby for a Dead Server*, takes Rook from Lantern Row to Meridian Dock. Use Halo to turn the environment against patrols, sneak past them or fight. The tide changes every six minutes. The people you help and the secrets you recover determine which endings you can reach.
 
-[![Rook overlooking the harbor](Mobile/art/rook.webp)](https://glass-harbor.arasher1200.workers.dev/)
+[![First-person street view with Kettle & Static on the right and the walk and fire controls](Docs/Captures/Lantern-Row.png)](https://glass-harbor.arasher1200.workers.dev/)
+
+*Lantern Row at high tide. This is the playable opening captured in a simulated phone browser.*
 
 ## Keep your progress
 
@@ -40,4 +42,4 @@ Run `python3 -B -m unittest discover -s tools/tests -v` from the repository root
 - [Progress, known limits and decisions](Docs/PROGRESS.md)
 - [Reference gallery](Docs/Reference/README.md), [art direction](Docs/ART_TARGETS.md) and [asset log](Docs/ASSET_LOG.md)
 
-The owner switched to mobile exclusively on 20 December 2026. This browser campaign has a compact, stylized 3D district. Its size, density and playtime are below the full design targets. The Unreal sources, editor tools, old `site/` control study and [Quay validation course](Docs/PHONE_BUILD.md) remain for reference. None are served to players. Git LFS is only needed to open the original high-resolution reference images.
+The owner switched to mobile exclusively on 20 December 2026. This browser campaign has a compact, stylized 3D district. Its size, density and playtime are below the full design targets. The Unreal sources, editor tools, old `site/` control study and [Quay validation course](Docs/PHONE_BUILD.md) remain for reference. None are served to players. Git LFS is only needed to download the reference PNGs and gameplay screenshot in a local clone.

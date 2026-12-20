@@ -4,6 +4,13 @@
 
 **Owner decision.** Glass Harbor is exclusively for phones. The release supports landscape touch in Android Chrome and iPhone Safari. A computer displays a handoff link and QR code. This supersedes every earlier PC, dual-platform and Windows release plan below. The owner retained the Galaxy S24 FE and an iPhone 15 Pro or newer for the [physical test](MOBILE.md#device-protocol).
 
+### Release verification
+
+- [Workers Builds](https://github.com/Arasherr1/Glass-Harbor/runs/156230552964) published the [mobile campaign](https://github.com/Arasherr1/Glass-Harbor/commit/85237350678545db7b4241bd937a45e32ed5a8a0) through the existing connection on `main`. At 13:29 UTC all traffic was routed to it. The public root, offline worker, manifest, icons and 404 page matched the tracked release. The desktop QR code decoded to the public root.
+- On the public site, simulated Android Chrome and iPhone Safari sessions passed portrait recovery, title, guide and offline cache checks. WebKit restored a manual save five times, reusing one graphics context and one audio context. Focus loss paused the game, saved a fired shot and suspended audio. A tap resumed sound. Hardware checks remain open.
+- The WebKit walkthrough through Clean Exit and the return to Oyelaran recorded 471 Low frame intervals with a 163-draw peak. That run averaged 2.4 FPS on the headless software renderer during automated testing. The sampled machine has no phone GPU. This does not establish playability at 30 FPS on either phone.
+- A WebKit run at three device pixels per CSS pixel revealed a black first frame behind the HUD. The loader now polls for completion and submits the image again when it reveals the controls. In the same test, the share of black pixels in the center of the first frame dropped from 95% to below 1%. The regular rendering resolution and pedestrian counts are unchanged. The [README image](Captures/Lantern-Row.png) is the opening gameplay frame.
+
 ### Playable campaign
 
 - The [Worker root](https://glass-harbor.arasher1200.workers.dev/) now targets [Mobile/site](../Mobile/site) through the connected GitHub repository. The original touch study, Quay and Unreal project remain in the repository for reference. No PC release, backend, credentials, R2 objects or paid hosting are needed.
@@ -13,7 +20,8 @@
 
 ### Verification and limits
 
-- 34 JavaScript tests passed covering the mobile simulation, navigation, saves, device gate, encounters, optional jobs and all three endings. The repository's 133 Python tests and 24 standalone C++ checks passed. The native checks cover the historical code.
+- 36 JavaScript tests passed covering the loading sequence, mobile simulation, navigation, saves, device gate, encounters, optional jobs and all three endings. The repository's 133 Python tests and 24 standalone C++ checks passed. The native checks cover the historical code.
+- The [high-density browser check](../Mobile/tests/lifecycle_browser.py) pressed the stick and Fire simultaneously in Chromium. Rook moved 2.59 m and fired three shots. All five manual reloads restored the saved state using one WebGL context and one audio context. Both hands passed the WebKit layout check at five simulated viewport sizes including cutouts.
 - A fresh checkout rebuilt the tracked Worker assets byte for byte. Local Wrangler served all seven public files with their expected content, and 17 private or missing routes returned the custom 404. A Chromium walkthrough covered movement, shooting, Halo, equipment, optional dialogue, manual saves, file import, left-handed controls, IndexedDB recovery and offline restart. A separate WebKit test reopened and fired after the server shut down.
 - A slow startup exposed an uninitialized HUD. The game now fills it before revealing the controls and pauses after an interruption while loading. WebKit verified both changes. A WebKit recovery test blocked storage and 3D initialization, forced a WebGL context loss and exported an emergency save. An initial WebKit walkthrough completed Clean Exit and rewound the final choice. Its Low trace recorded 448 intervals and peaked at 163 draw calls. With software rendering and screenshots it ran at about 4.3 FPS, far below the goal. This is a functional test. Actual mobile timing, memory, heat, audio interruptions and touch comfort have no hardware measurements yet.
 - The release contains a stylized district of about 76 × 158 m. The 400 × 400 m district and 60–90 minute main story remain [design targets](GDD.md#12-web-and-phone). A practiced route is shorter. More complex movement, AI, full art fidelity, the 18-perk design and Persian localization remain open. See the [current coverage](../Mobile/README.md#campaign-coverage).

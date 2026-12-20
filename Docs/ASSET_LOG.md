@@ -74,6 +74,8 @@ The local [control study](MOBILE.md#control-study) embeds the unchanged GH-REF-0
 
 ## Mobile campaign · 20 December 2026
 
+[Lantern Row at high tide](Captures/Lantern-Row.png) is a gameplay capture from the release client in software-rendered WebKit on 20 December 2026. The browser used an 852 × 393 CSS pixel viewport, device scale factor 3 and the regular right-handed layout. The screenshot is stored in Git LFS for the repository README. It is excluded from the Worker assets. SHA-256 `bc3a311905f39317028e9864816b16adc5cd79a2c8df5c08a003492b7f3d514a`.
+
 | Source | Use | SHA-256 |
 | --- | --- | --- |
 | [Rook](../Mobile/art/rook.webp), 1860 × 846 WebP | Main menu, pause, rotation prompt and mobile handoff | `4e916fd599f085c12ddecd6dc17c36a1dac8826c3457cd9b635511ae8f5730e0` |
