@@ -76,3 +76,36 @@ test('Mirror refresh cadence is bounded and responds immediately to turns, sprin
     assert.equal(mirror.due(camera,low,true),true)
   }
 })
+
+test('All gateway signs, shop signs and eight labels fit the 2048 atlas without overlap',async()=>{
+  const {atlasSize,plateRect}=await import('../src/render/labels.ts')
+  assert.equal(atlasSize,2048)
+  const cells=[]
+  for(let i=0;i<32;i++){
+    const [x,y,w,h]=plateRect(i)
+    if(i<8)assert.deepEqual([w,h],[1024,256])
+    assert.ok(x>=0&&y>=0&&x+w<=atlasSize&&y+h<=atlasSize)
+    for(const [a,b,c,d] of cells)assert.ok(x+w<=a||a+c<=x||y+h<=b||b+d<=y)
+    cells.push([x,y,w,h])
+  }
+  assert.equal(cells.reduce((sum,[,,w,h])=>sum+w*h,0),atlasSize**2)
+})
+test('Set dressing is finite, batched and leaves room for the central case and interaction',async()=>{
+  const {triage,brothStand,wardWindows,canopy}=await import('../src/render/fittings.ts')
+  const hull=new Batch(),paint=new Batch()
+  triage(hull,paint)
+  for(let i=0;i<hull.p.length;i+=3){
+    const [x,y,z]=hull.p.slice(i,i+3)
+    if(y>.99&&x>1.795&&x<3.005&&-z>86.6&&-z<87.4)assert.fail('overlap with the case')
+  }
+  brothStand(hull,paint)
+  wardWindows(hull,paint,1,84)
+  canopy(hull,-4,4,112,3,true)
+  for(const b of [hull,paint]){
+    assert.equal(b.p.length,b.c.length)
+    assert.equal(b.uv.length,b.p.length*2/3)
+    assert.ok(b.ix.every(i=>i<b.p.length/3))
+    assert.ok(b.p.every(Number.isFinite)&&b.uv.every(Number.isFinite))
+  }
+  assert.ok(paint.uv.every(a=>a>0&&a<1))
+})

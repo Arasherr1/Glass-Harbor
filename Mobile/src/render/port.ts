@@ -4,6 +4,8 @@ import {base, blocks, floor, width, sites, echoes, caches, annexes, aisle} from 
 import type {Block, SiteKey, Annex, Ending} from '../sim/layout.ts'
 import { Batch, metal, iron, black, brass, linen, gold, ice, pink, white, red, mint, random, canvas, texture } from './kit.ts'
 import {neonAtlas,emblemAtlas,highRise,sign,emblem} from './graphics.ts'
+import {label} from './labels.ts'
+import {brothStand,canopy,triage,wardWindows} from './fittings.ts'
 
 const side=Math.PI/2,redPaint='#ae3832',rust='#89422d',dark='#0b1520'
 const beams='#53616e', slate='#203143'
@@ -169,7 +171,7 @@ export class Port{
     this.news.add(this.group(fixture),banners.mesh(new T.MeshBasicMaterial({map:this.bulletin})))
     this.news.visible=false;scene.add(this.news)
     const supply=new Section()
-    sealed(supply.hull,2.4,1.15,87)
+    sealed(supply.hull,2.4,1.21,87)
     this.box=this.group(supply);scene.add(this.box)
     const leak=new Section()
     for(let i=0;i<14;i++){
@@ -354,6 +356,7 @@ function banner(b:Batch,x:number,y:number,z:number,w:number,h:number,color:strin
 }
 function lantern(s:Section){
   const b=s.hull
+  brothStand(b,s.letters)
   bridge(b,15.9,8.3)
   b.wire([-7,5.3,5],[6.8,6.11,8.8],1.4,.033,black)
   b.wire([-7,5.1,5],[6.8,6.04,8.8],1.72,.013,black,18)
@@ -524,13 +527,26 @@ function prop(s:Section,o:Block){
       b.box(x,mid+j*(h/2-.18),z,w-.32,.04,d-.04,black)
       b.box(x+j*(w*.25),mid,z,.056,h+.012,d+.012,black)
       b.box(x,mid+.03,z+j*(d/2-.012),w*.36,h*.31,.052,black)
-      for(let k=-1;k<=1;k++)b.box(x+k*.065,mid+.03,z+j*(d/2+.019),.035,.15,.02,brass,0,-.39)
+      const cargo=kind==='planter'?'seed':z>=74&&z<96||x< -13&&z>48?'cold':'freight'
+      const idWidth=Math.min(w*.35,h*.58)
+      label(s.letters,cargo,x,mid+.03,z+j*(d/2+.02),idWidth,idWidth*.5,j>0?Math.PI:0)
+      b.box(x+j*w*.25,mid+h*.37,face-.014,.116,.072,.027,brass)
+      b.box(x+j*w*.25,mid-h*.36,face-.014,.116,.046,.027,metal)
+      if(w>1.5){
+        b.box(x+j*(w/2-.08),mid,face-.014,.083,h*.34,.037,cargo==='cold'?mint:brass)
+        b.box(x+j*(w/2-.08),mid+h*.264,face-.014,.081,h*.048,.037,black)
+      }
     }
     b.box(x-w*.27,mid+h*.27,face,.18,.043,.017,gold)
+    if(kind==='crate'&&d>=1.2)for(const j of [-1,1]){
+      const width=Math.min(h*.83,d*.67)
+      b.box(x+j*(w/2-.004),mid,z,.041,width*.5,width,iron)
+      label(s.letters,z>70&&z<95?'cold':'freight',x+j*(w/2+.02),mid,z,width*.9,width*.44,j*side)
+    }
     if(kind==='planter')plants(b,x,y+h,z,w,d)
   }else if(kind==='counter'){
     b.box(x,mid,z,w-.06,h-.12,d-.035,z<15?'#863b28':beams)
-    b.box(x,y+h-.036,z,w,.08,d,z<16?brass:linen)
+    b.box(x,y+h-.036,z,w,.08,d,z<16?brass:'#869797')
     b.box(x,mid,z,w-.031,h*.13,d+.015,iron)
     b.box(x,y+h-.17,z,w-.011,.028,d+.012,z<16?gold:mint)
     for(let j=face+.35;j<z+d/2;j+=.62)b.box(x,mid,j,w-.023,h-.15,.065,iron)
@@ -551,12 +567,18 @@ function prop(s:Section,o:Block){
     if(z===66.28)emblem(s.badges,3,x,y+2.19,z,.93)
   }else if(kind==='bay'){
     const curtain=z>80&&z<90
-    const main=curtain?'#48767b':z<100?'#638284':metal
+    const main=curtain?'#398581':z<100?'#638284':metal
     b.box(x,mid,z,w-.1,h,d-.05,main)
     const n=Math.ceil(Math.max(w,d)/(curtain?.22:.52))
     for(let i=0;i<n;i++){
       const f=(i+.5)/n-.5
-      b.box(x+(w>d?f*w:0),mid,z+(w>d?0:f*d),w>d?.053:w,h,d>w?.053:d,curtain?'#36535c':iron)
+      const drop=curtain?.046*(1+Math.cos(i*1.71)):0
+      b.box(x+(w>d?f*w:0),mid+drop,z+(w>d?0:f*d),w>d?.076:w,h-drop*2,d>w?.076:d,curtain?i%2?'#30636c':'#448280':iron)
+    }
+    if(curtain){
+      b.box(x,mid*.37,z,w+.014,.115,d+.014,'#c1c7ac')
+      b.box(x,mid*.52,z,w+.014,.039,d+.014,'#de8349')
+      b.box(x,h+.038,z,w+.019,.076,d+.016,beams)
     }
     for(const f of [-1,1])b.box(x,mid+f*h*.431,z,w+.012,.11,d+.025,iron)
     b.box(x,mid+h*.32,z,w+.012,.048,d+.025,z<100?mint:gold)
@@ -571,7 +593,13 @@ function prop(s:Section,o:Block){
       for(const j of [-1,1]){
         b.box(x+j*w/2,h-.25,zz,.13,.047,3.5,k%2?pink:ice)
         b.box(x+j*w/2,.17,zz,.13,.095,3.1,ice)
-        sign(s.letters,pick([8,9,11,12]),x+j*(w/2+.018),2.22,zz+1.01,1.74,.53,j*side)
+        // A facing sign should describe this walk, not point to the roof.
+        const xx=x+j*(w/2+.031)
+        label(s.letters,j<0?(k%2?'ferry':'tide'):k%2?'freight':'broth',xx,2.21,zz+1.01,1.55,.76,j*side)
+        for(const q of [1.01,1.31,1.61]){
+          b.box(xx+j*.038,q,zz-.87,.076,.111,1.31,iron)
+          for(const t of [-1,1])b.box(xx+j*.043,q,zz-.87+t*.47,.092,.127,.066,k%2?brass:metal)
+        }
       }
       b.box(x,h+.13,zz,w+.24,.28,4.09,iron)
       if(k%2===0)b.box(x,h+1.33,zz,3.55,2.2,4.13,c)
@@ -649,6 +677,7 @@ function market(s:Section){
 
 function clinic(s:Section){
   const b=s.hull
+  triage(b,s.letters)
   b.box(0,6.9,85,15,.34,22.23,slate)
   b.box(0,5.32,74.85,14,2.69,1.1,metal)
   sign(s.letters,3,0,5.22,74.18,5.95,1.39)
@@ -664,6 +693,7 @@ function clinic(s:Section){
       b.box(j*6.64,3.1,z,.24,6.2,.37,slate)
       b.box(j*6.58,2.42,z+1.93,.22,1.46,2.94,iron)
       b.box(j*6.46,2.42,z+1.93,.06,1.11,2.46,'#2f6376')
+      wardWindows(b,s.letters,j,z)
       b.box(j*6.56,5.14,z+1.94,.19,1.24,3.14,slate)
       b.box(j*6.49,5.6,z+1.95,.13,.16,2.91,white)
       b.box(j*6.45,.26,z+1.91,.11,.082,2.36,mint)
@@ -702,6 +732,10 @@ function garden(s:Section){
       if(z>99&&z<123&&!(j>0&&Math.abs(z-111.5)<5)){
         b.box(x+j*.55,y+.25,z,1.08,.47,4.52,metal)
         plants(b,x+j*.53,y+.56,z,1.12,4.51)
+        if(j<0||z===104||z===122){
+          canopy(b,x+j*.84,y+.49,z+.91,2.63+(z%5)*.23,z%4===0)
+          b.glow(x+j*.59,y+1.23,z+.91,2.5,'#67ffad',.29)
+        }
       }
       if(z>98)b.wire([j*width(z-6),base(z-6)+4.73,z-6],[x,y+4.68,z],.56,.025,iron)
     }
@@ -812,8 +846,7 @@ function outpost(s:Section,a:Annex){
       for(const j of [inner+dir*.85,outer-dir*.85]){
         const h=rnd()*1.08+2.25
         if(Math.abs(z-a.entry)<3||Math.abs(z-a.entry)<5&&j<20)continue
-        b.post(j,y+h*.5,z,.113,h,'#5c4637')
-        for(let i=0;i<7;i++)b.ball(j+(rnd()-.5)*2,y+h+rnd(),z+(rnd()-.5)*2,1+rnd(),1+rnd(),1+rnd(),pick(['#12585d','#0d775f','#8a2e51','#b72a59']))
+        canopy(b,j,y,z,h,(z+j)%4<1.84)
       }
     }
   }
