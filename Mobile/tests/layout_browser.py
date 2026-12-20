@@ -30,12 +30,16 @@ METRICS = """() => Object.fromEntries(
 )"""
 
 
-def check(controls, width, height, safe, left, size="regular"):
+def check(controls, width, height, safe, left, size="regular", deck="play"):
     t, r, b, l = safe
     expected = {"regular": (112, 64), "compact": (100, 60), "large": (128, 72)}
-    assert (controls["move"]["width"], controls["fire"]["width"]) == expected[size]
+    assert controls["move"]["width"] == expected[size][0]
     assert (controls["move"]["left"] > width / 2) == left
-    assert (controls["fire"]["left"] < width / 2) == left
+    if deck == "play":
+        assert controls["fire"]["width"] == expected[size][1]
+    anchor = {"play": "fire", "weapons": "rattle", "ammo": "shock", "scan": "blind", "lull": "lullaby"}
+    assert (controls[anchor[deck]]["left"] < width / 2) == left
+    assert "look" in controls and "sprint" in controls and "crouch" in controls
     for name, box in controls.items():
         assert box["hit"], (name, box)
         assert min(box["width"], box["height"]) >= 47.99, (name, box)
