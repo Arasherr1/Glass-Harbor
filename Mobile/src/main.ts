@@ -275,7 +275,7 @@ function storyAction(id:string){
     game.revive()
   }else if(id==='roam'){
     game.scene=null
-    Object.assign(game.s,{x:.5,z:5,yaw:0,pitch:0})
+    game.arrive(.5,5)
     game.reset(game.s)
     game.note('Rook','Back where I started. Different city.',3)
     game.savePoint()

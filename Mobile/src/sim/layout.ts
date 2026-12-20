@@ -174,11 +174,14 @@ export function coverHeight(x:number,z:number,r=.32){
   for(const o of nearbyBlocks(z,r))if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)h=Math.max(h,o.h)
   return h
 }
-// Restore a jump at the top of its support. A Spring jump can reach a 2.6 m
-// stack, but cannot reach the 2.8 m walls. Keep the original margin on old saves.
-export function canResume(x:number,z:number,s:Barrier,spring:boolean){
+// Unannotated v1 positions are measured from the deck. Jumping from one
+// crate onto a higher surface can beat the height of a jump from the deck.
+export const deckReach=(spring:boolean)=>spring?2.6:1.65
+export function canResume(x:number,z:number,s:Barrier,spring:boolean,supportY?:number){
   const support=coverHeight(x,z)
-  return support<=(spring?2.6:1.65)&&!blocked(x,z,s,.28,support)
+  if(supportY!==undefined&&supportY!==support)return false
+  if(support>deckReach(spring)&&supportY!==support)return false
+  return !blocked(x,z,s,.28,support)
 }
 export function clearLine(a:Point,b:Point,eye=1.56,target=1.9){
   const dx=b.x-a.x,dz=b.z-a.z

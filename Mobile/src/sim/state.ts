@@ -42,7 +42,7 @@ export function fresh(){
     ]
   }
 }
-export type State=ReturnType<typeof fresh>
+export type State=ReturnType<typeof fresh>&{supportY?:number}
 export const copy=(s:State):State=>JSON.parse(JSON.stringify(s))
 export const sync=(s:State)=>clamp(Number(s.truth)+Number(s.saints)+Number(s.trust)+
   Math.floor((s.echoes.length+2)/3)+s.sideSync-s.bypasses,0,5)
@@ -96,7 +96,7 @@ export function validState(v:unknown):v is State{
   if(!Number.isInteger(s.jacket)||s.jacket< -1||s.jacket>2)return false
   if(!Array.isArray(s.deviceTimes)||s.deviceTimes.length!==devices.length||
     !s.deviceTimes.every(n=>finite(n)&&(n===-1||n>=0&&n<=30)))return false
-  if(!canResume(s.x,s.z,s,s.aug[1]>0))return false
+  if(!canResume(s.x,s.z,s,s.aug[1]>0,s.supportY))return false
   return Array.isArray(s.drones)&&s.drones.length>0&&s.drones.length<=48&&s.drones.every(d=>d&&units.includes(d.kind)&&
     typeof d.ally==='boolean'&&finite(d.anchor?.x)&&finite(d.anchor?.z)&&numeric.every(k=>finite(d[k]))&&
     Math.abs(d.x)<45&&d.z>=-6&&d.z<160&&Number.isInteger(d.id)&&d.id>=1&&d.id<=43&&

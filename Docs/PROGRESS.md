@@ -20,7 +20,9 @@
 
 **Sound.** Only a running, enabled audio context can schedule sound. Interruptions clear short-lived voices. A closed context rebuilds on a gesture. Warning tones pan toward charging enemies and simultaneous alerts share a cue. Shelter filters rain and footsteps change on steel. Three unit tests passed. Both browser engines reused one graph over five restores and rebuilt sound after an explicit close while keeping the original WebGL context.
 
-**Next.** Confirm stacked landings, compare district details, then test the full campaign and release. Hardware acceptance is pending.
+**Chained jumps.** Starting a second jump from a crate can reach surfaces above the initial deck limit. Four reproduced landing heights (2.8, 2.9, 3.1 and 3.9 m) now survive during movement, save, restore, retry and lift travel. A v1 state can include optional `supportY` only for a higher support. The height must match the map. Unannotated saves retain their original checks. All 31 targeted save, campaign and navigation tests passed.
+
+**Next.** Compare district details and test the full campaign and release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

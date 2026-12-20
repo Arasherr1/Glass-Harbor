@@ -111,3 +111,34 @@ test('A failed IDB write preserves synchronous progress and late completions can
   assert.equal(vault.slots[0].state.time,2)
   assert.equal(JSON.parse(data.get(SLOT)).state.time,2)
 })
+
+test('Chained jumps from cargo restore above the original jump height without permitting arbitrary air saves',()=>{
+  for(const [x,z,yaw,run,height] of [
+    [1.12,42,-1.57,false,3.9],[3.55,51,1.57,false,3.1],
+    [1.3,80.7,-1.57,false,2.8],[-4.6,8,0,true,2.9]
+  ]){
+    const g=new Game({...fresh(),path:0,job:true,lifted:true,intel:'hack',x,z,yaw,aug:[0,1,0]})
+    assert.ok(validState(g.s))
+    g.immunity=8
+    for(let i=0;i<58;i++){
+      if(i===0||i===12)g.jump()
+      g.tick(1/30,{...emptyInput(),forward:i<31?1:0,run})
+      assert.ok(validState(g.s),'invalid at frame '+i)
+    }
+    assert.equal(g.air,height)
+    assert.equal(g.s.supportY,height)
+    g.savePoint()
+    const copy=restore(parseSlot(JSON.parse(JSON.stringify(snapshot(g)))),g.opts)
+    assert.deepEqual(copy.s,g.s)
+    copy.revive()
+    assert.equal(copy.air,height)
+    for(const bad of [{supportY:height+.01},{supportY:undefined},{x:48},{z:160}]){
+      assert.equal(validState({...copy.s,...bad}),false)
+    }
+    copy.say('travel');copy.decide('row')
+    assert.equal(copy.air,0)
+    assert.equal(copy.s.supportY,undefined)
+    assert.ok(validState(copy.s))
+    assert.ok(validState(copy.checkpoint))
+  }
+})

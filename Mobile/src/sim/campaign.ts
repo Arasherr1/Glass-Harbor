@@ -238,7 +238,7 @@ export function decide(g:Game,answer:string){
       s.debriefed=true;break
     case 'lift':
       s.lifted=true;g.sound('wash')
-      s.x=1.05;s.z=30.45;s.yaw=.05;s.pitch=0;g.travelTime=1.15
+      g.arrive(1.05,30.45,.05);g.travelTime=1.15
       g.note('Varga','Your lease is overdue, Rook. Bring the case to Meridian Dock and we’ll settle it.',5.6)
       break
     case 'brine':case 'card':case 'tap':
@@ -372,7 +372,8 @@ export function decide(g:Game,answer:string){
     case 'travel':{
       const stops={row:[1.25,10],market:[-1,65],garden:[.1,113],dock:[0,131.5]}
       if(!(answer in stops)||(['garden','dock'].includes(answer)&&!s.cargo)||answer==='dock'&&!s.contact)return
-      ;[s.x,s.z]=stops[answer as keyof typeof stops];s.yaw=0;s.pitch=0;g.travelTime=.92;g.immunity=4
+      const [x,z]=stops[answer as keyof typeof stops]
+      g.arrive(x,z);g.travelTime=.92;g.immunity=4
       g.note('Freight line',district(s.z),2)
       break
     }

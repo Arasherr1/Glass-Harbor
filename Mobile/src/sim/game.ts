@@ -1,4 +1,4 @@
-import {angle,bearing,blocked,clamp,clearLine,coverHeight,dist,floor,sites,path,nextTurn,lastZ} from './layout.ts'
+import {angle,bearing,blocked,clamp,clearLine,coverHeight,deckReach,dist,floor,sites,path,nextTurn,lastZ} from './layout.ts'
 import type {Point,SiteKey} from './layout.ts'
 import {activate,aimSignal,devices,machines} from './devices.ts'
 import {exchange,isContact} from './contacts.ts'
@@ -319,6 +319,14 @@ export class Game{
     if(this.scene||this.jumps>=(this.s.aug[1]>0?2:1))return
     this.vertical=6.95;this.jumps++;this.slide=0;this.sound('jump')
   }
+  arrive(x:number,z:number,yaw=0){
+    const s=this.s
+    s.x=x;s.z=z;s.yaw=yaw;s.pitch=0
+    this.air=coverHeight(x,z)
+    this.vertical=this.jumps=this.slide=0
+    this.routeDelay=0;this.turnPoint=null;this.routeFrom=null
+    delete s.supportY
+  }
   private move(dt:number,input:Input){
     const s=this.s
     if(input.run&&input.quiet&&!this.crouch&&this.air<.1)this.slide=s.aug[1]>=2?.75:.48
@@ -334,6 +342,10 @@ export class Game{
     if(!blocked(x,s.z,s,.32,this.air))s.x=x
     if(!blocked(s.x,z,s,.32,this.air))s.z=z
     const ground=coverHeight(s.x,s.z)
+    // Only a chained jump needs this extra v1 field. Never trust a height
+    // from disk for placement. Restore derives the deck from the collision map.
+    if(ground>deckReach(s.aug[1]>0))s.supportY=ground
+    else if(s.supportY!==undefined)delete s.supportY
     if(this.air<=ground){
       if(this.vertical< -5)this.sound('step')
       this.air=ground;this.jumps=0;this.vertical=0
