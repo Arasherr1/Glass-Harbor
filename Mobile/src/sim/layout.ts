@@ -74,7 +74,7 @@ export function annex(x:number,z:number){
   return annexes.find(a=>a.side*x>width(z)-.001 && z>=a.min && z<=a.max)
 }
 export function floor(x:number,z:number) {
-  if(x>3.4&&z>=96&&z<=126) return 3.2+3.2*clamp((x-3.4)/9.6,0,1)
+  if(x>3.4&&z>=96&&z<=126&&x>width(z)) return 3.2+3.2*clamp((x-3.4)/9.6,0,1)
   if(x< -3.25&&x> -6.71&&z>36&&z<61) return -.58*clamp(Math.min(z-36,61-z)/3,0,1)
   return base(z)
 }
@@ -141,6 +141,11 @@ for(const [x,z,w,d] of [[-21.8,58,.42,8],[-21.8,77,.42,9],[-27.8,72.45,5,.39],
 }
 for(const k of panels) add('sign',sites[k].x,sites[k].z,.97,.56,1.4)
 
+// Index static scenery once. Pad both sides for bodies crossing row edges.
+const rows=Array.from({length:41},(_,i)=>blocks.filter(b=>Math.abs(b.z-(i*4-2))<=b.d/2+2.5))
+const nearbyBlocks=(z:number,r:number)=>r>.5?blocks:rows[Math.floor(z/4)+1]??blocks
+const floodable=(x:number,z:number)=>x< -3.22&&x> -7&&z>37.4&&z<59.8
+
 export type Barrier={job:boolean;cargo:boolean;high:boolean;ending:Ending|null;lifted?:boolean;intel?:string;contact?:string;complete?:boolean}
 export function lastZ(s:Barrier){
   return !s.job||s.lifted===false ? 28.7 : !s.intel && !s.cargo ? 73.45 : !s.cargo?95.6 :
@@ -158,15 +163,15 @@ export function aboard(x:number,z:number,r=.32){
 }
 export function blocked(x:number,z:number,s:Barrier,r=.32,above=0){
   if(z>lastZ(s)||!aboard(x,z,r))return true
-  if(s.high && x< -3.22 && x> -7 && z>37.4 && z<59.8) return true
-  for(const o of blocks){
+  if(s.high&&floodable(x,z))return true
+  for(const o of nearbyBlocks(z,r)){
     if(above<o.h&&Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)return true
   }
   return false
 }
 export function coverHeight(x:number,z:number,r=.32){
   let h=0
-  for(const o of blocks)if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)h=Math.max(h,o.h)
+  for(const o of nearbyBlocks(z,r))if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)h=Math.max(h,o.h)
   return h
 }
 // Restore a jump at the top of its support. A Spring jump can reach a 2.6 m
@@ -178,6 +183,17 @@ export function canResume(x:number,z:number,s:Barrier,spring:boolean){
 export function clearLine(a:Point,b:Point,eye=1.56,target=1.9){
   const dx=b.x-a.x,dz=b.z-a.z
   const y0=floor(a.x,a.z)+eye,y1=floor(b.x,b.z)+target
+  // A ray with both ends above ground can still intersect a convex
+  // deck crest. Test the same breakpoints used by the rendered ramps.
+  if((a.z-106)*(b.z-106)<0){
+    const t=(106-a.z)/dz
+    if(Math.abs(a.x+t*dx)<=width(106)&&y0+(y1-y0)*t<base(106))return false
+  }
+  const roof=annexes[2]
+  if((a.x-roof.inner)*(b.x-roof.inner)<0){
+    const t=(roof.inner-a.x)/dx,z=a.z+t*dz
+    if(z>=roof.min&&z<=roof.max&&y0+(y1-y0)*t<roof.y)return false
+  }
   // Ward Nine is a walled hospital. Its only open wall segment is the
   // entrance on the footbridge. Other decks have open railings.
   const ward=annexes[1]
@@ -234,33 +250,37 @@ const pointOf=(id:number)=>({x:(id%stride-82)*.5,z:(Math.floor(id/stride)-10)*.5
 const grid=new Int8Array(stride*325)
 const reach=new Int32Array(grid.length)
 const queue=new Int32Array(grid.length)
-let revision=''
-export function path(from:Point,to:Point,s:Barrier){
-  const key=String(lastZ(s))+s.high
-  if(key!==revision){
-    grid.fill(0)
+const steps=[1,-1,stride,-stride,stride+1,stride-1,1-stride,-1-stride]
+let mapped=false
+export function path(from:Point,to:Point,s:Barrier,budget=grid.length){
+  // Ordinary and floodable cells share one immutable grid. A gate change
+  // or tide transition only changes the allowed range and cell mask.
+  if(!mapped){
+    const all={job:true,cargo:true,ending:'deliver' as const,high:false}
     for(let i=0;i<grid.length;i++){
       const {x,z}=pointOf(i)
-      if(!blocked(x,z,s,.37))grid[i]=1
+      if(!blocked(x,z,all,.37))grid[i]=floodable(x,z)?2:1
     }
-    revision=key
+    mapped=true
   }
+  const limit=(Math.floor(lastZ(s)*2+10)+1)*stride
+  const allowed=s.high?1:3
   reach.fill(-1)
   const start=code(from.x,from.z)
   let head=0,tail=0,closest=start,best=Infinity
   queue[tail++]=start
   reach[start]=start
-  while(head<tail){
-    const id=queue[head++],p=pointOf(id)
-    const d=(p.x-to.x)**2+(p.z-to.z)**2
+  while(head<tail&&head<budget){
+    const id=queue[head++]
+    const d=((id%stride-82)*.5-to.x)**2+((Math.floor(id/stride)-10)*.5-to.z)**2
     if(d<best){best=d;closest=id}
     if(d<1.05)break
-    for(const step of [1,-1,stride,-stride,stride+1,stride-1,1-stride,-1-stride]){
+    for(const step of steps){
       const n=id+step
-      if(reach[n]!==-1||!grid[n])continue
+      if(n>=limit||reach[n]!==-1||!(grid[n]&allowed))continue
       if(Math.abs(step)>1&&Math.abs(step)!==stride&&id!==start){
         const row=step>0?stride:-stride
-        if(!grid[id+row]||!grid[n-row])continue
+        if(!(grid[id+row]&allowed)||!(grid[n-row]&allowed))continue
       }
       reach[n]=id
       queue[tail++]=n

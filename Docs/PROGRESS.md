@@ -6,7 +6,9 @@
 
 **Save safety.** Reproduced a Spring landing that rejected the next save and a damaged browser copy that hid an intact IndexedDB run. Recovery now ranks complete revisions before partial data, preserves failed records, tracks durable writes separately from in-memory progress and accepts reachable cargo tops. Seven additional tests pass. The v1 keys and backup format remain unchanged.
 
-**Next.** Test browser recovery, correct Garden Span sightlines and navigation, then verify touch, art and performance before release. Hardware acceptance is pending.
+**Encounters.** Garden Span blocks low shots through its ramp. Guards that lose a direct route now take a short detour around cover. The navigation grid reuses static terrain, with gates and tide evaluated for each route. All 49 mobile tests pass, including the six new encounter and sightline cases.
+
+**Next.** Test browser recovery, verify touch and revise the HUD, then compare the district and performance before release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
