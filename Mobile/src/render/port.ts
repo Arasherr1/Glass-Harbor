@@ -10,6 +10,59 @@ const beams='#53616e', slate='#203143'
 const rnd=random(16)
 const pick=<T>(list:T[])=>list[Math.floor(rnd()*list.length)]
 
+// A pool for every signal and one for the caches. Each type submits one
+// instanced solid and one light batch, independent of the number left.
+export class PickupBatch{
+  items:{key:SiteKey;x:number;y:number;z:number}[]
+  mesh:T.InstancedMesh
+  lights:T.Points
+  local=new T.Object3D()
+  position=new T.Vector3()
+  offsets:number[]
+  constructor(scene:T.Scene,keys:readonly SiteKey[],source:Batch,geometry:T.ShaderMaterial,halo:T.ShaderMaterial){
+    this.items=keys.map(key=>{
+      const {x,z}=sites[key]
+      return {key,x,y:floor(x,z),z}
+    })
+    this.mesh=new T.InstancedMesh(source.mesh(geometry).geometry,geometry,keys.length)
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.mesh.frustumCulled=false
+    this.offsets=source.glows
+    const lamps=new Batch()
+    for(let i=0;i<keys.length;i++){
+      lamps.glows.push(...source.glows);lamps.glowColors.push(...source.glowColors);lamps.radius.push(...source.radius)
+    }
+    this.lights=lamps.halos(halo)
+    this.lights.frustumCulled=false
+    scene.add(this.mesh,this.lights)
+  }
+  place(taken:SiteKey[],viewer:{x:number;z:number;yaw:number},rotation=0){
+    const {mesh,local,lights,position:p}=this
+    const positions=lights.geometry.getAttribute('position')
+    const sn=Math.sin(viewer.yaw),cs=Math.cos(viewer.yaw)
+    let n=0,m=0
+    local.rotation.y=rotation
+    for(const {key,x,y,z} of this.items){
+      if(taken.includes(key))continue
+      const dx=x-viewer.x,dz=z-viewer.z
+      if(dx*sn+dz*cs< -2||dx*dx+dz*dz>10000)continue
+      local.position.set(x,y,-z)
+      local.updateMatrix()
+      mesh.setMatrixAt(n++,local.matrix)
+      for(let i=0;i<this.offsets.length;i+=3){
+        p.fromArray(this.offsets,i).applyMatrix4(local.matrix)
+        positions.setXYZ(m++,p.x,p.y,p.z)
+      }
+    }
+    mesh.visible=lights.visible=n!==0
+    mesh.count=n;lights.geometry.setDrawRange(0,m)
+    if(n){
+      mesh.instanceMatrix.needsUpdate=true
+      positions.needsUpdate=true
+    }
+  }
+}
+
 class Section {
   hull=new Batch()
   letters=new Batch()
@@ -21,8 +74,8 @@ export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
   flood:T.Group
-  signals=new Map<SiteKey,T.Group>()
-  chests=new Map<SiteKey,T.Group>()
+  signals:PickupBatch
+  chests:PickupBatch
   hazard=new T.Group()
   hand=new T.Group()
   box:T.Group
@@ -50,7 +103,7 @@ export class Port{
     c.restore();this.bulletin.needsUpdate=true
   }
   geometry:T.ShaderMaterial
-  plates=new T.MeshBasicMaterial({vertexColors:true,map:neonAtlas(),side:T.DoubleSide})
+  plates=new T.MeshBasicMaterial({vertexColors:true,map:neonAtlas()})
   insignia=new T.MeshBasicMaterial({vertexColors:true,map:emblemAtlas(),alphaTest:.4,side:T.DoubleSide})
   glass=new T.MeshBasicMaterial({vertexColors:true,map:highRise()})
   halo:T.ShaderMaterial
@@ -110,9 +163,10 @@ export class Port{
     for(const [y,z] of [[3.82,15.61],[3.3,62.53],[7.66,137.19]]){
       fixture.hull.box(0,y,z+.078,5.37,1.06,.13,iron)
       for(const x of [-2.52,2.52])fixture.hull.post(x,y+1.14,z+.069,.021,1.47,metal)
-      banners.panel(0,y,z,5.24,.98,0)
+      banners.lettering(0,y,z,5.24,.98,0)
+      banners.lettering(0,y,z+.156,5.24,.98,Math.PI)
     }
-    this.news.add(this.group(fixture),banners.mesh(new T.MeshBasicMaterial({map:this.bulletin,side:T.DoubleSide})))
+    this.news.add(this.group(fixture),banners.mesh(new T.MeshBasicMaterial({map:this.bulletin})))
     this.news.visible=false;scene.add(this.news)
     const supply=new Section()
     sealed(supply.hull,2.4,1.15,87)
@@ -128,30 +182,20 @@ export class Port{
     dial.hull.box(0,.85,0,.092,1.81,.062,red)
     dial.hull.glow(0,1.75,0,.54,'#ff6560')
     this.hand=this.group(dial);this.hand.position.set(-9.61,9.79,-30.17);scene.add(this.hand)
-    for(const key of caches){
-      const {x,z}=sites[key],supply=new Section()
-      sealed(supply.hull,0,.2,0)
-      supply.hull.glow(0,.44,0,1.7,'#ff8f25')
-      const grp=this.group(supply)
-      grp.position.set(x,floor(x,z),-z);grp.scale.set(.69,.8,.67)
-      scene.add(grp);this.chests.set(key,grp)
+    const crate=new Batch()
+    sealed(crate,0,.2,0)
+    crate.glow(0,.44,0,1.7,'#ff8f25')
+    this.chests=new PickupBatch(scene,caches,crate,this.geometry,halo)
+    this.chests.local.scale.set(.69,.8,.67)
+    const echo=new Batch()
+    echo.post(0,.14,0,.29,.28,metal)
+    echo.post(0,.29,0,.21,.04,'!#987eff')
+    for(let i=0;i<9;i++){
+      const h=.09+.39*Math.sin(i*7)**2
+      echo.box((i-4)*.053,.86,0,.03,h,.04,'!#dfbbff')
     }
-    for(const key of echoes){
-      const {x,z}=sites[key]
-      const echo=new Section()
-      const b=echo.hull
-      b.post(0,.14,0,.29,.28,metal)
-      b.post(0,.29,0,.21,.04,'!#987eff')
-      for(let i=0;i<9;i++){
-        const h=.09+.39*Math.sin(i*7)**2
-        b.box((i-4)*.053,.86,0,.03,h,.04,'!#dfbbff')
-      }
-      b.glow(0,.81,0,1.9,'#ad69ff',.89)
-      const g=this.group(echo)
-      g.position.set(x,floor(x,z),-z)
-      scene.add(g)
-      this.signals.set(key,g)
-    }
+    echo.glow(0,.81,0,1.9,'#ad69ff',.89)
+    this.signals=new PickupBatch(scene,echoes,echo,this.geometry,halo)
   }
 }
 
@@ -704,17 +748,29 @@ function dock(s:Section){
 function outpost(s:Section,a:Annex){
   const b=s.hull,dir=a.side,y=a.y,join=dir*width(a.entry),inner=dir*a.inner,outer=dir*a.outer
   const start=base(a.entry),w=a.outer-a.inner,x=(inner+outer)*.5
-  const accent=a.id==='yard'?gold:a.id==='ward'?mint:pink
+  const accent=a.id==='yard'?gold:a.id==='ward'?mint:'!#f575a7'
   const tint=a.id==='yard'?'#ffa545':a.id==='ward'?'#00ff9c':'#fe4194'
   const plate=a.id==='yard'?16:a.id==='ward'?18:20
   const rim=(x1:number,z1:number,x2:number,z2:number)=>{
     const n=Math.ceil(Math.hypot(x1-x2,z1-z2)/3.6)
     for(let i=0;i<=n;i++)rail(b,x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n)
-    for(const k of [.19,.85])b.span([x1,y+k,z1],[x2,y+k,z2],.05,k<.6?beams:accent,true)
+    for(const k of [.19,.85])b.span([x1,y+k,z1],[x2,y+k,z2],.05,k<.6?beams:iron,true)
+    for(let i=0;i<n;i++){
+      const u=(i+.16)/n,v=(i+.84)/n
+      b.span([x1+(x2-x1)*u,y+.907,z1+(z2-z1)*u],[x1+(x2-x1)*v,y+.907,z1+(z2-z1)*v],.013,accent,true)
+    }
   }
   for(const f of [-1,1]){
     const z=a.entry+f*aisle
-    for(const h of [.21,.93])b.span([join,start+h,z],[inner,y+h,z],.049,h<.4?metal:accent,true)
+    for(const h of [.21,.93])b.span([join,start+h,z],[inner,y+h,z],.049,metal,true)
+    for(let i=0;i<5;i++){
+      const u=(i+.07)/5,v=(i+.93)/5
+      b.span([join+(inner-join)*u,start+(y-start)*u+.993,z],
+        [join+(inner-join)*v,start+(y-start)*v+.993,z],.018,accent,true)
+      const xx=join+(inner-join)*(i+.5)/5,yy=start+(y-start)*(i+.5)/5
+      b.box(xx,yy+.214,z,.17,.13,.134,iron)
+      b.box(xx,yy+.216,z,.084,.059,.144,gold)
+    }
     for(let i=0;i<=5;i++)rail(b,join+(inner-join)*i/5,start+(y-start)*i/5,z)
     b.span([join,start-.17,z],[inner,y-.17,z],.17,black,true)
     b.box(join+dir*.27,start+1.89,z,.21,3.8,.22,metal)
@@ -724,6 +780,7 @@ function outpost(s:Section,a:Annex){
   const signAt=(n:number,xx:number,yy:number,zz:number,d:number)=>{
     b.box(xx+dir*.079,yy,zz,d+.1,1.32,.16,black,dir*side)
     sign(s.letters,n,xx-dir*.018,yy,zz,d,1.18,dir*side)
+    sign(s.letters,n,xx+dir*.176,yy,zz,d,1.18,dir*side)
     b.glow(xx-dir*.15,yy,zz,3.4,tint,.36)
   }
   signAt(plate,join+.14*dir,start+3.43,a.entry,4.6)

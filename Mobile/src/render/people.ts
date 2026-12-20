@@ -1,24 +1,16 @@
 import * as T from 'three'
-import {Batch,black,iron,ice,brass,metal,red,random} from './kit.ts'
-import {dist,floor,bearing,blocked} from '../sim/layout.ts'
+import {Batch,black,iron,ice,brass,metal,red} from './kit.ts'
+import {Crowd} from './crowd.ts'
+import {dist,floor,clamp} from '../sim/layout.ts'
 import {airborne} from '../sim/state.ts'
 import {awake} from '../sim/encounters.ts'
 import type {Game} from '../sim/game.ts'
 import type {Point} from '../sim/layout.ts'
 
 const steel='#496078', ivory='#dfdfc4', charcoal='#192638'
-const jacket=['#cb4653','#c39236','#6e9ab1','#53afa2','#ab657c','#c65329','#80a4d9','#9bab87']
-const cast=[
-  [2.6,6.4,3.1],[-1.85,11,8.2],[2.96,18.3,4.4],[-.97,15.1,6.7],[1.48,19.6,4.1],[-4.66,3,2.8],
-  [3,25.7,2.3],[-2.1,24.5,2.2],[-3.25,10.5,1.4],[5.23,18.6,.8],[-5.76,25,1.8],[1.15,7.25,3.7],
-  [-5.78,30.8,2.4],[3.89,31,2.8],[.24,33.9,2.1],[1.8,39.1,1.35],[3.33,44.1,3.2],
-  [1.42,47.4,2.25],[4.17,47.2,2],[2.43,55,3.15],[3.88,57,3.82],[1.57,61.3,2],[4.46,64,1.6],
-  [-1.62,63.9,2.18],[-5.5,64,1.7],[2.17,68,3.54],[3.75,71.7,1.5],[-5.35,70.6,1.6],
-  [-15.4,22.55,4.42],[-34.8,13.58,1.81],[-25.4,28,3.3],[-32.3,16,2.2],
-  [-18,57,2.43],[-25,77,2.1],[-3.37,91.5,2],[13.94,112,3.2],[20.1,115.3,2.6],[31,101,1.54],
-  [-4.7,136.8,1.2],[5.4,135.9,1.55]
-]
 const tmp=new T.Object3D(),local=new T.Object3D(),matrix=new T.Matrix4()
+const beamFrom=new T.Vector3(),beamTo=new T.Vector3()
+const colors=new Map<string,T.Color>()
 const simple=new T.MeshBasicMaterial({vertexColors:true})
 const shade=new T.MeshBasicMaterial({color:0x010408,transparent:true,opacity:.46,depthWrite:false})
 class Pool{
@@ -26,25 +18,36 @@ class Pool{
   constructor(scene:T.Scene,source:Batch|T.BufferGeometry,material:T.Material=simple,n=64){
     const geom=source instanceof Batch?source.mesh(simple).geometry:source
     this.mesh=new T.InstancedMesh(geom,material,n)
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.mesh.frustumCulled=false
     this.mesh.count=0;scene.add(this.mesh)
   }
-  piece(x:number,y:number,z:number,swing=0,color='#ffffff',bend=0){
-    local.position.set(x,y,z);local.rotation.set(swing,0,bend);local.updateMatrix()
+  piece(x:number,y:number,z:number,swing=0,color='#ffffff',bend=0,yaw=0){
+    local.position.set(x,y,z);local.rotation.set(swing,yaw,bend,'YXZ');local.updateMatrix()
     const i=this.mesh.count++
     this.mesh.setMatrixAt(i,matrix.multiplyMatrices(tmp.matrix,local.matrix))
-    this.mesh.setColorAt(i,new T.Color(color))
+    if(this.mesh.material===simple){
+      let value=colors.get(color)
+      if(!value){value=new T.Color(color);colors.set(color,value)}
+      this.mesh.setColorAt(i,value)
+    }
   }
   send(){
     this.mesh.visible=this.mesh.count>0
-    this.mesh.instanceMatrix.needsUpdate=true
-    if(this.mesh.instanceColor)this.mesh.instanceColor.needsUpdate=true
+    if(!this.mesh.visible)return
+    // Only the active prefix changes. Clear stale ranges even when Three
+    // culled this batch in the previous reflection or main pass.
+    for(const attr of [this.mesh.instanceMatrix,this.mesh.instanceColor])if(attr){
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0,this.mesh.count*attr.itemSize)
+      attr.needsUpdate=true
+    }
   }
 }
 function torso(soldier:boolean){
   const b=new Batch(true)
   b.round(0,1.061,0,.463,.58,.366,ivory)
-  b.round(0,1.265,0,.57,.54,.373,ivory)
+  b.round(0,1.265,0,.52,.54,.373,ivory)
   b.box(0,1.22,.17,.051,.49,.051,black)
   b.box(0,.84,0,.428,.114,.352,charcoal)
   for(const dir of [-1,1]){
@@ -58,12 +61,26 @@ function torso(soldier:boolean){
     b.box(0,1.38,-.217,.4,.43,.2,steel)
     b.box(0,1.55,-.286,.032,.53,.028,black)
     b.box(.085,1.286,.43,.129,.183,.49,metal)
+    for(const d of [-1,1]){
+      b.box(d*.23,1.398,.058,.146,.125,.27,steel,0,d*.18)
+      b.box(d*.248,1.418,.195,.093,.037,.023,red)
+      b.box(d*.21,.947,-.075,.125,.18,.162,iron)
+    }
     b.box(.09,1.316,.705,.082,.085,.19,black)
     b.box(.09,1.32,.793,.108,.108,.052,brass)
     b.box(.09,1.41,.453,.053,.083,.083,red)
     b.box(.082,1.155,.372,.089,.198,.098,black)
   }else{
-    b.post(0,1.45,0,.23,.195,ivory,true)
+    // A storm collar, rolled hood and reflective raincoat piping.
+    b.post(0,1.45,0,.215,.16,ivory,true)
+    b.round(0,1.432,-.144,.365,.18,.268,steel)
+    b.post(0,1.514,.008,.153,.076,charcoal)
+    b.post(0,.901,0,.259,.189,ivory)
+    b.post(0,.852,0,.261,.029,brass)
+    for(const d of [-1,1]){
+      b.span([d*.18,1.445,.094],[d*.083,1.305,.174],.018,brass,true)
+      b.box(.21*d,1.01,.063,.09,.173,.105,iron)
+    }
     b.box(0,1.23,-.206,.394,.46,.236,charcoal)
     b.box(0,1.333,-.332,.26,.034,.026,ice)
     b.box(0,1.155,-.342,.25,.167,.041,steel)
@@ -82,6 +99,8 @@ function head(soldier:boolean){
     b.box(0,.109,.112,.336,.058,.179,iron)
     b.box(.126,.175,.003,.045,.14,.071,metal)
   }else{
+    b.box(.117,.087,.123,.053,.117,.093,brass)
+    b.box(.16,-.027,-.032,.041,.019,.121,ice)
     b.span([0,.043,-.141],[0,-.109,-.16],.104,charcoal)
     b.round(0,-.112,-.055,.367,.142,.36,steel)
   }
@@ -91,19 +110,38 @@ function head(soldier:boolean){
   for(const d of [-1,1])b.box(.158*d,0,-.026,.043,.146,.12,black)
   return b
 }
-function limb(leg:boolean){
+// Unit lengths are shared by the meshes and the two-link leg solver.
+const thighLength=.396
+function limb(part:'thigh'|'shin'|'boot'|'sleeve'|'glove'){
   const b=new Batch(true)
-  if(leg){
-    b.span([0,0,0],[0,-.413,.04],.099,iron)
-    b.span([0,-.396,.035],[0,-.75,0],.08,charcoal)
-    b.box(0,-.38,.094,.155,.198,.081,steel)
-    b.box(0,-.76,.052,.161,.142,.28,black)
+  if(part==='thigh'){
+    b.span([0,0,0],[0,-thighLength,0],.097,iron)
+    b.post(0,-.214,0,.103,.041,charcoal)
+    b.box(0,-.224,-.068,.147,.133,.108,metal)
+    b.box(0,-.252,-.126,.107,.018,.015,steel)
+  }else if(part==='shin'){
+    b.span([0,.015,0],[0,-thighLength,0],.074,charcoal)
+    b.round(0,-.001,.027,.179,.172,.185,iron)
+    b.box(0,-.018,.102,.13,.113,.053,steel)
+    b.box(0,-.138,.071,.102,.162,.05,metal)
+    b.post(0,-.295,0,.087,.031,steel)
+  }else if(part==='boot'){
+    b.box(0,.002,.051,.157,.116,.263,black)
+    b.box(0,-.047,.055,.166,.048,.276,charcoal)
+    b.box(0,.015,.142,.153,.068,.08,metal)
+    b.box(0,-.003,-.086,.075,.016,.012,brass)
+  }else if(part==='sleeve'){
+    b.round(0,-.035,0,.226,.236,.235,ivory)
+    b.span([0,-.016,0],[0,-.31,0],.086,ivory)
+    b.post(0,-.198,0,.091,.042,steel)
+    b.post(0,-.232,0,.091,.016,brass)
+    b.ball(0,-.312,0,.17,.158,.174,charcoal)
   }else{
-    b.ball(0,-.025,0,.235,.255,.265,ivory)
-    b.span([0,0,0],[0,-.323,.02],.089,ivory)
-    b.span([0,-.303,.015],[0,-.568,.128],.073,steel)
-    b.ball(0,-.59,.156,.136,.184,.156,black)
-    b.span([0,-.47,.086],[0,-.511,.104],.084,brass)
+    b.span([0,0,0],[0,-.252,0],.074,steel)
+    b.post(0,-.174,0,.081,.049,iron)
+    b.post(0,-.2,0,.08,.015,brass)
+    b.round(0,-.274,.019,.128,.175,.14,black)
+    b.box(0,-.276,.062,.115,.073,.04,metal)
   }
   return b
 }
@@ -111,62 +149,95 @@ function limb(leg:boolean){
 export class People{
   pools:Pool[]=[]
   chest:Pool[];heads:Pool[];legs:Pool;arms:Pool;shadows:Pool;tracers:Pool;distant:Pool
-  crowd=cast.map(([x,z,range],i)=>({x,z,home:z,range,id:i,name:jacket[i%8]}))
+  shins:Pool;boots:Pool;gloves:Pool;distantLegs:Pool
+  crowd=new Crowd()
   constructor(scene:T.Scene){
     const make=(src:Batch|T.BufferGeometry,mat?:T.Material,n?:number)=>{
       const pool=new Pool(scene,src,mat,n);this.pools.push(pool);return pool
     }
     this.chest=[make(torso(false)),make(torso(true))]
     this.heads=[make(head(false)),make(head(true))]
-    this.legs=make(limb(true),simple,128);this.arms=make(limb(false),simple,128)
-    this.shadows=make(new T.CircleGeometry(.47,12).rotateX(-Math.PI/2),shade)
+    // An imported v1 save can contain 48 combatants plus 20 close pedestrians.
+    const count=2*(48+20)
+    this.legs=make(limb('thigh'),simple,count);this.shins=make(limb('shin'),simple,count)
+    this.boots=make(limb('boot'),simple,count)
+    this.arms=make(limb('sleeve'),simple,count);this.gloves=make(limb('glove'),simple,count)
+    this.shadows=make(new T.CircleGeometry(.42,12).rotateX(-Math.PI/2),shade,count/2)
     const low=new Batch(true)
     low.box(0,1.17,0,.466,.69,.319,ivory)
+    low.box(0,1.35,0,.58,.245,.36,ivory)
+    low.box(0,1.22,-.184,.343,.37,.124,iron)
     low.ball(0,1.61,0,.328,.381,.315,steel)
-    for(const j of [-1,1])low.box(.11*j,.44,0,.16,.88,.158,iron)
     this.distant=make(low)
+    const stride=new Batch(true)
+    stride.box(0,-.415,0,.16,.83,.158,iron)
+    stride.box(0,-.781,.047,.17,.115,.225,black)
+    this.distantLegs=make(stride,simple,80)
     this.tracers=make(new T.BoxGeometry(.011,.011,1),new T.MeshBasicMaterial({color:'#ff5948',transparent:true,opacity:.84}))
   }
   place(g:Game,low:boolean){
     const s=g.s,t=g.opts.still?0:s.time
     for(const p of this.pools)p.mesh.count=0
-    const body=(p:Point,yaw:number,color:string,phase:number,walk:number,armed=false,scale=1,dead=false,stun=false,far=false)=>{
+    const body=(p:Point,yaw:number,color:string,phase:number,walk:number,armed=false,scale=1,dead=false,stun=false,far=false,hit=0)=>{
       tmp.position.set(p.x,floor(p.x,p.z)+.009,-p.z)
       tmp.rotation.set(0,-yaw,0);tmp.scale.setScalar(scale);tmp.updateMatrix()
       if(dead){tmp.rotation.z=1.55;tmp.position.y+=.222;tmp.updateMatrix()}
-      if(far){this.distant.piece(0,0,0,0,color);return}
-      const v=stun?-.17:Math.sin(phase*2)*.035*walk
+      if(far){
+        const swing=Math.sin(phase)*walk*.26
+        this.distant.piece(0,0,0,0,color)
+        this.distantLegs.piece(.107,.834,0,swing)
+        this.distantLegs.piece(-.107,.834,0,-swing)
+        return
+      }
+      const breathing=Math.sin(t*2.1+p.x*1.9)*.006
+      if(dead||stun||g.opts.still)walk=0
+      const wave=Math.sin(phase),bob=Math.cos(phase*2)
+      const v=stun?-.155:-(.016-.013*bob)*walk+breathing
+      const flinch=g.opts.still?0:Math.min(1,hit*9)
+      const lean=stun?-.22:flinch*.135-walk*.059
+      const sway=wave*.022*walk
       if(!dead)this.shadows.piece(0,0,0)
-      this.chest[+armed].piece(0,v,0,stun?.17:0,color,.025*Math.cos(phase)*walk)
-      this.heads[+armed].piece(0,v+1.62,0,stun?.37:Math.sin(t*2.4+p.x)*.055)
+      // The torso pivots at the waist. The reticle and hit volumes stay in
+      // simulation space while a hit briefly shifts the shoulders and face.
+      this.chest[+armed].piece(.81*sway,v,-lean*.81,lean,color,sway)
+      this.heads[+armed].piece(-.8*sway,v+1.633,.81*lean,
+        stun?-.36:lean*.6+Math.sin(t*2.4+p.x)*.039,'#ffffff',sway,armed?0:Math.sin(t*.85+p.z)*.14)
       for(const sign of [-1,1]){
-        const f=Math.sin(phase)*sign*walk
-        this.legs.piece(sign*.116,.824+v,.0,f*.54)
-        this.arms.piece(sign*.275,1.372+v,0,armed?1.03:-f*.45,color,armed?-sign*.33:sign*.06)
+        const f=wave*sign*walk
+        const lift=Math.max(0,Math.cos(phase)*sign)*walk
+        // Plant the supporting boot. Solve both knee angles to the moving
+        // ankle rather than swinging a rigid leg through the pavement.
+        const x=sign*.111,hipY=.837+v,ankleY=.072+.108*lift,stepZ=-f*.213
+        const drop=hipY-ankleY,aim=Math.atan2(-stepZ,drop)
+        const knee=Math.acos(clamp(Math.hypot(drop,stepZ)/(2*thighLength),0,1))
+        const upper=aim+knee
+        this.legs.piece(x,hipY,0,upper)
+        this.shins.piece(x,hipY-thighLength*Math.cos(upper),-thighLength*Math.sin(upper),aim-knee)
+        this.boots.piece(x,ankleY,stepZ,-.19*lift)
+        // Counter-swing while walking. Rifle users keep their hands on the
+        // grip and fore-end, with a small reaction on impact.
+        const shoulderX=sign*.263-.58*sway,shoulderY=1.369+v+sign*.011*f
+        const swing=stun?-.12:armed?.52+flinch*.18:-f*.42-.07
+        const twist=armed?sign*.064:sign*.116
+        const elbowY=shoulderY-.31*Math.cos(swing)
+        const elbowZ=.57*lean-.31*Math.sin(swing)
+        this.arms.piece(shoulderX,shoulderY,.57*lean,swing,color,twist)
+        this.gloves.piece(shoulderX+.31*Math.sin(twist),elbowY,elbowZ,
+          stun?.34:armed?1.98+.15*flinch:Math.max(.12,swing+.41), '#ffffff',0,armed?sign*(sign>0?.65:.92):sign*.27)
       }
     }
-    const rng=random(913)
-    let count=0
-    for(const person of this.crowd){
-      const i=person.id,u=rng(),turn=t*(.46+u*.22)+i*2.81
-      const targetZ=person.home+Math.sin(turn)*person.range*.8
-      person.z=blocked(person.x,targetZ,s,.19)?person.home:targetZ
-      if(!s.high&&i>=15&&i<21)person.z=person.home+17
-      if(blocked(person.x,person.z,s,.16))continue
-      if(i===9&&!s.lifted)continue
-      const range=dist(s,person)
-      if(range>(low?24:35)||range<.75||s.doc==='kill'&&i===34)continue
-      const color=s.complete&&i%3===0?(s.ending==='free'?'#8affd9':s.ending==='destroy'?'#e59133':'#dce2fe'):person.name
-      const yaw=range<2.8?bearing(person,s):Math.cos(turn)>0?0:Math.PI
-      body(person,yaw,color,person.z*4.2,range<2.8?.08:Math.abs(Math.cos(turn)),false,.88+u*.15,false,false,range>(low?9:16)||count++>=(low?12:20))
+    this.crowd.place(g,low)
+    for(const p of this.crowd.visible){
+      const color=s.complete&&p.id%3===0?(s.ending==='free'?'#8affd9':s.ending==='destroy'?'#e59133':'#dce2fe'):p.name
+      body(p,p.yaw,color,p.phase,p.walk,false,p.scale,false,false,!p.detail)
     }
     for(const d of s.drones){
       if(airborne(d)||(!awake(s,d)&&!d.burst)||dist(s,d)>35)continue
       const dye=d.blind||d.stun?'#60ddff':d.flash?'#ff3b22':d.kind==='Guard'?'#a8beca':d.kind==='Scrapper'?'#e19551':d.kind==='Torchbearer'?'#ec5731':'#656872'
-      body(d,d.yaw,dye,d.stride,d.move,true,d.kind==='Suppressor'?1.23:1,!d.hp,d.stun>0||d.blind>0)
+      body(d,d.yaw,dye,d.stride,d.move,true,d.kind==='Suppressor'?1.23:1,!d.hp,d.stun>0||d.blind>0,false,d.flash)
       if((d.beam>0||d.cooldown<.36&&d.alert>=1)&&d.hp&&!d.blind&&!d.stun){
-        const start=new T.Vector3(d.x,floor(d.x,d.z)+1.32,-d.z)
-        const end=new T.Vector3(s.x,floor(s.x,s.z)+g.eye-.22,-s.z)
+        const start=beamFrom.set(d.x,floor(d.x,d.z)+1.32,-d.z)
+        const end=beamTo.set(s.x,floor(s.x,s.z)+g.eye-.22,-s.z)
         tmp.position.lerpVectors(start,end,.5);tmp.lookAt(start)
         tmp.scale.setScalar(d.beam>0?3:1);tmp.scale.z=start.distanceTo(end);tmp.updateMatrix()
         this.tracers.piece(0,0,0)

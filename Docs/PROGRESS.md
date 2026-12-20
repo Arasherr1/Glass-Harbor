@@ -16,7 +16,9 @@
 
 **Targeting.** A guard 0.86 m to one side at 6 m could steal a centered shot at 17 m. Firearms now prefer bodies directly under the reticle. Aligned enemies still provide cover. Two new tests cover target order, assist strength and ally safety. All 20 encounter, mission and machinery tests passed.
 
-**Next.** Compare the new crowd and renderer with the baseline, then test audio, campaign and release readiness. Hardware acceptance is pending.
+**Crowd and rendering.** The crowd walks connected lanes and six vendors now walk between shifts when the tide changes. Near figures bend knees and plant boots. Signs face both approaches, the skybridge carries segmented edge lights, and nearby characters track the player. Two instanced pickup groups replace individual caches and Echoes. A reflection pass can reuse a recent view while the camera is nearly still. Seven new tests passed. Nine WebKit views showed 62–115 Medium peak draws and 80–91 Low at this stage. Lantern Row fell from 147 to 115 and the dock went from 52 to 62. These are software-renderer counters.
+
+**Next.** Verify interruption handling and detail the district, then test the full campaign and release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

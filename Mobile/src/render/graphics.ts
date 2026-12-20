@@ -37,7 +37,7 @@ export function neonAtlas(){
 }
 export function sign(batch:Batch,id:number,x:number,y:number,z:number,w:number,h:number,yaw=0){
   const u=(id%2)/2,v=1-Math.floor(id/2)/12
-  batch.panel(x,y,z,w,h,yaw,u+.003,v-.082,u+.497,v-.003)
+  batch.lettering(x,y,z,w,h,yaw,u+.003,v-.082,u+.497,v-.003)
 }
 export function emblemAtlas(){
   const c=canvas(1024,1024)
@@ -128,8 +128,7 @@ export function grain(){
   const c=canvas(512,512),rnd=random(10)
   const image=c.createImageData(512,512)
   for(let i=0;i<image.data.length;i+=4){
-    const p=rnd()*255
-    image.data.set([p,rnd()*255,rnd()*255,255],i)
+    image.data[i]=rnd()*255;image.data[i+1]=rnd()*255;image.data[i+2]=rnd()*255;image.data[i+3]=255
   }
   c.putImageData(image,0,0)
   const t=texture(c);t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping

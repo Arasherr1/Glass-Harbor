@@ -31,7 +31,7 @@ export class View{
   w=1
   h=1
   fast=false
-  frames=0
+  private run?:Game['s']
   constructor(canvas:HTMLCanvasElement){
     this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
     this.renderer.autoClear=false
@@ -64,7 +64,6 @@ export class View{
   render(g:Game){
     const {camera,renderer,glow,scene,port}=this
     const {s,opts}=g
-    this.frames++
     const t=opts.still?0:s.time
     const ground=floor(s.x,s.z)
     const sway=opts.still||!opts.bob?0:g.stride
@@ -81,17 +80,14 @@ export class View{
     port.hazard.visible=s.high&&!s.deviceTimes[waterSwitch]
     port.hazard.position.y=opts.still?0:Math.sin(t*37)*.048
     port.hand.rotation.z=-Math.PI*((s.high?1:0)+s.tide/360)
-    for(const [k,o] of port.chests)o.visible=!s.loot.includes(k)
+    port.chests.place(s.loot,s)
     const color=s.complete?(s.ending==='free'?'#22685f':s.ending==='deliver'?'#9a4e32':'#672e55'):'#315f74'
     this.ground.uniforms.haze.value.set(color)
     ;(scene.fog as T.FogExp2).color.copy(this.ground.uniforms.haze.value)
     port.report(s.complete?s.ending:null)
     port.box.visible=!s.cargo
     port.flood.visible=s.high
-    for(const [k,fx] of port.signals){
-      fx.visible=!s.echoes.includes(k)
-      fx.rotation.y=t*1.49
-    }
+    port.signals.place(s.echoes,s,t*1.49)
     this.rain.visible=!opts.still&&!(s.z>74&&s.z<96&&Math.abs(s.x)<7)&&!(s.x< -12&&s.z>49&&s.z<86)
     this.rain.material.uniforms.clock.value=t
     renderer.info.reset()
@@ -99,7 +95,8 @@ export class View{
     this.people.place(g,this.fast)
     this.cast.place(g)
     this.machinery.place(g)
-    this.ground.update(renderer,scene,camera,glow,this.fast,t,ground,s.high,this.frames%3===1||g.turning)
+    this.ground.update(renderer,scene,camera,glow,this.fast,t,ground,s.high,this.run!==s||g.turning)
+    this.run=s
     glow.uniforms.screenH.value=renderer.domElement.height
     renderer.clear()
     renderer.render(scene,camera)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {metal,black,brass,iron,red,white,gold,ice,random,Batch,v3} from './kit.ts'
+import {metal,black,brass,iron,red,white,gold,ice,random,Batch} from './kit.ts'
 import {enamel} from './paint.ts'
 import {bearing,dist,floor,clamp} from '../sim/layout.ts'
 import {airborne,mod} from '../sim/state.ts'
@@ -10,6 +10,7 @@ const carbon='#15212c',blue='#374c62',bone='#e7be86',copper='#aa6332'
 const ink=new T.MeshBasicMaterial({vertexColors:true})
 const up=new T.Vector3(0,1,0)
 const axis=new T.Vector3()
+const startPoint=new T.Vector3(),endPoint=new T.Vector3()
 
 class Beam{
   map=new T.MeshBasicMaterial({color:'#ff492a',blending:T.AdditiveBlending,depthWrite:false,transparent:true})
@@ -182,11 +183,11 @@ export class Hands{
     muzzle.visible=g.ready&&recoil>.68&&!opts.still
     if(muzzle.visible&&g.shotRay){
       kit.updateMatrixWorld()
-      const start=v3(0,.019,slide.visible?.23:.54).applyMatrix4(kit.matrixWorld)
+      const start=startPoint.set(0,.019,slide.visible?-.23:-.54).applyMatrix4(kit.matrixWorld)
       start.project(this.camera)
       start.unproject(camera)
       const {x,y,z}=g.shotRay
-      this.bullet.trace(start,v3(x,y,z),.005,recoil*.45,'#ffe688')
+      this.bullet.trace(start,endPoint.set(x,y,-z),.005,recoil*.45,s.round==='shock'?'#7ffbff':s.round==='piercing'?'#ffb167':'#ffe688')
     }
   }
   draw(renderer:T.WebGLRenderer){
@@ -277,10 +278,13 @@ class Sentinel{
       return
     }
     const t=g.opts.still?0:g.s.time
-    const aim=bearing(g.s,d)
+    const aim=d.alert>=1&&!d.ally?bearing(g.s,d):d.yaw-Math.PI
     this.root.visible=true
     this.root.position.set(d.x,y,-d.z)
-    this.root.rotation.set(d.blind?.35:Math.sin(t*2)*.12,-aim,Math.sin(t*2.02+d.id)*.13+(d.blind?.35:0),'YXZ')
+    const stun=d.blind||d.stun
+    const flinch=g.opts.still?0:d.flash
+    this.root.rotation.set(stun?.35:Math.sin(t*2)*.1+flinch,-aim,
+      Math.sin(t*2.02+d.id)*.11+(stun?.35:0)-flinch*1.7,'YXZ')
     this.root.scale.setScalar(d.kind==='Prime'?1.22:1)
     const charge=d.cooldown<.58&&d.alert>=1&&!d.blind
     this.hull.material.color.set(d.ally?'#45ffca':d.stun||d.blind?'#5cabdb':d.flash?'#ff654f':'#ffffff')
@@ -289,8 +293,8 @@ class Sentinel{
     this.glow.visible=d.blind<=0
     if((charge||d.beam>0)&&!d.blind&&!d.stun&&!d.ally){
       const impact=d.beam>0
-      const origin=v3(d.x,y,d.z)
-      const target=v3(.13,-.146,.42).applyMatrix4(camera.matrixWorld)
+      const origin=startPoint.set(d.x,y,-d.z)
+      const target=endPoint.set(.13,-.146,-.42).applyMatrix4(camera.matrixWorld)
       this.laser.trace(origin,target,impact?.047:.006,impact?.9:.4,impact?'#ff963a':'#ff2b23')
     }
   }

@@ -103,12 +103,18 @@ export class Batch {
     for(let j=0;j<4;j++)this.c.push(color.r,color.g,color.b)
     this.ix.push(i,i+1,i+2,i,i+2,i+3)
   }
+  // Lettering must read from left to right when approached from either
+  // side. Both quads belong to one front-facing batch with identical UVs.
+  lettering(x:number,y:number,z:number,w:number,h:number,yaw:number,u0=0,v0=0,u1=1,v1=1){
+    this.panel(x,y,z,w,h,yaw,u0,v0,u1,v1)
+    this.panel(x,y,z,w,h,yaw+Math.PI,u0,v0,u1,v1)
+  }
   mesh<M extends T.Material>(mat:M){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
-    if(this.detail.length)g.setAttribute('detail',new T.Float32BufferAttribute(this.detail,4))
-    if(this.uv.length)g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    if(this.detail.length&&mat instanceof T.ShaderMaterial)g.setAttribute('detail',new T.Float32BufferAttribute(this.detail,4))
+    if(this.uv.length&&(mat instanceof T.ShaderMaterial||'map' in mat&&mat.map))g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
     g.setIndex(this.ix)
     g.computeBoundingSphere()
     return new T.Mesh(g,mat)

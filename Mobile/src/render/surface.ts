@@ -45,12 +45,17 @@ const fragment = `
     float fr=pow(1.-clamp((cameraPosition.y-spot.y)/max(.2,distance(spot,cameraPosition)),0.,1.),2.);
     vec2 delta=(vec2(flecks.r,n)*.52+.48*scratch-.5);
     vec2 wave=texture2D(grain,p*vec2(.006,.022)+vec2(clock*.0015,clock*-.0044)).rg;
-    vec2 disturb=mix(delta*vec2(.013,.154), (wave+delta*.76-.5)*vec2(.084,.225),sea);
+    // Keep reflected light in broken vertical streaks on the water. Break
+    // the pavement reflection into sharper pools and dry aggregate using
+    // the noise samples already fetched for the material.
+    float pool=smoothstep(.36,.64,puddle.g+puddle.b*.14-.07);
+    vec2 disturb=mix(delta*vec2(.014,.16)*(1.-.62*pool), (wave+delta*.76-.5)*vec2(.052,.234),sea);
     vec3 refl=texture2D(reflectionMap,clamp(uv+disturb,vec2(.002),vec2(.998))).rgb;
     vec3 albedo;
     if(sea>.5) {
-      albedo=vec3(.005,.044,.063)*(.6+wave.r*.57)+refl*(.34+fr*.26);
-      albedo+=vec3(.05,.24,.29)*pow(wave.y,6.);
+      float crest=wave.y*wave.y*wave.y;
+      albedo=mix(vec3(.003,.018,.036),vec3(.008,.072,.087),wave.r)+refl*(.31+fr*.34);
+      albedo+=vec3(.07,.28,.29)*crest*crest*(.45+.68*scratch.r);
     } else {
       vec2 st=fract((p+vec2(.76,0.))/vec2(1.52,1.19));
       st=min(st,1.-st);
@@ -64,16 +69,24 @@ const fragment = `
       float tile=.62+.26*puddle.r+.38*n;
       float lum=pow(max(0.,cos(p.y*1.05)),8.)*exp(-.72*abs(4.-abs(p.x)));
       vec3 wash=vec3(.016,.034,.052)+lum*vec3(.21,.058,.008);
-      if(p.y>74.&&p.y<96.)wash+=vec3(.003,.038,.031);
+      if(p.y>74.&&p.y<96.){
+        // Cool pools under the overhead strip lights in the ambulance hall.
+        float lamp=1.-smoothstep(.12,1.,abs(abs(p.x)*.27-.52)+abs(fract((p.y-2.)*.25)-.5));
+        wash+=vec3(.001,.016,.022)+vec3(.012,.073,.054)*lamp;
+      }
+      if(p.y>2.&&p.y<17.&&p.x>1.){
+        float canopy=smoothstep(1.,4.1,p.x)*(1.-smoothstep(3.,7.,abs(p.y-10.)));
+        wash+=vec3(.22,.026,.012)*canopy;
+      }
       vec3 metal=wash*tile*(.72+.62*flecks.g);
       metal=mix(metal,vec3(.005,.013,.02),trench*.96);
       metal=mix(metal,vec3(.106,.155,.186),studs*.82);
       metal=mix(metal,vec3(.004,.01,.018)+grate*.074,race);
       float paint=clamp(max(border,max(dash,lane*.72))*(n+puddle.b*.46+.2),0.,1.);
       metal=mix(metal,vec3(.52,.23,.046),paint*.78);
-      float wet=.36+smoothstep(.31,.67,puddle.g)*.62;
+      float wet=.31+pool*.67;
       float gloss=(.14+.7*fr)*wet*(.6+.76*flecks.g);
-      albedo=metal+refl*gloss*(1.-.82*race)*(1.-.8*trench);
+      albedo=metal*(1.-.20*wet)+refl*gloss*(1.-.82*race)*(1.-.8*trench);
     }
     float mist=1.-exp(-density*density*depth*depth);
     gl_FragColor=vec4(mix(albedo,haze,mist),1.);
@@ -119,6 +132,24 @@ function surfaceGeometry(){
   return g
 }
 
+// Reproject the most recent mirror texture between updates. Wave and
+// puddle shading still runs every frame. A fast turn or ADS needs a fresh
+// projection sooner, before the previous view runs out at the edges.
+export class ReflectionCadence{
+  private last=new T.Vector3()
+  private facing=new T.Quaternion()
+  private fov=0
+  private age=0
+  due(camera:T.PerspectiveCamera,low:boolean,force:boolean){
+    this.age++
+    if(!force&&this.age<(low?3:2)&&Math.abs(camera.fov-this.fov)<1.25&&
+       this.last.distanceToSquared(camera.position)<.25*.25&&
+       Math.abs(this.facing.dot(camera.quaternion))>.99965)return false
+    this.last.copy(camera.position);this.facing.copy(camera.quaternion)
+    this.fov=camera.fov;this.age=0
+    return true
+  }
+}
 export class Surface{
   target=new T.WebGLRenderTarget(512,256)
   reflection=new T.PerspectiveCamera()
@@ -129,6 +160,7 @@ export class Surface{
   }
   mesh=new T.Mesh(surfaceGeometry(),new T.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment}))
   resized=true
+  cadence=new ReflectionCadence()
   size(w:number,h:number,fast:boolean){
     const scale=fast?.28:.45
     this.target.setSize(Math.ceil(w*scale),Math.ceil(h*scale))
@@ -140,7 +172,7 @@ export class Surface{
     u.clock.value=t
     const level=high?-.15:-1.58
     u.waterLevel.value+= (level-u.waterLevel.value)*(this.resized?1:.06)
-    if(fast&&!refresh&&!this.resized)return
+    if(!this.cadence.due(camera,fast,refresh||this.resized))return
     this.resized=false
     const mirror=this.reflection
     mirror.projectionMatrix.copy(camera.projectionMatrix)
@@ -152,11 +184,15 @@ export class Surface{
     u.reflection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
     this.mesh.visible=false
     halos.uniforms.screenH.value=this.target.height
-    renderer.setRenderTarget(this.target)
-    renderer.clear()
-    renderer.render(scene,mirror)
-    renderer.setRenderTarget(null)
-    this.mesh.visible=true
+    const previous=renderer.getRenderTarget()
+    try{
+      renderer.setRenderTarget(this.target)
+      renderer.clear()
+      renderer.render(scene,mirror)
+    }finally{
+      renderer.setRenderTarget(previous)
+      this.mesh.visible=true
+    }
   }
 }
 
