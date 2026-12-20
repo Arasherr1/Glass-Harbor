@@ -15,6 +15,9 @@ The active release is exclusively mobile. Its TypeScript and Three.js client ren
 | Root directory | `/` |
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
+| Non-production command | `npx wrangler preview` |
+
+Cloudflare runs [Workers Previews](https://developers.cloudflare.com/workers/previews/configuration/) on connected pull requests. Keep the empty `previews` block in `wrangler.jsonc`. It enables the command and shares the top-level asset directory and compatibility date. Preview links have separate origins and browser storage. Test with a disposable save or a file export. Keep playing on the production address to use existing device saves.
 
 The [root Wrangler configuration](../wrangler.jsonc) publishes **only** [Mobile/site/](../Mobile/site). The [asset allowlist](../Mobile/site/.assetsignore) exposes seven files. The entry contains the game, title and character art, fonts, sound code and licenses. The remaining files are the offline worker, home-screen manifest, three icons and the 404 document. The [header template](../Mobile/static/_headers) is compiled with the hash of the inline game module. The [generated policy](../Mobile/site/_headers) applies at the edge. Rebuild the HTML, worker and policy together. There is no need for secrets in the repository or for a server-side build. The main document is under 3 MiB uncompressed.
 
