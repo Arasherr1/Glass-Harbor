@@ -351,6 +351,7 @@ function action(id:string){
       if(prefs.gyro){input.motion.disable();prefs.gyro=false}
       else{
         void input.motion.enable().then(ok=>{
+          if(ok===null)return
           prefs.gyro=ok;options();refresh()
           if(!ok)toast('Motion aiming needs a secure page and motion permission.')
         });return

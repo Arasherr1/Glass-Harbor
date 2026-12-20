@@ -18,7 +18,7 @@ declare module '*Phone/controls.mjs' {
 declare module '*Phone/motion.mjs' {
   export class MotionLook {
     constructor(emit:(x:number,y:number)=>void,active:()=>boolean)
-    enable():Promise<boolean>
+    enable():Promise<boolean|null>
     disable():void
   }
 }

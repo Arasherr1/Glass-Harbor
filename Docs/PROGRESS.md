@@ -22,6 +22,8 @@
 
 **Chained jumps.** Starting a second jump from a crate can reach surfaces above the initial deck limit. Four reproduced landing heights (2.8, 2.9, 3.1 and 3.9 m) now survive during movement, save, restore, retry and lift travel. A v1 state can include optional `supportY` only for a higher support. The height must match the map. Unannotated saves retain their original checks. All 31 targeted save, campaign and navigation tests passed.
 
+**Motion aiming.** A pending permission request is cancelled by a reset or newer request. Non-finite sensor timestamps are ignored. All three simulated tests pass, including opposite landscape directions. Both phones still need sensor and permission checks.
+
 **Next.** Compare district details and test the full campaign and release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server

@@ -6,7 +6,8 @@ export class MotionLook {
     this.stop = () => { this.last = 0 }
     this.sample = event => {
       const rate = event.rotationRate
-      if (!this.active() || !Number.isFinite(rate?.beta) || !Number.isFinite(rate?.gamma)) {
+      if (!this.active() || !Number.isFinite(event.timeStamp) ||
+          !Number.isFinite(rate?.beta) || !Number.isFinite(rate?.gamma)) {
         this.last = 0
         return
       }
@@ -25,9 +26,16 @@ export class MotionLook {
     this.disable()
     const api = window.DeviceMotionEvent
     if (!isSecureContext || !api) return false
+    const request = this.pending = {}
+    let granted = false
     try {
-      if (api.requestPermission && await api.requestPermission() !== 'granted') return false
-    } catch { return false }
+      granted = !api.requestPermission || await api.requestPermission() === 'granted'
+    } catch { /* A rejected request is the same as a denial. */ }
+    // A reset or a newer tap supersedes an outstanding OS permission dialog.
+    // Let callers distinguish cancellation from a denied permission.
+    if (this.pending !== request) return null
+    this.pending = null
+    if (!granted) return false
     this.listeners = new AbortController()
     const options = { signal:this.listeners.signal }
     window.addEventListener('devicemotion', this.sample, options)
@@ -37,6 +45,7 @@ export class MotionLook {
     return true
   }
   disable() {
+    this.pending = null
     this.listeners?.abort()
     this.listeners = null
     this.stop()
