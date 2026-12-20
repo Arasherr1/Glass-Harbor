@@ -17,16 +17,25 @@ PHONE_LIMITS = {
 TIMING = {"average_fps": 30, "p99_frame_ms": 40, "hitch_ms": 50, "growth_mib": 64}
 MEMORY = ("tab_mib", "wasm_mib")
 BASIC = ("frame_ms", "draw_calls")
-PHONE_SCENES = ("PerfStreet", "PerfCombat", "PerfTraverse", "PhoneQuay")
+PHONE_SCENES = ("PerfStreet", "PerfCombat", "PerfTraverse", "PhoneQuay", "MobileGame")
+
+
+def _memory_fields(scene):
+    # This release uses WebGL 2 directly. There is no Wasm heap to measure.
+    return ("tab_mib",) if scene == "MobileGame" else MEMORY
 
 
 def contract(tier, scene=None):
+    memory = _memory_fields(scene)
+    limits = {**PHONE_LIMITS[tier], **TIMING}
+    if scene == "MobileGame":
+        del limits["wasm_mib"]
     return {
         "device_profile": "phone", "tier": tier, "scene": scene,
         "validation_course": scene == "PhoneQuay",
-        "source": "supplied capture only", "limits": {**PHONE_LIMITS[tier], **TIMING},
-        "frame_csv": ",".join(BASIC), "memory_csv": "elapsed_s," + ",".join(MEMORY),
-        "combined_csv": ",".join(BASIC + MEMORY),
+        "source": "supplied capture only", "limits": limits,
+        "frame_csv": ",".join(BASIC), "memory_csv": "elapsed_s," + ",".join(memory),
+        "combined_csv": ",".join(BASIC + memory),
     }
 
 
@@ -101,7 +110,8 @@ def analyze(path, *, tier="low", memory=None, expected=None, scene=None):
     budget = report["limits"]
     times, draws, samples = [], [], []
     elapsed_ms = 0.0
-    headers = (BASIC, COLUMNS, BASIC + MEMORY, COLUMNS + MEMORY)
+    fields = _memory_fields(scene)
+    headers = (BASIC, BASIC + fields) if scene == "MobileGame" else (BASIC, COLUMNS, BASIC + fields, COLUMNS + fields)
     for frame in _rows(path, headers):
         times.append(frame["frame_ms"])
         draws.append(frame["draw_calls"])
@@ -109,7 +119,7 @@ def analyze(path, *, tier="low", memory=None, expected=None, scene=None):
         if "tab_mib" in frame:
             if memory:
                 raise ValueError("Choose combined frame data or a separate memory CSV")
-            samples.append({"elapsed_s": elapsed_ms / 1000, **{k: frame[k] for k in MEMORY}})
+            samples.append({"elapsed_s": elapsed_ms / 1000, **{k: frame[k] for k in fields}})
     n = len(times)
     if not n or expected is not None and n != expected:
         raise ValueError(f"Expected {expected or 'at least one'} frames, found {n}")
@@ -117,20 +127,20 @@ def analyze(path, *, tier="low", memory=None, expected=None, scene=None):
     if not duration:
         raise ValueError("Interval is too short to measure")
     if memory:
-        samples = list(_rows(memory, (("elapsed_s",) + MEMORY,)))
+        samples = list(_rows(memory, (("elapsed_s",) + fields,)))
         if any(b["elapsed_s"] <= a["elapsed_s"] for a, b in zip(samples, samples[1:])):
             raise ValueError("Memory timestamps must be strictly increasing")
         if samples and samples[-1]["elapsed_s"] > duration + 1:
             raise ValueError("Memory timeline exceeds frame recording")
     gaps = ([samples[0]["elapsed_s"], duration - samples[-1]["elapsed_s"]] +
             [b["elapsed_s"] - a["elapsed_s"] for a, b in zip(samples, samples[1:])]) if samples else []
-    growth = {k: _growth(samples, k, duration) for k in MEMORY}
+    growth = {k: _growth(samples, k, duration) for k in fields}
     metrics = {"frame_ms": _metric(times), "draw_calls": _metric(draws),
-               **{k: _metric([s[k] for s in samples]) for k in MEMORY}}
+               **{k: _metric([s[k] for s in samples]) for k in fields}}
     missing = []
     if None in draws:
         missing.append("draw_calls")
-    for k in MEMORY:
+    for k in fields:
         if not samples or metrics[k]["samples"] != len(samples):
             missing.append(k)
         elif duration >= 600 and growth[k] is None:
@@ -148,7 +158,7 @@ def analyze(path, *, tier="low", memory=None, expected=None, scene=None):
         failures.append("p99_frame_ms")
     if hitches:
         failures.append("hitches_over_50ms")
-    for key in ("draw_calls",) + MEMORY:
+    for key in ("draw_calls",) + fields:
         peak = metrics[key]["peak"]
         if peak is not None and peak > budget[key]:
             failures.append(key)

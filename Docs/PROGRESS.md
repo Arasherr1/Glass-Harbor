@@ -1,5 +1,31 @@
 # Progress
 
+## 20 December 2026 · Mobile only · Lullaby for a Dead Server
+
+**Owner decision.** Glass Harbor is exclusively for phones. The release supports landscape touch in Android Chrome and iPhone Safari. A computer displays a handoff link and QR code. This supersedes every earlier PC, dual-platform and Windows release plan below. The owner retained the Galaxy S24 FE and an iPhone 15 Pro or newer for the [physical test](MOBILE.md#device-protocol).
+
+### Playable campaign
+
+- The [Worker root](https://glass-harbor.arasher1200.workers.dev/) now targets [Mobile/site](../Mobile/site) through the connected GitHub repository. The original touch study, Quay and Unreal project remain in the repository for reference. No PC release, backend, credentials, R2 objects or paid hosting are needed.
+- I chose TypeScript, Three.js and WebGL 2 for the mobile game. The port has collision, animated characters, moving patrols, a changing tide, lifts and vertical routes. Players can talk, sneak, hack or fight. The three backgrounds affect conversations. Each dock choice leads to its own encounter and changes the district after the ending.
+- The [game guide](../Mobile/README.md) covers the opening, jobs, equipment, ten Echoes, Lull, three endings, replay and saves. Local storage includes a recovery copy, IndexedDB revisions, manual slots and file transfer. The home-screen app can reopen offline after the game has been cached.
+- I kept the approved 112 px stick, 64 px Fire and regular 48 px minimum targets. Low and Medium have 960 × 540 and 1280 × 720 ceilings, 12 and 20 detailed pedestrians respectively and 40 identities. The goal is 30 FPS, p99 at most 40 ms and no traversal frame above 50 ms.
+
+### Verification and limits
+
+- 34 JavaScript tests passed covering the mobile simulation, navigation, saves, device gate, encounters, optional jobs and all three endings. The repository's 133 Python tests and 24 standalone C++ checks passed. The native checks cover the historical code.
+- A fresh checkout rebuilt the tracked Worker assets byte for byte. Local Wrangler served all seven public files with their expected content, and 17 private or missing routes returned the custom 404. A Chromium walkthrough covered movement, shooting, Halo, equipment, optional dialogue, manual saves, file import, left-handed controls, IndexedDB recovery and offline restart. A separate WebKit test reopened and fired after the server shut down.
+- A slow startup exposed an uninitialized HUD. The game now fills it before revealing the controls and pauses after an interruption while loading. WebKit verified both changes. A WebKit recovery test blocked storage and 3D initialization, forced a WebGL context loss and exported an emergency save. An initial WebKit walkthrough completed Clean Exit and rewound the final choice. Its Low trace recorded 448 intervals and peaked at 163 draw calls. With software rendering and screenshots it ran at about 4.3 FPS, far below the goal. This is a functional test. Actual mobile timing, memory, heat, audio interruptions and touch comfort have no hardware measurements yet.
+- The release contains a stylized district of about 76 × 158 m. The 400 × 400 m district and 60–90 minute main story remain [design targets](GDD.md#12-web-and-phone). A practiced route is shorter. More complex movement, AI, full art fidelity, the 18-perk design and Persian localization remain open. See the [current coverage](../Mobile/README.md#campaign-coverage).
+
+### Next
+
+Verify the live game on both phones, collect the frame export and externally measured peak memory, and test saves, interruptions and control reach. Expand the district and campaign against measured results. The [18 proposed perks](PERKS.md) require owner approval under GDD section 4.8 before implementation.
+
+---
+
+**Historical log.** Earlier decisions and results below describe the build at the time of each entry. The release instructions above and the [current mobile guide](MOBILE.md) take precedence.
+
 ## 19 December 2026 · UE 5.9 web target viability (owner decision)
 
 ### Decision

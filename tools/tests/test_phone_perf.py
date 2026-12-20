@@ -38,6 +38,34 @@ class PhonePerfTests(unittest.TestCase):
         self.assertFalse(phone.contract("low", "PerfTraverse")["validation_course"])
         self.assertEqual(report["incomplete_counters"], ["draw_calls", "tab_mib"])
 
+    def test_mobile_game_measures_tab_without_inventing_a_wasm_counter(self):
+        self.frames.write_text("frame_ms,draw_calls\n30,150\n30,160\n")
+        self.memory.write_text("elapsed_s,tab_mib\n0,916\n0.06,932\n")
+        text = io.StringIO()
+        with redirect_stdout(text):
+            harbor.main(["perf", "MobileGame", "--device-profile", "phone", "--capture",
+                         str(self.frames), "--memory", str(self.memory)])
+        report = json.loads(text.getvalue())
+        self.assertEqual(report["memory_csv"], "elapsed_s,tab_mib")
+        self.assertNotIn("wasm_mib", report["limits"])
+        self.assertNotIn("wasm_mib", report["metrics"])
+        self.assertEqual(report["metrics"]["tab_mib"]["peak"], 932)
+        self.assertTrue(report["within_budget"])
+        self.assertFalse(report["ten_minute_window"])
+
+    def test_mobile_game_preserves_failures_and_missing_data(self):
+        self.frames.write_text("frame_ms,draw_calls\n50,214\n")
+        result = phone.analyze(self.frames, scene="MobileGame")
+        self.assertEqual(result["incomplete_counters"], ["tab_mib"])
+        self.assertFalse(result["within_budget"])
+        self.assertIn("draw_calls", result["over_budget"])
+        self.frames.write_text("frame_ms,draw_calls,tab_mib\n30,180,1030\n")
+        result = phone.analyze(self.frames, scene="MobileGame")
+        self.assertEqual(result["over_budget"], ["tab_mib"])
+        self.assertFalse(result["within_budget"])
+        with self.assertRaisesRegex(ValueError, "expected"):
+            phone.analyze(self.frames, scene="PhoneQuay")
+
     def timeline(self, times, growth=0):
         lines = ["elapsed_s,tab_mib,wasm_mib"]
         for t in times:

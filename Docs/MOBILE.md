@@ -1,8 +1,65 @@
 # Glass Harbor on phones
 
-**19 December 2026 • The owner approved the UE 5.9 web target, touch controls, both phone visual tiers and the phone timing goal.** See the [recorded decisions](PROGRESS.md). Windows remains the primary release. No game build has run on a phone. Memory, draw and transfer budgets are engineering limits to validate.
+**20 December 2026 · Mobile only.** The owner retired PC distribution. Open [Glass Harbor](https://glass-harbor.arasher1200.workers.dev/) on iPhone Safari or Android Chrome. Play in landscape. Use the browser menu to add it to your home screen. A desktop visit shows a QR code and phone link. The prior phone study and the experimental UE 5.9 course are archived separately.
 
-[Try the control study](#control-study) · [Build the Quay course](PHONE_BUILD.md) · [Check a package](#check-a-package) · [Record a device run](#device-protocol) · [Read a capture](#read-a-capture)
+## Current mobile game
+
+The [campaign](../Mobile/README.md) uses WebGL 2, TypeScript and Three.js. There is no Wasm memory, engine dependency or R2 request in this build. It uses the original touch layout and the same on-device storage adapter in its own database. Its [static Worker](WEB_RELEASE.md) contains the game, original artwork, local music and effects, app icons and offline support. No sign-in or device telemetry is required.
+
+- Turn sideways, tap **Start game** and drag the stick diagonally toward the pink bar. Swipe the street to turn. When **Use** lights up, tap it to choose a background and take the job. The gold objective faces your next turn when tapped. Open **Menu → Map** to pin a specific site.
+- Use **Gear** for other guns and ammo. Hold **Fire** and drag to track a moving enemy. **Halo** shows targets, range and hacks. Try **Surge** on a square radio or a crane. Watch for the upload timer. **Lull** unlocks at the clinic. Tap health to use gel.
+- **Menu → Settings** controls graphics, difficulty, sensitivity, aim assistance, gyro, button layout, motion, color, UI size, subtitles and mix. Optional hardware inputs remain available to mobile players. The aim reticle, prompts and landscape controls need no keyboard, hover or controller.
+- **Menu → Saves** includes quicksave, autosave, three manual slots, and a separate save before the radio call. The epilogue can rewind to the dock choice. IndexedDB and a synchronous local recovery copy share the same origin. Back up by exporting a file. **Protect browser storage** requests persistent storage where offered. The browser may decline. Import asks before replacing the autosave.
+- A background, lock or interrupted session pauses and saves when the browser delivers a lifecycle event. If a phone kills a tab with no event, recover the most recent completed save. Resume by tapping. On a graphics context loss, use the Low restart or export a save. Keep the first load online. Offline relaunch requires a completed service-worker installation and retained browser storage.
+
+**Verification boundary.** Software-rendered Chromium and WebKit checks exercise the web client. No real phone or hardware GPU has been tested. The [device protocol](#device-protocol), [visual differences](#differences-to-check-against-the-art-targets) and [phone budgets](#phone-rendering-budgets) still apply. For this build measure the whole tab and graphics resources. Mark UE-only fields as inapplicable. The old static study and Unreal course cannot establish game performance.
+
+### Current graphics and delivery
+
+**Automatic** selects Phone Low for a device-memory hint at or below 4 GiB or fewer than six reported logical processors. Other devices start at Medium. Select **Settings → Graphics** to override it. These coarse hints predict neither compatibility nor sustained speed. Both settings cap game frame presentation at 30 FPS. The HUD keeps its native CSS size.
+
+- Low fits the viewport into 960 × 540 and Medium into 1280 × 720. Dynamic scaling drops after persistent frames over 43 ms and recovers more slowly after a run of frames below 36 ms. Low scales from 70–100% of its own maximum, Medium from 75–100%. Actual pixels are also bounded by the device pixel ratio.
+- Wet surfaces use a lower-resolution reflection pass. Vertex colors, baked shading, emissive lamps, distance fog, contact shadows and procedural rain avoid ray tracing. Low draws fewer rain streaks. Both share the two water states. The 40 pedestrian identities are distributed around the port. Near-detail pedestrian caps are 12 and 20 before distance culling. The number visible in any given street varies. Named characters and combatants have separate models.
+- The client draws the opening view underneath the loading screen. Later scenery uses shared materials. First-use shader compilation, load time, draw peaks, texture residency and real frame pacing still need measurement. Installing an offline copy may request the game again on the first visit. The free static Worker uses zero R2 reads. Include both requests in the cold transfer count.
+- Navigation and encounters run in one world. Loading a save reuses the same renderer. Lose WebGL and the recovery screen offers the save files and a reload at Low. Hard browser eviction may prevent any error UI or final save. No video decoder or multithreaded Wasm is used.
+
+## Device protocol
+
+**No hardware results yet.** Test the [game at the Worker root](https://glass-harbor.arasher1200.workers.dev/) with normal browser settings. Try Automatic once, then repeat the measured sequence on Low and Medium. Record handset, OS, browser, screen refresh rate, display zoom, power-saving mode, browser or installed app, Git revision and date. Use current stable browsers. The old WebGPU and OS-version restrictions below came from a different engine.
+
+| Phone | Connection and tools |
+| --- | --- |
+| Galaxy S24 FE | Use Chrome. Enable USB debugging, connect a USB data cable, approve your own computer, open `chrome://inspect/#devices` in desktop Chrome and inspect this tab. Use [Network, Performance, Memory and Application][chrome-debug]. Disable USB debugging when finished. |
+| iPhone 15 Pro or newer | Use Safari. Enable Web Inspector in Safari’s Advanced settings on iPhone. Connect and trust a Mac, then open the phone and tab under Safari → Develop. Use [Web Inspector][safari-debug] Network, Timelines and Storage. |
+
+No additional Android or older handset is required. Use browser fixtures to simulate a missing or reclaimed GPU. Keep a timer, known Wi-Fi and cellular connections, a consenting caller, three independent players, a thermometer if available and a USB cable. Note whether USB caused charging. Inspect a separate run if debugging affects frame pacing. Keep recordings local.
+
+1. **Save a backup.** In **Menu → Saves** export each important slot and verify its JSON file. Use a separate test profile where possible. Clearing this site's storage removes saves as well as cached assets.
+2. **Cold load.** Clear data only for the test origin. With caching enabled, load on Wi-Fi in landscape. Record navigation to title, tap **Start game** and time to the first responsive movement. Save the network transfer totals. Repeat on cellular with Wi-Fi off after backing up and clearing the test profile again.
+3. **Warm load.** Reload normally on each network. Log transferred bytes, revalidation, cache hits and time to control. After a successful service worker installation, try a reload in airplane mode and fire one shot. Restore connectivity. An offline failure on a fresh, uncached profile is expected.
+4. **Measure the same trip.** Use a save with the lift, clinic, rooftop garden and dock accessible. Select a fixed graphics preset. Open **Settings → Frame report → Start recording**, return to the game and start the timer. Menus and pauses are excluded. In minutes 0–2 walk the busy quay, 2–4 enter the market, 4–6 circle the clinic and 6–8 cross Garden Span. Spend 8–10 returning by the bridge and market. Record the actual tide and route at each turn. Keep the tab visible. Repeat the same circuit to minute 15. Stop in **Frame report**, read average FPS, 1% low, p99, frames above 50 ms and peak draws. Export the CSV before closing, changing graphics or starting another recording. Recording stops at 36,000 frames.
+5. **Memory and heat.** At most 30 seconds apart record elapsed gameplay seconds and whole-tab MiB where the device tools expose them. Keep peak, settled values and any unattributed browser or GPU memory separate. A JS heap measurement alone cannot prove the tab limit. Compare matched route points and the medians at minutes 2–3 and the last minute. At 0, 5, 10 and 15 minutes note battery, ambient and rear-case temperatures at the same point, dimming and thermal warnings. Compare minute 1 with minute 15. Report throttling as unknown without evidence. Extend the memory test to 30 minutes and a full session, with separate capture files as required.
+6. **Rotation and cutouts.** Start in portrait, rotate before entry, during entry and in play. Both landscape directions must work. If prompted, hide browser toolbars or use fullscreen or the home-screen app. Verify safe areas, the home indicator, target alignment, pause on leaving landscape, and restored stick and aim after returning.
+7. **Interruptions.** During movement and firing, switch apps for 30 seconds, then repeat with a two-minute lock. Accept and end a call while playing. Resume on tap. Verify sound stays silent while hidden and recovers once, AI and tide pause, and held inputs release. Check portrait return too.
+8. **Save recovery and repeated loads.** Reach a checkpoint, then create a quicksave and three distinguishable manual slots. Force-close the tab, reopen the same address and choose **Continue**. Verify position, choices, ammo, gigs and tide against the last completed save. Import the backup after confirming its filename. Alternate two saved areas five times. Log settled and peak memory and any missing audio, stale objective, duplicate controls, reload or crash each time.
+9. **Touch comfort.** Have three people independently start, talk, aim, move and fire together, scan, hack, choose equipment, navigate a four-way choice and save. Try the mirrored layout, compact and large buttons, 80–150% interface scale, four subtitle sizes and both orientations. Record missed taps, obscured text, fatigue, accidental actions and completion times. Check Story and Standard separately.
+
+### Analyze a game recording
+
+The exported frame CSV contains `frame_ms,draw_calls`. Frame times are measured between browser animation callbacks that render a game frame. Draws include reflections, world and weapon passes. These are client observations. Confirm actual presentation separately with device tools. Pair with a separate `memory.csv` containing `elapsed_s,tab_mib` in chronological order from the same test. Keep gaps under 60 seconds including the beginning and end. Leave unknown values blank. Never substitute zero or JS heap. The tool reports missing readings and exits nonzero if the data are incomplete or over budget.
+
+```sh
+python3 -B tools/harbor.py perf MobileGame --device-profile phone --tier low --dry-run
+python3 -B tools/harbor.py perf MobileGame --device-profile phone --tier low --capture glass-harbor-low-frames.csv --memory memory.csv
+```
+
+Use `--tier medium` and the corresponding file for Medium. Review the first ten-minute result, the first and fifteenth minutes, average ≥30 FPS, 1% low, p99 ≤40 ms, zero traversal frames above 50 ms, peak 200/300 draws, 1,024/1,408 MiB whole-tab and ≤64 MiB sustained growth. A short capture does not establish acceptance. The older course requires a Wasm column. `MobileGame` has no Wasm heap.
+
+---
+
+## Earlier UE 5.9 investigation
+
+The following research tables, feasibility checks and engine recipes document the earlier 19 December scope. They are preserved for reference. A UE build, WebGPU, a Windows host and Pages/R2 are outside the current release path.
 
 ## State of the work
 
@@ -14,7 +71,7 @@
 | Offline delivery test | The [local staging tool](WEB_RELEASE.md) separates Pages from R2. Chromium and WebKit tested an isolated page, a compressed Emscripten driver and raw 206 responses on two temporary loopback origins. Wrangler 4.176.0 served the synthetic phone page locally. |
 | Unverified | The exact installed revision, Turnkey, engine compilation, level generation, Shipping cook, WebGPU rendering, game content, phone comfort and performance, and Cloudflare responses. No package or deployment exists. |
 
-The game will run locally in a browser as UE 5.9 WebAssembly with WebGPU. Pages serves a static loader. R2 Standard serves bulk files and range requests. There is one player, no account and no backend. All rendering, memory, battery use and heat belong to the player's device. Desktop browsers run the same web release with keyboard, mouse and controller routing. Keep touch off on desktop unless explicitly selected. A static control study must never be presented as the game.
+The historical UE experiment targeted WebAssembly and WebGPU. Pages serves a static loader. R2 Standard serves bulk files and range requests. There is one player, no account and no backend. All rendering, memory, battery use and heat belong to the player's device. Its earlier desktop input plan is retired. A static control study must never be presented as the game.
 
 ## What changes on the phone
 
@@ -24,7 +81,7 @@ The baseline comes from [GDD sections 2, 4, 5, 6, 7 and 9](GDD.md), the [brief](
 | --- | --- | --- |
 | Two input families, remapping, dead zones, invert, adjustable aim assist and four hold or toggle actions | Thumbs cover the view. Two fingers cannot hold a stick and aim while tapping a third control. | Add a third input family for phones. Drag on Fire or Aim to steer. Offer latched aim and sprint. Preserve desktop bindings and controller prompts. |
 | HUD, compass, minimap, in-world scan, 80–150% UI, four subtitle sizes and up to four dialogue options | A landscape phone can have only 360 CSS px of height before the notch and browser bars. | Reserve the center, use paged selectors, respect physical insets and reflow text independently of rendering scale. |
-| Lumen, Nanite, virtual shadows, temporal upscaling, volumetric weather, heavy reflections | The web renderers have different features. Upscalers, HDR, refresh control and haptics depend on the browser and hardware. | Test mobile deferred on desktop web and mobile forward on phones. Do not offer ineffective toggles. Preserve the authored Windows targets. |
+| Lumen, Nanite, virtual shadows, temporal upscaling, volumetric weather, heavy reflections | The web renderers have different features. Upscalers, HDR, refresh control and haptics depend on the browser and hardware. | Use light probes or baked colors, distance culling and controlled planar reflections for the mobile client. Preserve the authored concepts. |
 | GTX 1660 Ti or RTX 2060 minimum, RTX 3060 recommended, 16 GB RAM and SSD at both tiers | A WebGPU adapter can expose different texture and memory capabilities. A phone shares memory between the CPU, browser and graphics. | Inspect the adapter and measure the whole tab on each supported device. Never convert the Windows hardware tiers directly into phone requirements. |
 | 1080p at 30–45 FPS on Low, 60 FPS on recommended Medium to High, p99 under 25 ms, no traversal hitch above 50 ms | A 30 FPS cap alone has a 33.33 ms frame interval. A warm phone may throttle. | Use the approved phone timing goal below. Record mean, tail, 1% lows, hitches and thermal drift. Preserve the PC thresholds. |
 | Under 5 GB packaged, under 20 seconds to load, 40 people at Perf Street, six combatants at Perf Combat and three traversal layers | A cold browser download, Wasm heap and whole-tab working set are three different limits. | Stream cells, keep one persistent world, cap initial transfer, test both tides and keep all six threats. Record cold and warm time independently. No promise of 20 seconds on a phone. |
@@ -138,7 +195,7 @@ Control centers stay within 180 px of their assigned lower corner along both axe
 
 ## Phone rendering budgets
 
-These limits are for phone trials. [The budget data](../tools/harbor_tools/phone_perf.py) drives offline analysis. Nothing here changes Windows scalability.
+These limits are for phone trials. Ignore the Wasm-only rows for the current WebGL client. [The budget data](../tools/harbor_tools/phone_perf.py) drives offline analysis. Windows scalability is historical.
 
 | Cost | Phone Low | Phone Medium | How to check |
 | --- | --- | --- | --- |
@@ -290,11 +347,11 @@ The [phone companion](../Web/Phone/README.md) includes an adapter for the isolat
 5. Export a selected slot to a local, versioned JSON file. For import, reject oversize files, wrong format, malformed bytes, checksum failure and engine schema or state mismatch before confirmation. On confirmation retain the previous value in the same transaction. Check the backup by restoring into a spare slot before clearing browser data. The proposed 8 MiB decoded limit is per slot.
 6. [WebKit storage policy][webkit] and [ITP][itp] describe eviction under pressure and a seven-day inactivity rule measured in **days of Safari use** without site interaction when tracking prevention applies. Home Screen apps have separate usage accounting. [Chrome on Android][persist] has no guaranteed retention period for best-effort data. Inactive origins can be evicted under storage pressure. [Browser policies][eviction] vary by version and mode. Users can clear data even after persistence is granted. Changing hostname, protocol, profile or browser can make saves inaccessible. Offer export before upgrades, testing and origin changes.
 
-## Device protocol
+## Archived Unreal course test protocol
 
-**Real results come from the owner.** There are two physical phones in scope. Use the control study now, the [Quay rehearsal](PHONE_BUILD.md) after the first UE cook and the procedure below on the eventual **Shipping game**. Keep separate records for each. If either phone cannot start, record the reason and stop its game tests. Do not force GPU flags to make a device pass.
+These engine-only instructions applied to the old experimental test course. Its Windows and WebGPU requirements do not apply to the current game.
 
-### Minimum matrix
+### Original experimental matrix
 
 | Priority | Device | Configuration and purpose |
 | --- | --- | --- |
@@ -305,7 +362,7 @@ The [phone companion](../Web/Phone/README.md) includes an adapter for the isolat
 
 **Equipment.** Use a USB data cable, a development computer, the pinned Windows UE and SDK toolchain, Python 3.10+, the correct Shipping files and a trusted local HTTPS test origin or approved 11W test URL. For Android use [Chrome remote debugging][chrome-debug] and the Performance, Network, Application and Memory panels. For iPhone use a Mac with Safari's Develop menu and [Web Inspector][safari-debug] enabled on the iPhone. Use a thermometer at the same rear-case point on each run if available. A surface reading is not silicon temperature. Keep a stopwatch, fresh test browser profiles, Wi-Fi and a cellular connection with sufficient data. Use a consenting caller and three independent testers.
 
-### Exact sequence per supported device and preset
+### Archived steps for a cooked Unreal build
 
 1. **Identify the run.** Generate `device-log.csv`, `frames.csv` and `memory.csv` with `phone-review`. Make one copy per build and preset. Record engine build, cook identifier, OS, browser, GPU and features, orientation, viewport, device pixel ratio, insets, render scale and refresh rate. Photograph or record no personal data. Note brightness, case, room temperature, battery level, charging and power-saving state. Start cooled, unplugged, at fixed brightness, with unrelated tabs closed. Log separately if USB charging or inspection changes results.
 2. **Check startup.** Open `?compat=1` first. Record adapter, renderer, texture support and any rejection reason. On missing GPU or WebGPU require an accessible card with recovery, working Back or Reload, no blank canvas and no large transfers. Confirm one texture set loads on supported phones. Open the real map with `?debug=1`. Record console startup and trace identifiers. Inspect a known byte range at both origins, verifying raw 206 bytes on R2, isolation, MIME, CORS and any whole-module encoding.

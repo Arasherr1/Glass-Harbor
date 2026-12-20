@@ -71,3 +71,15 @@ The project owner approved both states on 19 December 2026. OpenAI image generat
 ## Phone control study
 
 The local [control study](MOBILE.md#control-study) embeds the unchanged GH-REF-01 still for layout review only. The touch icons are original inline vector paths in [controls.mjs](../Web/Phone/controls.mjs). The optional audio check synthesizes a short tone locally. These add no LFS objects, third-party assets or cooked content. The study and its sample dialogue are excluded from the game release.
+
+## Mobile campaign · 20 December 2026
+
+| Source | Use | SHA-256 |
+| --- | --- | --- |
+| [Rook](../Mobile/art/rook.webp), 1860 × 846 WebP | Main menu, pause, rotation prompt and mobile handoff | `4e916fd599f085c12ddecd6dc17c36a1dac8826c3457cd9b635511ae8f5730e0` |
+| [Contacts](../Mobile/art/contacts.webp), 1536 × 1024 WebP | Six portraits in reading order. Oyelaran, Pylon, Varga, Brine, Doc Teo and Lull | `40139a16580c2667323e3172e4241c4c7308c316ce33c1a15cf876ee1a8b5b54` |
+| [QR](../Mobile/art/open-on-phone.svg) | Locally generated using the QR encoder in `qrcode-terminal` 0.12.0 for the [phone URL](https://glass-harbor.arasher1200.workers.dev/). No tracking or URL shortener. | `365a2b0c27c58a1407b61d990bcbbab21ca1efa883b79d215473bbad958a2c82` |
+
+The two new paintings are OpenAI image generation outputs for Glass Harbor under the applicable service terms. They are encoded as WebP for distribution. The seven earlier concept files remain separate reference art. The playable world, characters in motion, icons, signs, particles, dialogue and sound are original work developed with Codex for this project. The renderer constructs geometry and textures in the browser. [Audio](../Mobile/src/audio.ts) synthesizes music, ambience and effects without recorded samples or cloned voices.
+
+[The art build](../Mobile/scripts/art.mjs) embeds the license text from Three.js (MIT), Barlow, Barlow Condensed and IBM Plex Mono (SIL Open Font License) in the game. Find it under **Settings → Credits & licenses**. Versions are locked in [package-lock.json](../Mobile/package-lock.json). The game does not fetch third-party scripts, models, fonts or sound at runtime.

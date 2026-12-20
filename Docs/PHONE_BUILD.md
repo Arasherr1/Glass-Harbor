@@ -1,4 +1,6 @@
-# Build and test the phone course
+# Archived Unreal phone course
+
+The current [mobile-only game](../Mobile/README.md) builds with Node.js and Python. Its Cloudflare release does not use the old editor test course described below.
 
 Use this procedure to try the **isolated Quay validation level** once a Windows UE 5.9 workstation is available. The files here are source. No Unreal build, render, physical device result or hosted game has been verified. The [control study](MOBILE.md#control-study) runs without an editor.
 

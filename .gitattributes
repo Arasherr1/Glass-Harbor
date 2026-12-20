@@ -27,3 +27,14 @@ site/*.webp binary
 site/*.html text eol=lf linguist-generated=true
 site/_headers text eol=lf
 site/.assetsignore text eol=lf
+
+# Publish all phone assets from a plain clone. Do not serve LFS pointers.
+Mobile/art/*.webp binary
+Mobile/site/*.png -filter -diff -merge -text
+Mobile/site/*.html text eol=lf linguist-generated=true
+Mobile/site/*.webmanifest text eol=lf
+Mobile/site/sw.js text eol=lf linguist-generated=true
+Mobile/site/_headers text eol=lf
+Mobile/site/.assetsignore text eol=lf
+# The generated bundle embeds third-party GLSL as literal strings.
+Mobile/site/index.html -whitespace

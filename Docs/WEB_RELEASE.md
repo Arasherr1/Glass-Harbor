@@ -2,11 +2,9 @@
 
 ## Connected GitHub project
 
-Open [Glass Harbor on Cloudflare](https://glass-harbor.arasher1200.workers.dev/) in Chrome on the Galaxy S24 FE. Turn the phone sideways and tap **Halo → Ping**, then **Menu → Device checks → Test Wasm logic**.
+**[Play Glass Harbor](https://glass-harbor.arasher1200.workers.dev/)** in Chrome on Android or Safari on iPhone. Turn the phone sideways and tap **Start game**. Walk toward Kettle & Static, then tap **Use**. Computers show a QR code pointing to this same address.
 
-If the controls need more room, tap **Go full screen**. Use **Menu → Exit full screen** to return. On browsers without that button, hide the browser toolbar or reduce display zoom. The controls appear once at least 500 × 286 CSS pixels remain inside the safe area and margins.
-
-The connected Worker serves the touch study at `/`. The page shows the approved Lantern Row still, interactive controls and an optional Wasm logic check. It contains no Unreal runtime or playable 3D level.
+The active release is exclusively mobile. Its TypeScript and Three.js client renders in WebGL 2 and plays synthesized sound after a tap. Saves stay on the device. The root path `/` serves the campaign. Other routes such as `/phone`, `/Docs/GDD.md` and `/src/main.ts` should return 404. No game server, Unreal installation, account system, external CDN, Pages site or R2 request is required.
 
 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) → **glass-harbor** → **Settings → Build** uses these [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
 
@@ -18,38 +16,39 @@ The connected Worker serves the touch study at `/`. The page shows the approved 
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
 
-Use the deployment for the **new commit**. Retrying an older revision can check out code that predates the fix. If the previous workaround was entered, clear the long build command and restore the default deploy command. Confirm the Worker name matches [wrangler.jsonc](../wrangler.jsonc). No new token, build variables, uploads, database or R2 bucket are needed for the study.
+The [root Wrangler configuration](../wrangler.jsonc) publishes **only** [Mobile/site/](../Mobile/site). The [asset allowlist](../Mobile/site/.assetsignore) exposes seven files. The entry contains the game, title and character art, fonts, sound code and licenses. The remaining files are the offline worker, home-screen manifest, three icons and the 404 document. The [header rules](../Mobile/static/_headers) apply at the edge. There is no need for secrets in the repository or for a server-side build. The main document is under 3 MiB uncompressed.
 
-## Why the Git build failed
+### Prepare and verify a release
 
-The 19 and 20 December logs show the default Workers command running in a source checkout. GitHub revision [855e2b2](https://github.com/Arasherr1/Glass-Harbor/commit/855e2b28afced18adecc019a7cd3fdef57cfd77c) lacked both a root Wrangler configuration and a ready site. Wrangler 4.176.0 reproduced the missing directory error. The same npm warning appeared in a passing dry run.
-
-The default config now serves only [site/](../site) with [Worker static assets](https://developers.cloudflare.com/workers/static-assets/). It needs no compiler or Git LFS download during deployment. The entry page embeds the phone UI and the small diagnostic. A lossless WebP delivers the approved artwork. [The allowlist](../site/.assetsignore) limits public assets to that image, the entry and a 404 page. Headers enable browser isolation and revalidation. Missing paths, including `/phone`, return 404. The game will have its own deployment.
-
-### Verify or refresh the study
-
-A local check from the repository root uses the same configuration as Cloudflare. Neither command publishes.
+From the repository root use Node.js 22.18 or newer and Python 3.10 or newer. Keep `Mobile/site` and its source in one commit. `npm run stage` refreshes the public assets locally. For a clean checkout without edits, omit the stage step to verify the committed bytes independently.
 
 ```sh
+cd Mobile
+npm ci
+npm test
+npm run stage
+npm run verify-site
+cd ..
+python3 -B -m unittest discover -s tools/tests -v
 npx wrangler@4.176.0 deploy --dry-run
 npx wrangler@4.176.0 dev --local
 ```
 
-Edit the [review template](../tools/harbor_tools/review/), the shared [phone modules](../Web/Phone/) or the [layout](../tools/harbor_tools/touch.py). With Emscripten 6.0.10 active, regenerate the tracked files locally, then test. Keep the current WebP when only the UI changes.
+These commands stay local. See the [browser walkthroughs](../Mobile/README.md#browser-checks) for controls, layout, storage and loss of connectivity. Pushing to `main` triggers Workers Builds. Check the new commit's Cloudflare status and confirm the served HTML and `sw.js` hashes against the staged files. Retrying an earlier build checks out that earlier revision.
 
-```sh
-python3 -B -m tools.harbor_tools.worker_site
-python3 -B -m unittest tools.tests.test_worker_site -v
-python3 -B tools/harbor.py web-check site
-```
+### Updates and offline play
 
-The generic asset check verifies file limits. The game-specific check with `--phone` should reject the study. Keep source files, test records, credentials, configuration files and cooked packages outside `site/`. Git pushes to a connected branch may publish automatically.
+Keep the first load online. If allowed, the browser installs [the service worker](../Mobile/scripts/worker.js) and caches just the root game page, manifest and icons on this origin. Online navigation asks the network for the latest release. After updating GitHub, reopen the same root URL while online. If the game is open, save before reloading. An offline launch requires a successful prior installation and retained site storage. Export important saves from **Menu → Saves** before deleting site data or moving to the installed home-screen app. A complete build needs no account or R2 transfer budget.
 
-For a separate, manual [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/#drag-and-drop), the optional command `python3 -B tools/harbor.py phone-review --pages-zip` creates a self-contained ZIP from the original Git LFS image. Add `--wasm-check` to include the diagnostic. This ZIP is unnecessary for the connected Worker.
+### Why the earlier build failed
 
-## Future 3D game
+The [earlier revision](https://github.com/Arasherr1/Glass-Harbor/commit/855e2b28afced18adecc019a7cd3fdef57cfd77c) lacked a root configuration and a ready static directory. Wrangler 4.176.0 reproduced the error. A root config originally served the control study. The old [site/](../site) and its `python3 -B -m tools.harbor_tools.worker_site` generator remain isolated historical fixtures. Running that command does not update the playable campaign.
 
-The 3D Quay requires a Windows Unreal Engine 5.9 Shipping build with Wasm and WebGPU. Keep [wrangler.pages.jsonc](../wrangler.pages.jsonc) separate from the Worker. It selects only `Packaged/Web/Pages` after a verified cook. The eventual game entry is `/phone` on that Pages project. The same client targets Chrome on the Galaxy S24 FE and Safari on iPhone 15 Pro or newer with iOS 27. The cook, GPU rendering and real phone checks remain pending.
+---
+
+## Archived Unreal packaging research
+
+The rest of this document records the experimental Unreal 5.9 Shipping path. Its old `/phone` entry, Windows requirements, Pages/R2 plan, budget and unpublished status apply only to that experiment. [wrangler.pages.jsonc](../wrangler.pages.jsonc) remains separate from the active Worker.
 
 ## From a Windows build to a local package
 

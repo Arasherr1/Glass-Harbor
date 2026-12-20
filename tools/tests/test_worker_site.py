@@ -1,4 +1,4 @@
-"""The GitHub checkout must already contain a working, isolated control study."""
+"""Publish the mobile campaign only. The earlier control study stays reproducible in isolation."""
 
 import base64
 import hashlib
@@ -15,13 +15,50 @@ class WorkerSiteTests(unittest.TestCase):
         config = json.loads((root / "wrangler.jsonc").read_text(encoding="utf-8"))
         self.assertEqual(config["name"], "glass-harbor")
         self.assertRegex(config["compatibility_date"], r"^\d{4}-\d{2}-\d{2}$")
-        self.assertEqual(config["assets"], {"directory": "./site", "not_found_handling": "404-page"})
+        self.assertEqual(config["assets"], {"directory": "./Mobile/site", "not_found_handling": "404-page"})
         self.assertFalse({"pages_build_output_dir", "build", "main"} & config.keys())
         pages = json.loads((root / "wrangler.pages.jsonc").read_text(encoding="utf-8"))
         self.assertEqual(pages["pages_build_output_dir"], "./Packaged/Web/Pages")
         self.assertNotIn("assets", pages)
 
-    def test_assets_are_available_without_lfs_and_exclude_source(self):
+    def test_mobile_site_is_an_isolated_playable_export(self):
+        base = worker_site.SITE.parent / "Mobile"
+        public = base / "site"
+        names = {"gh-192.png", "gh-512.png", "harbor.svg", "manifest.webmanifest", "sw.js",
+                 "index.html", "404.html"}
+        self.assertEqual({f.name for f in public.iterdir()}, names | {".assetsignore", "_headers"})
+        rules = (public / ".assetsignore").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(rules[0], "*")
+        self.assertEqual(set(rules[1:]), {"!" + name for name in names})
+        html = (public / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="glass-harbor-game"', html)
+        self.assertIn('id="world"', html)
+        self.assertIn("Kettle & Static", html)
+        self.assertIn("Play on your phone", html)
+        self.assertIn("glass-harbor-mobile-v1", html)
+        self.assertNotIn("Touch study", html)
+        self.assertNotIn("Input preview", html)
+        self.assertNotIn("window.harbor", html)
+        self.assertNotIn('src="/src/', html)
+        self.assertEqual(html.count("data:image/webp;base64,"), 2)
+        self.assertLess(sum(f.stat().st_size for f in public.iterdir()), 5*1024*1024)
+        manifest = json.loads((public / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["orientation"], "landscape")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["start_url"], "./")
+        for icon in manifest["icons"]:
+            png = (public / icon["src"]).read_bytes()
+            self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        for file in ["404.html", "_headers"]:
+            self.assertEqual((public / file).read_bytes(), (base / "static" / file).read_bytes())
+        self.assertIn("no-cache", (public / "_headers").read_text(encoding="utf-8"))
+        sw_template = (base / "scripts" / "worker.js").read_text(encoding="utf-8")
+        version = hashlib.sha256((public / "index.html").read_bytes() +
+                                 (public / "manifest.webmanifest").read_bytes()).hexdigest()[:16]
+        self.assertEqual((public / "sw.js").read_text(encoding="utf-8"),
+                         sw_template.replace("__VERSION__", version))
+
+    def test_archived_study_assets_are_available_without_lfs_and_exclude_source(self):
         site = worker_site.SITE
         rules = (site / ".assetsignore").read_text(encoding="utf-8").splitlines()
         self.assertEqual(rules, ["*", "!index.html", "!404.html", "!lantern-row.webp"])

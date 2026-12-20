@@ -1,0 +1,53 @@
+import {defaults,validState,copy,fresh,Game} from './game.ts'
+import type {Options,State} from './game.ts'
+
+export const SLOT='gh.mobile.run.v1', PREFS='gh.mobile.controls.v1'
+export type Slot={state:State;checkpoint:State;dock:State|null;finished:boolean}
+export function parseOptions(data:unknown,lessMotion=false):Options{
+  const o:Options={...defaults,keys:{},still:lessMotion}
+  if(!data||typeof data!=='object')return o
+  for(const k of Object.keys(o) as (keyof Options)[]){
+    const v=(data as Record<string,unknown>)[k]
+    if(typeof o[k]==='boolean'&&typeof v==='boolean')Object.assign(o,{[k]:v})
+    if(k==='graphics'&&(v==='low'||v==='auto'||v==='high'))o.graphics=v
+    if(k==='size'&&(v==='compact'||v==='regular'||v==='large'))o.size=v
+    if(k==='vision'&&(v==='standard'||v==='tritanopia'||v==='deuteranopia'||v==='protanopia'))o.vision=v
+    if(k==='keys'&&v&&typeof v==='object'){
+      for(const [action,key] of Object.entries(v))if(/^[a-z_]{1,16}$/.test(action)&&typeof key==='string'&&/^[A-Za-z0-9]{1,24}$/.test(key))o.keys[action]=key
+    }
+    if(typeof o[k]==='number'&&typeof v==='number'&&Number.isFinite(v)){
+      const bounds:Record<string,number[]>={sensitivity:[.4,2],fov:[70,110],deadZone:[0,.45],opacity:[.5,1],subs:[0,3],detection:[.25,1.6],uiScale:[.8,1.5]}
+      const [min,max]=bounds[k]??[0,1]
+      if(v>=min&&v<=max)Object.assign(o,{[k]:k==='subs'?Math.round(v):v})
+    }
+  }
+  o.gyro=false
+  return o
+}
+export function parseSlot(raw:unknown):Slot|null{
+  if(!raw||typeof raw!=='object')return null
+  const save=raw as Slot
+  if(!validState(save.checkpoint))return null
+  const state=validState(save.state)?save.state:copy(save.checkpoint)
+  const dock=validState(save.dock)&&save.dock.cargo&&!save.dock.ending?save.dock:null
+  return {state,checkpoint:save.checkpoint,dock,finished:Boolean(state.ending&&save.finished===true)}
+}
+export function snapshot(g:Game):Slot{
+  return {state:copy(g.s.hp>0?g.s:g.checkpoint),checkpoint:copy(g.checkpoint),dock:g.dockSave&&copy(g.dockSave),finished:g.scene==='end'}
+}
+export function restore(save:Slot|null,options:Options){
+  const g=new Game(save?save.state:fresh(),options)
+  if(save){
+    g.checkpoint=copy(save.checkpoint)
+    g.dockSave=save.dock&&copy(save.dock)
+    g.immunity=2
+    if(save.finished)g.scene='end'
+  }
+  return g
+}
+export function read(key:string){
+  try{return JSON.parse(localStorage.getItem(key)??'null')}catch{return null}
+}
+export function write(key:string,value:unknown){
+  try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
+}

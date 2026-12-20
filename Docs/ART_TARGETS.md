@@ -1,5 +1,7 @@
 # Glass Harbor · Art targets
 
+**Mobile only, 20 December 2026.** These six approved images remain art-direction references. Their earlier Windows-specific render and capture settings are historical. The mobile release uses stylized real-time WebGL 2 geometry, planar reflections and atmospheric lighting. See [phone differences](MOBILE.md#differences-to-check-against-the-art-targets). The artwork below remains unchanged. The [playable game](../Mobile/README.md) has not met the six-shot quality bar yet.
+
 ## Shot 01 · Lantern Row at night
 
 [![Approved concept B, with stairs on the left and Kettle & Static on the right](Reference/01-Lantern-Row.png)](Reference/01-Lantern-Row.png)

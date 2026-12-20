@@ -1,6 +1,8 @@
 # Glass Harbor — Game Design Document (v2)
 
-*Single-player UE5 vertical slice · to be built with GPT-6.3 Astra · v2 prepared Dec 19, 2026*
+*Single-player mobile action RPG · original design 19 December 2026 · mobile-only revision 20 December 2026*
+
+**Release decision.** The owner selected mobile exclusively. Landscape touch on iPhone and Android is the primary input. The playable client in [Mobile/](../Mobile/README.md) runs locally in the browser. The original Unreal project and Windows-specific targets are historical references. Section 12 distinguishes the current implementation from the design goals.
 
 Save this file as `Docs/GDD.md`. It is the source of truth for every prompt in `Astra_Prompts.md`. Section numbers are stable, so prompts that refer to "GDD section 3, 4, 5" still point to the right place.
 
@@ -42,7 +44,7 @@ Save this file as `Docs/GDD.md`. It is the source of truth for every prompt in `
 - Five enemy archetypes, one mini-boss, three scripted ending encounters (reusing enemies and arenas).
 - Three quickhacks, three Lull abilities, three implants (two tiers each), three skill trees.
 - About 40 NPCs and 120 barks. Dialogue with skill checks. Faction reputation.
-- Gamepad and keyboard/mouse, full options menu, accessibility set (section 9), save/load.
+- Phone touch controls for every required action, full options menu, accessibility set (section 9), save/load.
 - Playtime: 60 to 90 minutes on the main path, 2 to 2.5 hours with gigs and exploration.
 
 **Out:** open world, vehicles, multiplayer, romance, crafting, character creator, full voice acting (subtitles plus placeholder audio hooks).
@@ -288,32 +290,12 @@ Minimal HUD: health, Bandwidth, Lull Charges, ammo, Heat level, tide icon. Minim
 
 ## 6. Technical targets
 
-- Unreal Engine 5 (latest stable), Windows 64-bit, C++ for core systems, Blueprints for content glue.
-- Lumen GI and reflections, Nanite, virtual shadow maps, temporal upscaling with DLSS/FSR/TSR options.
-- Gameplay tuning values live in data assets. Story logic is data-driven.
-- Git with Git LFS. Clear folder structure and naming convention.
-
-**Targets (to validate on real hardware)**
-
-| | Minimum | Recommended |
-|---|---|---|
-| GPU | GTX 1660 Ti / RTX 2060 class | RTX 3060 class |
-| RAM | 16 GB | 16 GB |
-| Storage | SSD required | SSD |
-| Target | 1080p, 30 to 45 FPS, Low | 1080p, 60 FPS, Medium to High with upscaling |
-
-Design to the **Medium preset as the baseline**. If 60 FPS on High is not reachable, ship Medium at 60.
-
-**Stutter and hitch plan** (players hate hitches more than a low average FPS)
-
-- Precompile shaders and use PSO precaching or a bundled PSO cache. Add a first-launch precompile step with a progress bar.
-- No hitch above 50 ms during normal traversal. Test with a scripted traversal route and record hitches.
-- Stream the undercroft, interiors and tide states without frame-time spikes. Astra chooses the streaming approach (level streaming or World Partition).
-- Two pre-authored tide states instead of a live water simulation.
-- Scalability: Low preset swaps Lumen reflections for cheaper reflections.
-- Packaged build under 5 GB. Load time under 20 seconds.
-
-**Named perf scenes:** *Perf Street* (market crowd, 40 NPCs, high tide), *Perf Combat* (six enemies, VFX, hacks), *Perf Traverse* (scripted route through all three layers).
+- Mobile browsers only. Chrome on Galaxy S24 FE and Safari on an iPhone 15 Pro or newer are the two physical validation paths. Landscape with safe-area insets. Single player, no account and no backend.
+- Current implementation uses TypeScript and Three.js with WebGL 2, Web Audio and IndexedDB. The GitHub-connected Cloudflare Worker serves the static build on the free plan. All game logic and rendering run on the device.
+- Phone Low up to 960 × 540, Phone Medium up to 1280 × 720. Dynamic resolution, reduced reflections and rain at Low, full-size UI at either setting. Preserve forty identities and promote the nearest twelve or twenty residents to full models. Validate the scene with all forty in range separately.
+- Both tiers target 30 FPS. Mean frame time at most 33⅓ ms, p99 at most 40 ms, zero traversal frames over 50 ms. Use [the mobile budgets](MOBILE.md#phone-rendering-budgets) for draw calls, whole-tab memory, textures and transfer. Measure cold load against 20 seconds on a recorded connection.
+- One persistent scene with two tide states, shared meshes, batched geometry and distance culling. Warm shaders before accepting gameplay input. Keep local saves across interruption and page restart.
+- Perf Street, Perf Combat and Perf Traverse remain desired device workloads. Record a market crowd at high tide, six simultaneous enemies with hacks and effects, and an uninterrupted traversal across the three layers.
 
 ## 7. Definition of done
 
@@ -321,29 +303,29 @@ Design to the **Medium preset as the baseline**. If 60 FPS on High is not reacha
 - Every ending changes at least three world elements in Lantern Row and one rule of play (the epilogue modifier).
 - Every combat space is playable by stealth, hacking and force.
 - Both tide states are playable and tested in all three layers.
-- 99th-percentile frame time under 25 ms in the three perf scenes. No traversal hitch above 50 ms.
-- Full gamepad support, remappable keys, and the accessibility set in section 9.
-- Automated tests pass. The packaged build installs and runs from a clean folder.
+- 99th-percentile frame time at or below 40 ms in all three phone scenes. No traversal hitch above 50 ms.
+- Every required flow is playable with touch alone in either handedness. Meet the accessibility goals in section 9.
+- Automated tests pass. The served game starts in a fresh mobile browser, handles rotation, locks and interruptions, and resumes a saved mission.
 
 ## 8. Originality and legal
 
 Original IP only. No names, characters, lore or assets from existing games. Every generated asset is logged with source and license in `Docs/ASSET_LOG.md`.
 
-**Steam AI disclosure.** Steam rewrote its rules in January 2026. Developers disclose generative AI used to create content that ships with the game (images, audio, text and similar) and any AI content generated during gameplay. AI-powered development tools such as code assistants are exempt. Dialogue written by Astra and AI-generated 3D assets or concept art that ship in the game would likely need disclosure. Rules change, so check Steam's current form at submission. Keep `Docs/ASSET_LOG.md` accurate so the disclosure is easy.
+**Historical distribution note on Steam AI disclosure.** Steam rewrote its rules in January 2026. Developers disclose generative AI used to create content that ships with the game (images, audio, text and similar) and any AI content generated during gameplay. AI-powered development tools such as code assistants are exempt. Dialogue written by Astra and AI-generated 3D assets or concept art that ship in the game would likely need disclosure. Rules change, so check Steam's current form at submission. Keep `Docs/ASSET_LOG.md` accurate so the disclosure is easy.
 
 ## 9. Accessibility and UX
 
-- **Input:** full keyboard/mouse and gamepad support, full rebinding, adjustable aim assist, toggle or hold for sprint, crouch, aim and interact, sensitivity and dead zones, invert options, vibration scale.
+- **Input.** Landscape touch only is sufficient for play. Mirror the hands independently of text direction. Allow 48 px minimum targets, configurable size and opacity, adjustable aim assist, toggle or hold for sprint, crouch, aim and interact, sensitivity and dead zones, invert options, vibration scale.
 - **Comfort:** FOV slider (70 to 110), toggles for head bob, camera shake, motion blur, chromatic aberration, film grain and lens flare.
 - **Vision:** colorblind modes (protanopia, deuteranopia, tritanopia) with alternate marker colors, never color alone (use icons and shapes), high-contrast HUD option, UI scale 80 to 150%.
 - **Text and audio:** subtitles with speaker names, four sizes, adjustable background opacity. Separate sliders for master, music, effects, voice and ambience. Mono audio option. Visual direction indicators for damage and for stealth noise.
 - **Assists:** Story difficulty, hacks as tap instead of hold, infinite Bandwidth toggle, stealth detection speed slider.
-- **Graphics options:** presets plus individual settings, upscaler choice, frame cap, VSync, HDR.
+- **Graphics options.** Automatic, Phone Low and Phone Medium with dynamic internal resolution and a 30 FPS cap. Expose only settings the phone browser can control.
 - **Saves:** autosave, three manual slots, quicksave, checkpoint before the point of no return.
 
 ## 10. Priorities (MoSCoW)
 
-**Must:** movement and gunplay, stealth detection, three quickhacks, two tide states, Lull Murmur, main quest with ripples R1 to R5, three gated endings, five enemy archetypes, save/load, gamepad, basic settings, performance targets.
+**Must:** movement and gunplay, stealth detection, three quickhacks, two tide states, Lull Murmur, main quest with ripples R1 to R5, three gated endings, five enemy archetypes, save/load, touch-only navigation, basic settings, performance targets.
 
 **Should:** life paths, weapon mods and ammo types, gigs 1 and 2, Heat, Halo lease tiers, full accessibility set, Echoes, Lull Lullaby and Wake.
 
@@ -362,19 +344,15 @@ If time runs short, cut from the bottom of Should first.
 1. Should Rook be voiced, or stay text-only for the slice?
 2. Music source: commission a composer, use a licensed library, or use AI music (which would need disclosure)?
 3. When to add Persian localization (the text pipeline is ready for it, right-to-left needs its own pass)?
-4. Which gamepad and test PC will be used for validation?
+4. The validation phones are Galaxy S24 FE and iPhone 15 Pro or newer. Record their exact operating systems and browsers.
 5. Final minimum spec after the first real performance captures.
 
 ## 12. Web and Phone
 
-The [owner approved](PROGRESS.md) a second, experimental release target. Unreal Engine 5.9 runs locally in desktop and phone browsers through WebAssembly and WebGPU. The free Cloudflare plan serves static files through Pages and R2. Play is single-player. Saves stay on the device with file export and import. There is no account, backend or remote rendering.
+**Only mobile is in release scope.** This decision supersedes the 19 December dual-platform plan. A desktop browser provides a phone link and QR code. It does not start the game. The [live address](https://glass-harbor.arasher1200.workers.dev/) is the Worker root. No desktop download or dedicated handset app is planned.
 
-Windows remains primary. Sections 1–11 and all [PC art targets](ART_TARGETS.md) still apply to the Windows slice. The story, quests, endings, combat rules and both tides are unchanged. The web target decision gives permission to investigate feasibility. A specific engine revision, Shipping cook and physical-device results are still missing.
+The approved 112 px stick, 64 px Fire button and 48 px minimum targets apply to the regular touch layout. Keep the two visual tiers and timing goals from section 6. The six [approved concepts](ART_TARGETS.md) guide lighting, composition and narrative details. Mobile uses a stylized interpretation. The city scale and length in sections 2 and 7 remain goals.
 
-The owner approved the following phone requirements separately on 19 December 2026. They are acceptance targets. Hardware measurements remain outstanding.
+**Current campaign.** The walkable route includes Lantern Row, the bar counter, Stilt Market, Salt Saints, Garden Span and Meridian Dock. Three branches lead to Dry Dock, Ward Nine and the rooftop garden. The current layout spans about 76 × 158 m in plan with a lower service walk and elevated decks, compared with the intended 400 × 400 m district. It has no measured 60–90 minute completion. The campaign includes all three gated ending sequences, the four optional jobs and ten Echoes. Progression, the crowd, dialogue, AI, tide interactions and epilogue behavior are smaller than the full sections 3–5 design. See [coverage and gaps](../Mobile/README.md#campaign-coverage).
 
-1. Add landscape touch to the two input families in section 9. Keep the desktop bindings. The regular layout uses a 112 px stick, 64 px Fire button and 48 px minimum targets.
-2. Use the mobile forward renderer with reduced lighting, reflections, weather and crowd detail. From the 1080p, 40-person PC scene, target Low at up to 960 × 540 with 12 full-detail people and Medium at up to 1280 × 720 with 20. Keep 40 gameplay identities. See the [shot-by-shot differences](MOBILE.md#differences-to-check-against-the-art-targets).
-3. Target 30 FPS on phones with p99 at or below 40 ms and no traversal frames above 50 ms. Retain the recommended PC target of 60 FPS and p99 below 25 ms.
-
-See the [phone plan and test protocol](MOBILE.md) for the complete control map, budgets, browser limits and evidence required for acceptance.
+**History.** The UE 5.9 web feasibility decision and Windows implementation are preserved in the [progress log](PROGRESS.md) and [archived engine plan](ENGINE_HISTORY.md). Unreal cooks, Wasm texture sets and R2 usage do not apply to the static WebGL release. Preserve the [device protocol](MOBILE.md#device-protocol) and verify on real phones before claiming hardware acceptance.

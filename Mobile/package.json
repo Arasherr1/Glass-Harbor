@@ -1,0 +1,32 @@
+{
+  "name": "glass-harbor-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "art": "node scripts/art.mjs",
+    "dev": "npm run art && vite",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "build": "npm run art && npm run check && vite build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "stage": "npm run build && node scripts/stage.mjs",
+    "verify-site": "npm run build && node scripts/stage.mjs --check"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "sharp": "0.34.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}
