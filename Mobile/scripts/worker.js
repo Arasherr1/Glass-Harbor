@@ -30,15 +30,32 @@ async function serve(request,key){
     if(hit)return hit
   }
   if(key!==base)return fetch(request)
-  try{
-    const page=await fetch(base,{cache:'no-cache',redirect:'error'})
+  // Mobile radios can report online during a handover without delivering
+  // any bytes. Race only a complete installed copy against a slow network.
+  // Never cut off a first load or a visit after browser cache eviction.
+  const stop=new AbortController()
+  let timer,finished=false
+  const slowLink=new Promise(resolve=>{
+    timer=setTimeout(async()=>{
+      const hit=await cached()
+      if(!finished&&hit){resolve(hit);stop.abort()}
+    },8000)
+  })
+  async function online(){
+    const page=await fetch(base,{cache:'no-cache',redirect:'error',signal:stop.signal})
     if(!page.ok||!page.headers.get('content-type')?.includes('text/html'))throw Error('Game unavailable')
     if(!(await page.clone().text()).includes('id="glass-harbor-game"'))throw Error('Unexpected page')
     return page
+  }
+  try{
+    return await Promise.race([online(),slowLink])
   }catch(error){
     const copy=await cached()
     if(copy)return copy
     throw error
+  }finally{
+    finished=true
+    clearTimeout(timer)
   }
 }
 self.addEventListener('fetch',event=>{

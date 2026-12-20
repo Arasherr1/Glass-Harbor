@@ -2,6 +2,7 @@
 import argparse
 import re
 import shutil
+import threading
 
 from playwright.sync_api import sync_playwright
 from play_browser import ANDROID, IOS
@@ -74,6 +75,25 @@ def exercise(pw, engine):
                 assert fallback.ok and fallback.from_service_worker
                 page.locator('[data-act="start"]').wait_for()
             fixture.clear()
+            # A hung online connection must yield to the installed copy
+            # before the fixture is permitted to complete its response.
+            waiting, release = threading.Event(), threading.Event()
+
+            def hang():
+                waiting.set()
+                release.wait(45)
+                waiting.clear()
+                return 503, "text/html", b"Late response"
+
+            fixture['/'] = hang
+            try:
+                fallback = page.reload(wait_until='commit', timeout=35000)
+                assert fallback.ok and fallback.from_service_worker and waiting.is_set()
+            finally:
+                release.set()
+                fixture.clear()
+            page.locator('[data-act="start"]').wait_for()
+            print(engine, "opened cached game with a stalled online connection", flush=True)
             # Test atomic installation with the real engine's Fetch integrity
             # checks. Release N+1 is served with a truncated icon, then repaired.
             source = (SITE / "sw.js").read_bytes()

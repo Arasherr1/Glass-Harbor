@@ -32,7 +32,9 @@
 
 **Multiple tabs and imports.** A second tab could replace a 193-second run with an older 40-second run on blur. The current slot is checked in local storage and again within the IndexedDB write. On conflict the stale run stays available for file export. Chromium and WebKit confirmed that a reload recovered the newer run. Validation now rejects enemy coordinates and animation values outside the supported range. A stalled database stops blocking startup after eight seconds. Unread slots stay protected. All fourteen save tests pass.
 
-**Next.** Verify stalled startup in the browsers, upgrades, campaign replays and deployment. Hardware acceptance is pending.
+**Offline reliability.** The installed game now handles a network that claims to be online but stops delivering bytes. An eight-second fallback only cancels the connection when a cached copy is available. Three transfer tests passed. With the prior production version installed, both Chromium and WebKit preserved autosave, quicksave and manual slot 1 through a local upgrade and fired offline without changing the manual file. Repeat the upgrade on the final staged bytes.
+
+**Next.** Complete browser replays, check the clean build and verify the Worker release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

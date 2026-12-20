@@ -4,6 +4,7 @@ import functools
 import http.server
 from pathlib import Path
 import threading
+from urllib.parse import urlsplit
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
@@ -14,16 +15,36 @@ class WorkerAssets(http.server.SimpleHTTPRequestHandler):
         pass
 
     def end_headers(self):
-        for key, value in self.server.policy.items():
-            self.send_header(key, value)
+        # A release upgrade can replace the files (including the CSP hash)
+        # while retaining the same origin, IndexedDB and installed worker.
+        lines = (Path(self.directory) / "_headers").read_text(encoding="utf-8").splitlines()
+        assert lines[0] == "/*"
+        for line in lines[1:]:
+            if line.strip():
+                self.send_header(*line.strip().split(": ", 1))
         super().end_headers()
 
     def do_GET(self):
         fixture = self.server.override.get(self.path)
+        if callable(fixture):
+            fixture = fixture()
+        path = urlsplit(self.path).path
         if fixture:
             status, mime, body = fixture
             self.send_response(status)
             self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                self.end_headers()
+                self.wfile.write(body)
+        elif path in ("/_headers", "/.assetsignore") or not Path(self.translate_path(path)).exists():
+            fallback = Path(self.directory) / "404.html"
+            if not fallback.exists():
+                self.send_error(404)
+                return
+            body = fallback.read_bytes()
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -36,12 +57,9 @@ class WorkerAssets(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def server(folder=SITE, override=None):
-    policy = (folder / "_headers").read_text(encoding="utf-8").splitlines()
-    assert policy[0] == "/*"
     handler = functools.partial(WorkerAssets, directory=str(folder))
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as app:
         app.override = {} if override is None else override
-        app.policy = dict(line.strip().split(": ", 1) for line in policy[1:] if line.strip())
         thread = threading.Thread(target=app.serve_forever, daemon=True)
         thread.start()
         try:
