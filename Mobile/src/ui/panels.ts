@@ -89,7 +89,7 @@ export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confi
       ${frames.samples?`<p id="frame-summary">${frames.summary()}</p>`:''}
       <div class="slot">${frames.running?second('stop-report','Stop recording','close'):second('start-report',frames.samples?'Record again':'Start recording','play')}
       ${frames.samples?second('download-report','Export CSV','logs'):''}</div>
-      <p>${frames.running?'Recording when you play. Return here to save your results.':'Choose a graphics setting before recording.'} Up to 36,000 frames. Memory and temperature require separate device tools.</p>
+      <p>${frames.running?'Recording when you play. Return here to save your results.':'Choose a graphics setting before recording.'} Up to 60,000 frames (about 33 minutes at 30 FPS). Memory and temperature require separate device tools.</p>
       </div>`)
     case 'credits':return page('Credits','Glass Harbor',`<div class="copy"><h3>Glass Harbor</h3><p>Halcyon Reach · Lullaby for a Dead Server</p><p>Based on the Glass Harbor design by Arash. Web edition developed with Codex. Original title and character paintings created with OpenAI image generation. Runtime landscapes, sound and music are generated locally.</p>
       <h3>Third-party licenses</h3><pre>${licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre></div>`)

@@ -1,4 +1,4 @@
-import {frames} from './performance.ts'
+import {frames,Pacer,Resolution} from './performance.ts'
 import './ui/style.css'
 import './ui/hud.css'
 import {Game} from './sim/game.ts'
@@ -68,7 +68,8 @@ const slots=vault.slots
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
-let frameAt=0,simAt=0,saveAt=0,blocked=false,ratio=1,slow=0,fast=0,measured=0
+let saveAt=0,blocked=false
+const pacer=new Pacer(),resolution=new Resolution()
 let openedScene=game.scene
 let interruptedDuringLoad=false
 const history:Panel[]=[]
@@ -94,7 +95,7 @@ function draw(world:View,run:Game){
   // setSize clears the WebGL drawing buffer. Resize immediately before a
   // rendered frame so a browser bar or a quality adjustment cannot blank it.
   if(pendingResize){
-    world.size(root.clientWidth,root.clientHeight,low(),ratio)
+    world.size(root.clientWidth,root.clientHeight,low(),resolution.ratio)
     pendingResize=false
   }
   world.render(run)
@@ -123,7 +124,7 @@ function show(name:Panel,saveHistory=true){
     // The GPU may delay the next frame. Reveal a populated HUD with the
     // scene, including after a save change, without a flash of damage UI.
     if(view)hud.render(game,view,input)
-    simAt=0;frameAt=0;measured=0
+    pacer.reset();resolution.reset(true)
   }
 }
 function checkScreen(){
@@ -196,7 +197,7 @@ async function launch(slot:Slot|null){
       view=new View(canvas)
     }
     const next=restore(slot,prefs)
-    ratio=1;slow=0;fast=0
+    resolution.reset()
     setSize()
     if(!slot)next.note('Rook','Oyelaran’s at the bar. Drag the stick to walk. Swipe to look.',6)
     next.tick(1/60,{side:0,forward:0,shooting:false,run:false,quiet:false})
@@ -366,7 +367,7 @@ function action(id:string){
     input.motion.disable()
     frames.stop()
     Object.assign(prefs,defaults,{keys:{},still:reduce})
-    ratio=1;options();setSize();refresh();return
+    resolution.reset();options();setSize();refresh();return
   }
   if(['map','journal','guide','settings','keys','saves','credits','performance'].includes(id)){
     if(live()){release()}
@@ -392,7 +393,7 @@ menu.addEventListener('input',e=>{
       Object.assign(prefs,{[key]:Number(el.value)})
       if(el.nextElementSibling)el.nextElementSibling.textContent=String(Number(el.value))
     }else Object.assign(prefs,{[key]:el.value})
-    if(key==='graphics'){frames.stop();ratio=1;slow=fast=0;setSize()}
+    if(key==='graphics'){frames.stop();resolution.reset();setSize()}
   }
   write(PREFS,prefs);theme(root,prefs);audio.settings(prefs)
 })
@@ -436,11 +437,9 @@ function frame(now:number){
   audio.step(game,live())
   if(!live())return
   if(game.scene){show('story');return}
-  if(!view||now<frameAt-.8)return
-  const elapsed=simAt?(now-simAt):0
-  simAt=now
-  // Hold a 30 Hz presentation cadence even on 90/120 Hz phones.
-  frameAt=frameAt&&now-frameAt<1000/30?frameAt+1000/30:now+1000/30
+  if(!view)return
+  const elapsed=pacer.advance(now)
+  if(elapsed===null)return
   const dt=Math.min(.125,elapsed/1000)
   try{
     game.tick(dt,input.poll(dt,pad))
@@ -452,15 +451,7 @@ function frame(now:number){
     console.error(error);failed('The game stopped while drawing the harbor. A copy of your run is available in Save files.');return
   }
   if(game.s.time-saveAt>=10||game.s.time<saveAt)save()
-  if(++measured>15){
-    slow=elapsed>43?slow+1:Math.max(0,slow-.4)
-    fast=elapsed<36?fast+1:0
-    const floor=view.fast?.7:.75
-    if(slow>12&&ratio>floor||fast>260&&ratio<1){
-      ratio=Math.max(floor,Math.min(1,Math.round((ratio+(slow>12?-.1:.1))*100)/100))
-      slow=fast=0;setSize()
-    }
-  }
+  if(resolution.adjust(elapsed,view.fast))setSize()
 }
 show('title')
 const restored=vault.recover().then(changed=>{

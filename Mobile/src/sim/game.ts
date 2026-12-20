@@ -1,4 +1,4 @@
-import {angle,bearing,blocked,clamp,clearLine,coverHeight,dist,floor,sites,path,nextTurn} from './layout.ts'
+import {angle,bearing,blocked,clamp,clearLine,coverHeight,dist,floor,sites,path,nextTurn,lastZ} from './layout.ts'
 import type {Point,SiteKey} from './layout.ts'
 import {activate,aimSignal,devices,machines} from './devices.ts'
 import {exchange,isContact} from './contacts.ts'
@@ -36,6 +36,7 @@ export class Game{
   crouch=false;aiming=false;thermal=false;zoomed=false
   turnPoint:Point|null=null
   route:Point[]=[];routeDelay=0;murmur=0;travelTime=0;recents='';rewardTime=0
+  private routeFrom:{x:number;z:number;gx:number;gz:number;gate:number;high:boolean}|null=null
   voices:Record<string,number>={}
   hold=0;lastHit=0;weaponSwap=0;lastBark=0;turning=false;reply=false;tutorial=0
   shotRay:Point&{y:number}|null=null
@@ -388,9 +389,15 @@ export class Game{
     const oldZ=s.z
     this.move(dt,input)
     if((this.routeDelay-=dt)<=0){
-      const goal=this.objective()
-      this.route=path(s,goal,s)
-      this.turnPoint=nextTurn(s,goal,this.route,s)
+      const goal=this.objective(),prev=this.routeFrom,gate=lastZ(s)
+      // Keep the half-metre route while stationary, even during repeated
+      // objective taps. A new target, moving enemy, gate or tide invalidates it.
+      if(!prev||s.x!==prev.x||s.z!==prev.z||goal.x!==prev.gx||goal.z!==prev.gz||
+         prev.high!==s.high||prev.gate!==gate){
+        this.routeFrom={x:s.x,z:s.z,gx:goal.x,gz:goal.z,gate,high:s.high}
+        this.route=path(s,goal,s)
+        this.turnPoint=nextTurn(s,goal,this.route,s)
+      }
       this.routeDelay=.46
     }
     if(this.turning){

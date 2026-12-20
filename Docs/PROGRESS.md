@@ -8,7 +8,9 @@
 
 **Encounters.** Garden Span blocks low shots through its ramp. Guards that lose a direct route now take a short detour around cover. The navigation grid reuses static terrain, with gates and tide evaluated for each route. All 49 mobile tests pass, including the six new encounter and sightline cases.
 
-**Next.** Test browser recovery, verify touch and revise the HUD, then compare the district and performance before release. Hardware acceptance is pending.
+**Timing and navigation.** The frame report now holds 60,000 intervals. It can cover a half hour at 30 FPS. Resolution responds to sustained missed frames over 40 ms, recovering one step after ten stable seconds. A stationary runner reuses their route until a gate, tide or target changes. All 52 mobile tests pass, including timing simulations at 60, 90 and 120 Hz. WebKit also recovered the older intact IndexedDB copy when both current revisions were damaged.
+
+**Next.** Verify touch and the revised HUD, then compare the district and performance before release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
