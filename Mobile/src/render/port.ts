@@ -5,6 +5,7 @@ import type {Block, SiteKey, Annex, Ending} from '../sim/layout.ts'
 import { Batch, metal, iron, black, brass, linen, gold, ice, pink, white, red, mint, random, canvas, texture } from './kit.ts'
 import {neonAtlas,emblemAtlas,highRise,sign,emblem} from './graphics.ts'
 import {label} from './labels.ts'
+import type {Visibility} from './visibility.ts'
 import {brothStand,canopy,triage,wardWindows} from './fittings.ts'
 
 const side=Math.PI/2,redPaint='#ae3832',rust='#89422d',dark='#0b1520'
@@ -38,7 +39,7 @@ export class PickupBatch{
     this.lights.frustumCulled=false
     scene.add(this.mesh,this.lights)
   }
-  place(taken:SiteKey[],viewer:{x:number;z:number;yaw:number},rotation=0){
+  place(taken:SiteKey[],viewer:{x:number;z:number;yaw:number},rotation=0,visibility?:Visibility){
     const {mesh,local,lights,position:p}=this
     const positions=lights.geometry.getAttribute('position')
     const sn=Math.sin(viewer.yaw),cs=Math.cos(viewer.yaw)
@@ -48,6 +49,7 @@ export class PickupBatch{
       if(taken.includes(key))continue
       const dx=x-viewer.x,dz=z-viewer.z
       if(dx*sn+dz*cs< -2||dx*dx+dz*dz>10000)continue
+      if(visibility&&!visibility.item(x,y+.56,z,1.6))continue
       local.position.set(x,y,-z)
       local.updateMatrix()
       mesh.setMatrixAt(n++,local.matrix)
@@ -70,8 +72,9 @@ class Section {
   letters=new Batch()
   badges=new Batch()
   windows=new Batch()
+  constructor(){this.hull.trimThreshold=.16}
 }
-export type SectionMesh={group:T.Group; start:number; end:number}
+export type SectionMesh={group:T.Group; start:number; end:number; bounds:T.Box3}
 export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
@@ -125,7 +128,8 @@ export class Port{
     // Group by neighbourhood. The skyline stays visible, fittings outside the fog can be culled.
     const add=(s:Section,start:number,end:number)=>{
       const group=this.group(s)
-      this.sections.push({group,start,end})
+      // Light sprites extend beyond their point centers.
+      this.sections.push({group,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)})
       scene.add(group)
     }
     const skyline=new Section()

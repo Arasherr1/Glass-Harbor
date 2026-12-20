@@ -28,7 +28,9 @@
 
 **Small screens.** A 516 × 280 landscape layout with large controls and 26 px subtitles put the prompt over the speaker. A single compact action line now clears subtitles. The action comes before the location name, which can truncate on narrow layouts. Turn arrows sit inside the look area and enemy markers respect cutouts. Both engines passed 60 layout checks each with overlapping combat, objective and interaction states.
 
-**Next.** Check mesh storage, then verify the full release. Hardware acceptance is pending.
+**Renderer storage.** The district mesh check counts 9,594,952 bytes of unique typed arrays, down from 14,187,100. Base RGBA paint surfaces measured 25.25 MiB, down from 33.25. Both counts exclude the rest of the tab. Smooth shapes now share identical positions and normals. Flat faces retain separate lighting. Frustum culling includes the reflection and the mirror omits fine fittings using the same index buffers. Restores snap to the saved tide. Twelve geometry and render tests passed, including a simulated draw failure. The main view regains its full detail even on error.
+
+**Next.** Finish verification of concurrent saves, upgrades, campaign replays and deployment. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

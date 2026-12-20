@@ -8,9 +8,31 @@ export const gold='!#ffb452', ice='!#41edf6', pink='!#ff2779', white='!#fff3c8',
 export function random(seed:number){
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 }
-const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(.5,.5,1,10),
-      orb=new T.IcosahedronGeometry(.5,0),taper=new T.CylinderGeometry(.3,.5,1,9)
-const curved=new T.IcosahedronGeometry(.5,1)
+// Batch computes its own UVs from positions and normals. Reuse exactly
+// matching vertices at texture seams and cap centres once per template.
+// Different face normals must stay separate for the baked lighting.
+function indexed(source:T.BufferGeometry){
+  const {position:p,normal:n}=source.attributes
+  const points:number[]=[],normals:number[]=[],remap:number[]=[]
+  const seen=new Map<string,number>()
+  for(let i=0;i<p.count;i++){
+    const key=[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)].join(',')
+    let id=seen.get(key)
+    if(id===undefined){
+      id=seen.size;seen.set(key,id)
+      points.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i))
+    }
+    remap.push(id)
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  geometry.setIndex(source.index?Array.from(source.index.array,i=>remap[i]):remap)
+  return geometry
+}
+const cube=new T.BoxGeometry(1,1,1),cyl=indexed(new T.CylinderGeometry(.5,.5,1,10)),
+      orb=new T.IcosahedronGeometry(.5,0),taper=indexed(new T.CylinderGeometry(.3,.5,1,9))
+const curved=indexed(new T.IcosahedronGeometry(.5,1))
 const q=new T.Quaternion(),a=new T.Vector3(),b=new T.Vector3(),norm=new T.Vector3(),temp=new T.Vector3()
 const yAxis=new T.Vector3(0,1,0)
 const cache=new Map<string,T.Color>()
@@ -18,10 +40,19 @@ function rgb(c:string){
   if(!cache.has(c))cache.set(c,new T.Color(c.replace('!','')))
   return cache.get(c)!
 }
+// WebGL 2 reads half floats directly. Preserve the signed emissive flag
+// and highlights above 1 without quantizing positions, UVs or transforms.
+function compact(data:number[],size:number){
+  const attr=new T.Float16BufferAttribute(data.length,size)
+  for(let i=0;i<data.length;i++)attr.array[i]=T.DataUtils.toHalfFloat(data[i])
+  return attr
+}
 export class Batch {
   detail:number[]=[]; p:number[]=[]; c:number[]=[]; ix:number[]=[]; uv:number[]=[]
   glows:number[]=[];glowColors:number[]=[];radius:number[]=[]
+  private trim:number[]=[]
   dynamic:boolean
+  trimThreshold=0
   constructor(dynamic=false){this.dynamic=dynamic}
   // All primitive geometry and lighting are baked into a single indexed mesh per section.
   solid(g:T.BufferGeometry,x:number,y:number,z:number,w:number,h:number,d:number,col:string,rot?:T.Quaternion){
@@ -49,8 +80,12 @@ export class Batch {
       this.c.push(tint.r*(k*r+warm*3)+rim*warm,tint.g*(k*.98+warm)+rim*.19,
         tint.b*(k*1.22+warm*.45)+rim*.32)
     }
-    if(idx){for(let i=0;i<idx.count;i++)this.ix.push(ci+idx.getX(i))}
-    else for(let i=0;i<pos.count;i++)this.ix.push(ci+i)
+    // Pack small fittings at the end of the same index buffer. The
+    // low-resolution mirror draws the prefix, the main view uses all of it.
+    const area=Math.max(w*h,w*d,h*d)
+    const indices=area<this.trimThreshold*(lit?.13:1)?this.trim:this.ix
+    if(idx){for(let i=0;i<idx.count;i++)indices.push(ci+idx.getX(i))}
+    else for(let i=0;i<pos.count;i++)indices.push(ci+i)
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,col:string,yaw=0,roll=0,pitch=0){
     const rot=yaw||roll||pitch?q.setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')):undefined
@@ -112,10 +147,11 @@ export class Batch {
   mesh<M extends T.Material>(mat:M){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
-    if(this.detail.length&&mat instanceof T.ShaderMaterial)g.setAttribute('detail',new T.Float32BufferAttribute(this.detail,4))
+    g.setAttribute('color',compact(this.c,3))
+    if(this.detail.length&&mat instanceof T.ShaderMaterial)g.setAttribute('detail',compact(this.detail,4))
     if(this.uv.length&&(mat instanceof T.ShaderMaterial||'map' in mat&&mat.map))g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
-    g.setIndex(this.ix)
+    g.setIndex(this.trim.length?this.ix.concat(this.trim):this.ix)
+    if(this.trim.length)g.userData.mirrorCount=this.ix.length
     g.computeBoundingSphere()
     return new T.Mesh(g,mat)
   }

@@ -150,6 +150,12 @@ export class ReflectionCadence{
     return true
   }
 }
+// A restore can switch tides without resizing the canvas. Snap to the
+// restored level, but keep the gradual rise on an ordinary tide change.
+export function tideLevel(level:number,high:boolean,dt:number,restore:boolean){
+  const target=high?-.15:-1.58
+  return restore?target:level+(target-level)*(1-Math.pow(.94,Math.max(0,dt)*30))
+}
 export class Surface{
   target=new T.WebGLRenderTarget(512,256)
   reflection=new T.PerspectiveCamera()
@@ -161,18 +167,25 @@ export class Surface{
   mesh=new T.Mesh(surfaceGeometry(),new T.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment}))
   resized=true
   cadence=new ReflectionCadence()
+  private reflected:T.BufferGeometry[]=[]
+  collect(scene:T.Scene){
+    const unique=new Set<T.BufferGeometry>()
+    scene.traverse(obj=>{
+      if(obj instanceof T.Mesh&&obj.geometry.userData.mirrorCount!==undefined)unique.add(obj.geometry)
+    })
+    this.reflected=[...unique]
+  }
   size(w:number,h:number,fast:boolean){
     const scale=fast?.28:.45
     this.target.setSize(Math.ceil(w*scale),Math.ceil(h*scale))
     this.resized=true
   }
   update(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,halos:T.ShaderMaterial,
-    fast:boolean,t:number,ground:number,high:boolean,refresh:boolean){
+    fast:boolean,t:number,ground:number,high:boolean,restore:boolean,turning:boolean){
     const u=this.uniforms
+    u.waterLevel.value=tideLevel(u.waterLevel.value,high,t-u.clock.value,restore||t===0)
     u.clock.value=t
-    const level=high?-.15:-1.58
-    u.waterLevel.value+= (level-u.waterLevel.value)*(this.resized?1:.06)
-    if(!this.cadence.due(camera,fast,refresh||this.resized))return
+    if(!this.cadence.due(camera,fast,restore||turning||this.resized))return
     this.resized=false
     const mirror=this.reflection
     mirror.projectionMatrix.copy(camera.projectionMatrix)
@@ -186,10 +199,12 @@ export class Surface{
     halos.uniforms.screenH.value=this.target.height
     const previous=renderer.getRenderTarget()
     try{
+      for(const g of this.reflected)g.setDrawRange(0,g.userData.mirrorCount)
       renderer.setRenderTarget(this.target)
       renderer.clear()
       renderer.render(scene,mirror)
     }finally{
+      for(const g of this.reflected)g.setDrawRange(0,Infinity)
       renderer.setRenderTarget(previous)
       this.mesh.visible=true
     }

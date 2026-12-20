@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch,black,iron,ice,brass,metal,red} from './kit.ts'
 import {Crowd} from './crowd.ts'
+import type {Visibility} from './visibility.ts'
 import {dist,floor,clamp} from '../sim/layout.ts'
 import {airborne} from '../sim/state.ts'
 import {awake} from '../sim/encounters.ts'
@@ -48,6 +49,7 @@ function torso(soldier:boolean){
   const b=new Batch(true)
   b.round(0,1.061,0,.463,.58,.366,ivory)
   b.round(0,1.265,0,.52,.54,.373,ivory)
+  b.trimThreshold=.099
   b.box(0,1.22,.17,.051,.49,.051,black)
   b.box(0,.84,0,.428,.114,.352,charcoal)
   for(const dir of [-1,1]){
@@ -95,6 +97,7 @@ function head(soldier:boolean){
   b.post(0,-.16,0,.09,.19,iron)
   b.round(0,0,0,.316,.386,.318,soldier?steel:'#ac7456')
   b.round(0,.091,-.023,.35,.259,.361,soldier?metal:charcoal)
+  b.trimThreshold=.075
   if(soldier){
     b.box(0,.109,.112,.336,.058,.179,iron)
     b.box(.126,.175,.003,.045,.14,.071,metal)
@@ -116,28 +119,33 @@ function limb(part:'thigh'|'shin'|'boot'|'sleeve'|'glove'){
   const b=new Batch(true)
   if(part==='thigh'){
     b.span([0,0,0],[0,-thighLength,0],.097,iron)
+    b.trimThreshold=.055
     b.post(0,-.214,0,.103,.041,charcoal)
     b.box(0,-.224,-.068,.147,.133,.108,metal)
     b.box(0,-.252,-.126,.107,.018,.015,steel)
   }else if(part==='shin'){
     b.span([0,.015,0],[0,-thighLength,0],.074,charcoal)
+    b.trimThreshold=.055
     b.round(0,-.001,.027,.179,.172,.185,iron)
     b.box(0,-.018,.102,.13,.113,.053,steel)
     b.box(0,-.138,.071,.102,.162,.05,metal)
     b.post(0,-.295,0,.087,.031,steel)
   }else if(part==='boot'){
     b.box(0,.002,.051,.157,.116,.263,black)
+    b.trimThreshold=.04
     b.box(0,-.047,.055,.166,.048,.276,charcoal)
     b.box(0,.015,.142,.153,.068,.08,metal)
     b.box(0,-.003,-.086,.075,.016,.012,brass)
   }else if(part==='sleeve'){
     b.round(0,-.035,0,.226,.236,.235,ivory)
     b.span([0,-.016,0],[0,-.31,0],.086,ivory)
+    b.trimThreshold=.06
     b.post(0,-.198,0,.091,.042,steel)
     b.post(0,-.232,0,.091,.016,brass)
     b.ball(0,-.312,0,.17,.158,.174,charcoal)
   }else{
     b.span([0,0,0],[0,-.252,0],.074,steel)
+    b.trimThreshold=.05
     b.post(0,-.174,0,.081,.049,iron)
     b.post(0,-.2,0,.08,.015,brass)
     b.round(0,-.274,.019,.128,.175,.14,black)
@@ -175,11 +183,13 @@ export class People{
     this.distantLegs=make(stride,simple,80)
     this.tracers=make(new T.BoxGeometry(.011,.011,1),new T.MeshBasicMaterial({color:'#ff5948',transparent:true,opacity:.84}))
   }
-  place(g:Game,low:boolean){
+  place(g:Game,low:boolean,visibility?:Visibility){
     const s=g.s,t=g.opts.still?0:s.time
     for(const p of this.pools)p.mesh.count=0
     const body=(p:Point,yaw:number,color:string,phase:number,walk:number,armed=false,scale=1,dead=false,stun=false,far=false,hit=0)=>{
-      tmp.position.set(p.x,floor(p.x,p.z)+.009,-p.z)
+      const base=floor(p.x,p.z)
+      if(visibility&&!visibility.item(p.x,base+.91*scale,p.z,dead?2.32:1.31*scale))return
+      tmp.position.set(p.x,base+.009,-p.z)
       tmp.rotation.set(0,-yaw,0);tmp.scale.setScalar(scale);tmp.updateMatrix()
       if(dead){tmp.rotation.z=1.55;tmp.position.y+=.222;tmp.updateMatrix()}
       if(far){

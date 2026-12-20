@@ -6,6 +6,7 @@ import {Actors} from './actors.ts'
 import * as T from 'three'
 import {haloMaterial} from './kit.ts'
 import {Port} from './port.ts'
+import {Visibility} from './visibility.ts'
 import {Surface,sky,rain} from './surface.ts'
 import {clamp,floor,lastZ} from '../sim/layout.ts'
 import {mod} from '../sim/state.ts'
@@ -31,6 +32,7 @@ export class View{
   w=1
   h=1
   fast=false
+  private visibility=new Visibility()
   private run?:Game['s']
   constructor(canvas:HTMLCanvasElement){
     this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
@@ -43,6 +45,7 @@ export class View{
     this.cast=new Cast(this.scene)
     this.machinery=new Machinery(this.scene)
     this.actors=new Actors(this.scene,this.glow,this.ground.uniforms.grain.value)
+    this.ground.collect(this.scene)
   }
   size(w:number,h:number,fast:boolean,quality=1){
     if(this.w===w&&this.h===h&&this.fast===fast&&this.quality===quality)return
@@ -74,28 +77,29 @@ export class View{
     camera.position.set(s.x,ground+g.eye+(opts.bob?bob:0),-s.z)
     camera.rotation.set(s.pitch+g.recoil*(opts.still||!opts.shake||!g.ready?0:mod(s,2)?.009:.02),-s.yaw,Math.sin(g.walk*1.86)*sway*.008,'YXZ')
     camera.updateMatrixWorld()
+    this.visibility.update(camera,ground)
     this.sky.position.copy(camera.position)
-    for(const c of port.sections)c.group.visible=s.z>c.start-66&&s.z<c.end+66
+    for(const c of port.sections)c.group.visible=s.z>c.start-66&&s.z<c.end+66&&this.visibility.section(c.bounds)
     for(const gate of port.gates)gate.visible=gate.userData.limit>lastZ(s)
     port.hazard.visible=s.high&&!s.deviceTimes[waterSwitch]
     port.hazard.position.y=opts.still?0:Math.sin(t*37)*.048
     port.hand.rotation.z=-Math.PI*((s.high?1:0)+s.tide/360)
-    port.chests.place(s.loot,s)
+    port.chests.place(s.loot,s,0,this.visibility)
     const color=s.complete?(s.ending==='free'?'#22685f':s.ending==='deliver'?'#9a4e32':'#672e55'):'#315f74'
     this.ground.uniforms.haze.value.set(color)
     ;(scene.fog as T.FogExp2).color.copy(this.ground.uniforms.haze.value)
     port.report(s.complete?s.ending:null)
     port.box.visible=!s.cargo
     port.flood.visible=s.high
-    port.signals.place(s.echoes,s,t*1.49)
+    port.signals.place(s.echoes,s,t*1.49,this.visibility)
     this.rain.visible=!opts.still&&!(s.z>74&&s.z<96&&Math.abs(s.x)<7)&&!(s.x< -12&&s.z>49&&s.z<86)
     this.rain.material.uniforms.clock.value=t
     renderer.info.reset()
     this.actors.place(g,camera)
-    this.people.place(g,this.fast)
+    this.people.place(g,this.fast,this.visibility)
     this.cast.place(g)
     this.machinery.place(g)
-    this.ground.update(renderer,scene,camera,glow,this.fast,t,ground,s.high,this.run!==s||g.turning)
+    this.ground.update(renderer,scene,camera,glow,this.fast,t,ground,s.high,this.run!==s,g.turning)
     this.run=s
     glow.uniforms.screenH.value=renderer.domElement.height
     renderer.clear()

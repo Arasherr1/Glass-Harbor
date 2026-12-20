@@ -109,3 +109,114 @@ test('Set dressing is finite, batched and leaves room for the central case and i
   }
   assert.ok(paint.uv.every(a=>a>0&&a<1))
 })
+
+test('Packed enamel colors retain highlights, signed lamp flags and full-precision UVs',()=>{
+  const b=new Batch()
+  b.box(4.812,1.23,10.78,1.917,.081,.32,'#fff3cf')
+  b.box(4.87,1.33,10.78,.007,.187,.016,'!#fff57b')
+  const g=b.mesh(enamel(new T.Texture(),new T.Color())).geometry
+  for(const [attr,original] of [['color',b.c],['detail',b.detail]]){
+    const values=g.getAttribute(attr)
+    assert.equal(values.array.byteLength,original.length*2)
+    for(let i=0;i<original.length;i++){
+      const actual=T.DataUtils.fromHalfFloat(values.array[i])
+      assert.ok(Math.abs(actual-original[i])<=Math.max(.00001,Math.abs(original[i])*.001))
+    }
+  }
+  assert.equal(g.getAttribute('detail').getW(24),-1)
+  assert.ok(Math.max(...b.c)>1)
+  assert.deepEqual(g.getAttribute('uv').array,Float32Array.from(b.uv))
+  assert.deepEqual(g.getAttribute('position').array,Float32Array.from(b.p))
+})
+
+test('View culling agrees with both real and mirror frustums at wide, raised and tilted viewpoints',async()=>{
+  const {Visibility}=await import('../src/render/visibility.ts')
+  const vis=new Visibility()
+  const frustum=c=>new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
+  let hidden=0,reflected=0,visible=0
+  for(const [height,aspect,fov] of [[0,1.8,69],[3.2,2.1,46],[6.4,2.32,33]]){
+    for(const pitch of [-.7,-.19,0,.4])for(const yaw of [0,.9,-1.4,Math.PI]){
+      const c=new T.PerspectiveCamera(fov,aspect,.055,150)
+      c.position.set(0,height+1.59,-88)
+      c.rotation.set(pitch,yaw,.036,'YXZ');c.updateMatrixWorld()
+      vis.update(c,height)
+      const m=c.clone()
+      m.position.y=height-1.59;m.rotation.set(-pitch,yaw,-.036,'YXZ');m.updateMatrixWorld()
+      const a=frustum(c),b=frustum(m)
+      for(let x=-24;x<=24;x+=2.4)for(let z=65;z<103;z+=3.3){
+        const y=height+1.01
+        const s=new T.Sphere(new T.Vector3(x,y,-z),1.32),box=s.getBoundingBox(new T.Box3())
+        const seen=a.intersectsSphere(s),mirror=b.intersectsSphere(s)
+        assert.equal(vis.item(x,y,z,s.radius),seen||mirror)
+        assert.equal(vis.section(box),a.intersectsBox(box)||b.intersectsBox(box))
+        if(seen)visible++
+        else if(mirror)reflected++
+        else hidden++
+      }
+    }
+  }
+  assert.ok(visible&&reflected&&hidden)
+})
+
+test('Restoring a different tide snaps immediately. Normal changes follow game time, not frame count',async()=>{
+  const {tideLevel}=await import('../src/render/surface.ts')
+  assert.equal(tideLevel(-.15,false,.01,true),-1.58)
+  assert.equal(tideLevel(-1.58,true,.01,true),-.15)
+  const expected=tideLevel(-1.58,true,1,false)
+  assert.ok(expected> -1.58&&expected< -.15)
+  for(const rate of [10,30,60]){
+    let level=-1.58
+    for(let i=0;i<rate;i++)level=tideLevel(level,true,1/rate,false)
+    assert.ok(Math.abs(expected-level)<1e-6)
+  }
+})
+
+test('Mirror reuses an index prefix and restores all main-view geometry even on a draw failure',async()=>{
+  const {Surface}=await import('../src/render/surface.ts')
+  const b=new Batch()
+  b.trimThreshold=.16
+  b.box(0,.9,5,1.1,1.5,1.2,'#182933')
+  b.box(.48,.75,4.4,.03,.08,.03,'#eea435')
+  b.box(0,1.34,4.38,.92,.036,.033,'!#55ff99')
+  const mesh=b.mesh(new T.MeshBasicMaterial()),g=mesh.geometry
+  const scene=new T.Scene()
+  scene.add(mesh)
+  assert.equal(g.index.count,108)
+  assert.equal(g.userData.mirrorCount,72,'hull and luminous strip retained')
+  const camera=new T.PerspectiveCamera(60,2,.05,150)
+  const surface=Object.create(Surface.prototype)
+  Object.assign(surface,{cadence:new ReflectionCadence(),resized:true,reflection:camera.clone(),
+    uniforms:{reflection:{value:new T.Matrix4()},waterLevel:{value:-.1},clock:{value:0}},
+    target:{height:150},mesh:{visible:true}})
+  surface.collect(scene)
+  const renderer={target:null,getRenderTarget(){return this.target},setRenderTarget(t){this.target=t},
+    clear(){},render(){
+      assert.equal(g.drawRange.count,72)
+      assert.equal(surface.mesh.visible,false)
+      throw Error('context lost')
+    }}
+  assert.throws(()=>surface.update(renderer,scene,camera,haloMaterial(),true,2,0,true,true,false),/context lost/)
+  assert.ok(surface.mesh.visible)
+  assert.equal(renderer.target,null)
+  assert.equal(g.drawRange.count,Infinity)
+  assert.equal(g.index.count,108)
+})
+
+test('Indexed rounded templates keep every position and lighting normal on the same triangle',()=>{
+  for(const [kind,source] of [['round',new T.IcosahedronGeometry(.5,1)],
+    ['post',new T.CylinderGeometry(.5,.5,1,10)],['ball',new T.IcosahedronGeometry(.5,0)]]){
+    const b=new Batch(true),expected=new Batch(true)
+    if(kind==='post')b.post(0,0,0,.5,1,'#e6e6ff')
+    else b[kind](0,0,0,1,1,1,'#e6e6ff')
+    expected.solid(source,0,0,0,1,1,1,'#e6e6ff')
+    assert.equal(b.ix.length,expected.ix.length)
+    const count={round:42,post:46,ball:60}
+    assert.equal(b.p.length,count[kind]*3,'Only smooth faces can share their normals')
+    for(const key of ['p','c','uv','detail']){
+      const n=key==='uv'?2:key==='detail'?4:3
+      for(let i=0;i<b.ix.length;i++)for(let j=0;j<n;j++)
+        assert.equal(b[key][b.ix[i]*n+j],expected[key][expected.ix[i]*n+j])
+    }
+  }
+})
