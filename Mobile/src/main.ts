@@ -186,7 +186,7 @@ async function launch(slot:Slot|null){
   audio.start(prefs);audio.play('open')
   busy=true;interruptedDuringLoad=false
   show('loading')
-  await nextPaint()
+  await Promise.all([restored,nextPaint()])
   if(blocked||document.hidden){busy=false;show(inGame?'pause':'title');return}
   try{
     if(!view){

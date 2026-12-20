@@ -28,6 +28,6 @@ declare module '*Phone/saves.mjs' {
     constructor(validate:(data:Uint8Array)=>boolean,format:string)
     read(name:string,previous?:boolean):Promise<Uint8Array|null>
     readRaw(name:string,previous?:boolean):Promise<Uint8Array|null>
-    write(name:string,bytes:Uint8Array,keepPrevious?:boolean,intact?:(data:Uint8Array)=>boolean):Promise<void>
+    write(name:string,bytes:Uint8Array,keepPrevious?:boolean,intact?:(data:Uint8Array)=>boolean,unchanged?:(current:Uint8Array|undefined)=>boolean):Promise<void>
   }
 }

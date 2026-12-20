@@ -56,6 +56,9 @@ export const finishedGig=(s:State,k:Gig)=>s.gigs[k]===gigs[k].steps.length
 export const level=(s:State)=>1+Math.floor(s.xp/250)
 export const specialist=(s:State,i:number)=>s.path===i||level(s)>=5
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)
+const bounded=(n:unknown)=>finite(n)&&Math.abs(n)<=1e8
+const inDistrict=(x:unknown,z:unknown)=>finite(x)&&finite(z)&&Math.abs(x)<45&&z>=-6&&z<160
+const timers=['blind','tag','stun','flash','beam','burst','search'] as const
 const fields=Object.entries(fresh())
 const numeric=Object.entries(makeDrone(0,0,0)).filter(([,v])=>typeof v==='number').map(([k])=>k as keyof Drone)
 export function validState(v:unknown):v is State{
@@ -63,7 +66,7 @@ export function validState(v:unknown):v is State{
   const s=v as State
   for(const [key,init] of fields){
     const val=s[key as keyof State]
-    if(typeof init==='number'&&(!finite(val)||Math.abs(val)>1e8))return false
+    if(typeof init==='number'&&!bounded(val))return false
     if(typeof init==='boolean'&&typeof val!=='boolean')return false
   }
   if(!gear.includes(s.weapon)||!ammoTypes.includes(s.round)||!['','hack','talk','steal'].includes(s.intel)||
@@ -98,8 +101,10 @@ export function validState(v:unknown):v is State{
     !s.deviceTimes.every(n=>finite(n)&&(n===-1||n>=0&&n<=30)))return false
   if(!canResume(s.x,s.z,s,s.aug[1]>0,s.supportY))return false
   return Array.isArray(s.drones)&&s.drones.length>0&&s.drones.length<=48&&s.drones.every(d=>d&&units.includes(d.kind)&&
-    typeof d.ally==='boolean'&&finite(d.anchor?.x)&&finite(d.anchor?.z)&&numeric.every(k=>finite(d[k]))&&
-    Math.abs(d.x)<45&&d.z>=-6&&d.z<160&&Number.isInteger(d.id)&&d.id>=1&&d.id<=43&&
+    typeof d.ally==='boolean'&&numeric.every(k=>bounded(d[k]))&&
+    inDistrict(d.anchor?.x,d.anchor?.z)&&inDistrict(d.lastX,d.lastZ)&&inDistrict(d.x,d.z)&&
+    d.height>0&&d.height<4&&d.alert>=0&&d.alert<=1&&d.move>=0&&d.move<=1&&
+    timers.every(k=>d[k]>=0&&d[k]<=30)&&Number.isInteger(d.id)&&d.id>=1&&d.id<=43&&
     d.max>0&&d.max<=320&&d.hp>=0&&d.hp<=d.max&&d.shield>=0&&d.shield<=170)&&
     new Set(s.drones.map(d=>d.id)).size===s.drones.length
 }

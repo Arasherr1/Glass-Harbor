@@ -30,7 +30,9 @@
 
 **Renderer storage.** The district mesh check counts 9,594,952 bytes of unique typed arrays, down from 14,187,100. Base RGBA paint surfaces measured 25.25 MiB, down from 33.25. Both counts exclude the rest of the tab. Smooth shapes now share identical positions and normals. Flat faces retain separate lighting. Frustum culling includes the reflection and the mirror omits fine fittings using the same index buffers. Restores snap to the saved tide. Twelve geometry and render tests passed, including a simulated draw failure. The main view regains its full detail even on error.
 
-**Next.** Finish verification of concurrent saves, upgrades, campaign replays and deployment. Hardware acceptance is pending.
+**Multiple tabs and imports.** A second tab could replace a 193-second run with an older 40-second run on blur. The current slot is checked in local storage and again within the IndexedDB write. On conflict the stale run stays available for file export. Chromium and WebKit confirmed that a reload recovered the newer run. Validation now rejects enemy coordinates and animation values outside the supported range. A stalled database stops blocking startup after eight seconds. Unread slots stay protected. All fourteen save tests pass.
+
+**Next.** Verify stalled startup in the browsers, upgrades, campaign replays and deployment. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

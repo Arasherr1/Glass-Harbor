@@ -142,3 +142,116 @@ test('Chained jumps from cargo restore above the original jump height without pe
     assert.ok(validState(copy.checkpoint))
   }
 })
+
+test('A stale tab retains an exportable run without replacing a newer save in either mirror',async()=>{
+  for(const mode of ['both','idb','local']){
+    const {vault,data,messages,rows}=bank(revision(22,11),revision(22,11))
+    const bytes=x=>new TextEncoder().encode(JSON.stringify(x))
+    let writes=0
+    vault.db.write=async(name,b,keep,ok,unchanged)=>{
+      writes++
+      assert.ok(keep)
+      if(!unchanged(rows.get(name)))throw Error('Conflict')
+      rows.set(name,b)
+    }
+    await vault.recover()
+    const other=revision(193,212)
+    if(mode!=='idb')data.set(SLOT,JSON.stringify(other))
+    if(mode!=='local')rows.set('auto',bytes(other))
+    for(const time of [40,42,45]){
+      assert.equal(await vault.save(revision(time,15)),false)
+      assert.match(vault.status[0],/Other tab/)
+      assert.equal(vault.slots[0].state.time,time)
+      assert.equal(JSON.parse(data.get(SLOT)).state.time,193)
+      const current=JSON.parse(new TextDecoder().decode(rows.get('auto')))
+      assert.equal(current.state.time,mode==='local'?22:193)
+    }
+    assert.equal(writes,mode==='idb'?1:0)
+    assert.equal(messages.filter(x=>x.includes('Another tab')).length,1)
+  }
+})
+test('Writing the same slot twice and saving other slots remain independent',async()=>{
+  const {vault,data,rows}=bank(revision(20,16),revision(20,16))
+  await vault.recover()
+  vault.db.write=async(name,b,keep,ok,unchanged)=>{
+    assert.ok(unchanged(rows.get(name)))
+    rows.set(name,b)
+  }
+  for(const t of [24,28,32])assert.ok(await vault.save(revision(t,42)))
+  data.set(SLOT,JSON.stringify(revision(40,55)))
+  assert.equal(await vault.save(revision(35,61)),false)
+  for(let n=1;n<6;n++)assert.ok(await vault.save(revision(35,61),n))
+  assert.equal(JSON.parse(data.get(SLOT)).state.time,40)
+})
+test('Recovery cannot write over another tab while it waits for IndexedDB',async()=>{
+  const {vault,data}=bank(revision(21,20),revision(23,21))
+  const done=vault.recover()
+  data.set(SLOT,JSON.stringify(revision(35,50)))
+  await done
+  assert.equal(JSON.parse(data.get(SLOT)).state.time,35)
+  assert.match(vault.status[0],/Other tab/)
+})
+
+test('Two queued saves cannot obscure the newer revision, even during a visibility change',async()=>{
+  for(const changedAgain of [false,true]){
+    const {vault,data,rows}=bank(revision(24,1),revision(24,1))
+    await vault.recover()
+    rows.set('auto',new TextEncoder().encode(JSON.stringify(revision(193,2))))
+    const checks=[]
+    vault.db.write=async(name,b,keep,ok,unchanged)=>{
+      await Promise.resolve()
+      const allowed=unchanged(rows.get(name))
+      checks.push(allowed)
+      if(!allowed)throw Error('Conflict')
+      rows.set(name,b)
+    }
+    const pending=[vault.save(revision(44,3)),vault.save(revision(45,4))]
+    if(changedAgain)data.set(SLOT,JSON.stringify(revision(200,5)))
+    assert.deepEqual(await Promise.all(pending),[false,false])
+    assert.deepEqual(checks,[false,false])
+    assert.equal(vault.slots[0].state.time,45)
+    assert.equal(JSON.parse(data.get(SLOT)).state.time,changedAgain?200:193)
+    assert.equal(JSON.parse(new TextDecoder().decode(rows.get('auto'))).state.time,193)
+  }
+})
+
+test('Damaged enemy values cannot reach matrices or patrol navigation through a v1 import',()=>{
+  for(const patch of [{height:1e300},{anchor:{x:1e180,z:2}},{lastX:1e190},
+    {blind:-50},{alert:1e220},{stun:1e20},{move:2},{search:1e200}]){
+    const damaged=revision(25,51)
+    Object.assign(damaged.state.drones[0],patch)
+    assert.equal(validState(damaged.state),false)
+    const result=inspectSlot(damaged)
+    assert.equal(result.repair,'checkpoint only')
+    assert.deepEqual(result.value.state,damaged.checkpoint)
+    Object.assign(damaged.checkpoint.drones[0],patch)
+    assert.equal(inspectSlot(damaged),null)
+  }
+  const longRun=revision(7200,52)
+  Object.assign(longRun.state.drones[2],{ally:true,cooldown:-7000,stride:25000})
+  assert.ok(validState(longRun.state))
+})
+
+test('A stalled database read cannot block Continue, erase a save or apply a late reply',async()=>{
+  for(const delayed of [false,true]){
+    const {vault,rows,data,messages}=bank(revision(12,1),revision(240,2))
+    const before=data.get(SLOT)
+    const read=vault.db.readRaw
+    let resume
+    vault.db.readRaw=(name,prior)=>name==='auto'&&prior===delayed
+      ?new Promise(r=>{resume=r}):read(name,prior)
+    assert.equal(await vault.recover(5),true)
+    assert.equal(vault.slots[0].state.time,delayed?240:12)
+    assert.equal(await vault.save(revision(38,3)),false)
+    assert.match(vault.status[0],/Storage busy/)
+    assert.equal(messages.length,1)
+    assert.match(messages[0],/Export/)
+    assert.equal(data.get(SLOT),before)
+    const original=rows.get('auto')
+    assert.equal(JSON.parse(new TextDecoder().decode(original)).state.time,240)
+    resume(original)
+    await Promise.resolve()
+    assert.equal(vault.slots[0].state.time,38)
+    assert.equal(await vault.save(revision(38,4),2),true)
+  }
+})

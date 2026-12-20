@@ -104,7 +104,7 @@ export class SaveBank {
     if (!await this.validate(value)) throw new Error('Save is incompatible with this build')
     return value
   }
-  write(name, data, keepPrevious = false, intact = null) {
+  write(name, data, keepPrevious = false, intact = null, unchanged = null) {
     slotName(name)
     checkBytes(data)
     // Copy now. A view into linear memory can become invalid on heap growth.
@@ -118,6 +118,12 @@ export class SaveBank {
         if (keepPrevious) {
           const old = store.get(name)
           old.onsuccess = () => {
+            // Compare inside this write transaction. Another tab may have
+            // saved since startup, even when localStorage is unavailable.
+            if (unchanged && !unchanged(old.result)) {
+              tx.abort()
+              return
+            }
             if (old.result === undefined) return
             // Never rotate damaged data over the last known good revision.
             // Quarantine is in the same transaction, so a quota error aborts
