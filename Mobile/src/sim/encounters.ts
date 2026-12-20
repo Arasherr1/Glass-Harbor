@@ -132,7 +132,7 @@ export function hostiles(g:Game,dt:number){
       }
       if(d.kind==='Scrapper'&&r>5.8||d.kind==='Torchbearer'&&r>6.9)continue
       const prev=d.cooldown;d.cooldown-=dt
-      if(prev>.55&&d.cooldown<=.55)g.sound('warn')
+      if(prev>.55&&d.cooldown<=.55)g.sound('warn',.78*Math.sin(bearing(s,d)-s.yaw))
       if(d.cooldown<=0){
         if(!g.visible(d)){d.cooldown=.84;continue}
         d.cooldown=(boss?(d.shield?1.7:1.18):d.kind==='Suppressor'?1.25:2.2)*(o.story?1.38:o.hard?.85:1)

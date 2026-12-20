@@ -179,9 +179,17 @@ def run(pw, args):
         clip(before["ammo"])
         assert page.locator('.gh-touch .latched, .gh-touch .pressed, #hud.thermal').count() == 0
         assert page.locator('.gh-touch[data-deck="play"]').count() == 1
+        # Losing the audio device can also close, rather than suspend, a
+        # context. Recover on the next gesture without reloading the scene.
+        page.evaluate('window.sounds[0].close()')
+        wait('window.sounds[0].state==="closed"')
+        touch("fire")
+        wait('window.sounds.length===2 && window.sounds[1].state==="running"')
+        clip(before["ammo"]-1)
+        assert page.evaluate("window.graphics.size === 1")
         touch("menu")
         assert not errors, errors
-        print(args.engine, "touch, audio, autosave, five manual restores and rotation passed", flush=True)
+        print(args.engine, "touch, audio recreation, autosave, five manual restores and rotation passed", flush=True)
     finally:
         browser.close()
 

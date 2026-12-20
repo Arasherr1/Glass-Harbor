@@ -175,8 +175,8 @@ function failed(message:string){
 function connect(next:Game){
   game=next
   game.persist=save
-  game.sound=key=>{
-    audio.play(key,game)
+  game.sound=(key,pan)=>{
+    audio.play(key,game,pan)
     if(key==='hurt'&&prefs.rumble>0&&navigator.vibrate)navigator.vibrate(Math.round(70*prefs.rumble))
   }
 }

@@ -24,7 +24,7 @@ export class Game{
   feedback=''
   interviewing=false
   notice:{who:string;line:string;time:number}|null=null
-  sound:(key:Sound)=>void=()=>{}
+  sound:(key:Sound,pan?:number)=>void=()=>{}
   persist:()=>void=()=>{}
   checkpoint:State
   dockSave:State|null=null

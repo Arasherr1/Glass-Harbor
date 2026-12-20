@@ -18,7 +18,9 @@
 
 **Crowd and rendering.** The crowd walks connected lanes and six vendors now walk between shifts when the tide changes. Near figures bend knees and plant boots. Signs face both approaches, the skybridge carries segmented edge lights, and nearby characters track the player. Two instanced pickup groups replace individual caches and Echoes. A reflection pass can reuse a recent view while the camera is nearly still. Seven new tests passed. Nine WebKit views showed 62–115 Medium peak draws and 80–91 Low at this stage. Lantern Row fell from 147 to 115 and the dock went from 52 to 62. These are software-renderer counters.
 
-**Next.** Verify interruption handling and detail the district, then test the full campaign and release. Hardware acceptance is pending.
+**Sound.** Only a running, enabled audio context can schedule sound. Interruptions clear short-lived voices. A closed context rebuilds on a gesture. Warning tones pan toward charging enemies and simultaneous alerts share a cue. Shelter filters rain and footsteps change on steel. Three unit tests passed. Both browser engines reused one graph over five restores and rebuilt sound after an explicit close while keeping the original WebGL context.
+
+**Next.** Confirm stacked landings, compare district details, then test the full campaign and release. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 

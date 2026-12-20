@@ -1,8 +1,13 @@
 import type {Game,Options,Sound} from './sim/game.ts'
+import {annex} from './sim/layout.ts'
 
 // Short procedural voices, rain and a tempo-locked score. Scheduling is tied
 // to the foreground game loop so that hidden tabs never accumulate notes.
 type Bus='effects'|'ambience'|'music'|'voice'
+function shelter(g:Game){
+  const {x,z}=g.s
+  return Math.abs(x)<7&&z>74&&z<96||annex(x,z)?.id==='ward'&&x<=-13
+}
 export class HarborAudio{
   ctx:AudioContext|null=null
   master!:GainNode
@@ -10,12 +15,23 @@ export class HarborAudio{
   noise!:AudioBuffer
   low!:BiquadFilterNode
   next=0;beat=0
-  active=false
+  private enabled=false
+  private lastWarn=-1
+  private cutoff=950
+  private voices=new Set<AudioScheduledSourceNode>()
   start(o:Options){
     if(!o.sound||document.hidden)return
     try{
-      if(!this.ctx){
+      if(!this.ctx||this.ctx.state==='closed'){
+        this.voices.clear()
+        this.next=0;this.beat=0;this.lastWarn=-1;this.cutoff=950
         const ctx=this.ctx=new AudioContext({latencyHint:'interactive'})
+        ctx.onstatechange=()=>{
+          if(ctx!==this.ctx)return
+          if(ctx.state!=='running')this.silence()
+          // A delayed resume can resolve after the app already lost focus.
+          else if(!this.enabled||document.hidden)this.stop()
+        }
         const out=this.master=ctx.createGain()
         const limit=ctx.createDynamicsCompressor()
         limit.threshold.value=-14;limit.knee.value=10;limit.ratio.value=6
@@ -26,33 +42,65 @@ export class HarborAudio{
         const channel=noise.getChannelData(0)
         for(let i=0;i<channel.length;i++)channel[i]=Math.random()*2-1
         const rain=ctx.createBufferSource(),low=this.low=ctx.createBiquadFilter(),volume=ctx.createGain()
-        rain.buffer=noise;rain.loop=true;low.frequency.value=2400;volume.gain.value=.079
+        rain.buffer=noise;rain.loop=true;low.frequency.value=950;volume.gain.value=.079
         rain.connect(low).connect(volume).connect(this.bus.ambience);rain.start()
       }
+      this.enabled=true
       this.settings(o)
       if(this.ctx.state!=='running')void this.ctx.resume().catch(()=>{})
-    }catch{this.ctx=null}
+    }catch{
+      const old=this.ctx;this.ctx=null;this.enabled=false
+      if(old&&old.state!=='closed')void old.close().catch(()=>{})
+    }
+  }
+  private silence(){
+    for(const src of this.voices){
+      src.disconnect()
+      if(this.ctx?.state!=='closed')src.stop()
+    }
+    this.voices.clear()
+    this.next=0;this.lastWarn=-1
   }
   stop(){
-    if(this.ctx&&this.ctx.state==='running')void this.ctx.suspend().catch(()=>{})
+    this.enabled=false
+    const ctx=this.ctx
+    if(!ctx||ctx.state==='closed')return
+    this.silence()
+    this.master.gain.cancelScheduledValues(ctx.currentTime)
+    this.master.gain.setValueAtTime(0,ctx.currentTime)
+    if(ctx.state!=='suspended')void ctx.suspend().catch(()=>{})
   }
   settings(o:Options){
     const ctx=this.ctx
-    if(!ctx)return
+    if(!ctx||ctx.state==='closed')return
     this.master.channelCountMode='explicit'
     this.master.channelCount=o.mono?1:2
-    this.master.gain.setTargetAtTime(o.sound?o.volume:0,ctx.currentTime,.025)
+    this.master.gain.setTargetAtTime(this.enabled&&o.sound?o.volume:0,ctx.currentTime,.025)
     for(const k of ['music','voice','ambience','effects'] as const)
       this.bus[k].gain.setTargetAtTime(o[k],ctx.currentTime,.035)
   }
-  private tone(f:number,to:number,length:number,amount:number,wave:OscillatorType='sine',delay=0,bus:Bus='effects',attack=.006){
+  private output(src:AudioScheduledSourceNode,amp:GainNode,bus:Bus,pan:number,filter?:AudioNode){
+    const ctx=this.ctx!
+    const stereo=pan&&ctx.createStereoPanner?ctx.createStereoPanner():null
+    if(stereo){
+      stereo.pan.value=pan
+      amp.connect(stereo).connect(this.bus[bus])
+    }else amp.connect(this.bus[bus])
+    this.voices.add(src)
+    src.onended=()=>{
+      src.disconnect();filter?.disconnect();amp.disconnect();stereo?.disconnect()
+      this.voices.delete(src);src.onended=null
+    }
+  }
+  private tone(f:number,to:number,length:number,amount:number,wave:OscillatorType='sine',delay=0,bus:Bus='effects',attack=.006,pan=0){
     const ctx=this.ctx!
     const t=ctx.currentTime+delay
     const osc=ctx.createOscillator(),amp=ctx.createGain()
     osc.type=wave;osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+length*.83)
     amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(amount,t+attack)
     amp.gain.exponentialRampToValueAtTime(.0001,t+length)
-    osc.connect(amp).connect(this.bus[bus]);osc.start(t);osc.stop(t+length+.01)
+    osc.connect(amp);this.output(osc,amp,bus,pan)
+    osc.start(t);osc.stop(t+length+.01)
   }
   private rush(freq:number,length:number,amount:number,delay=0,pan=0){
     const ctx=this.ctx!
@@ -61,13 +109,11 @@ export class HarborAudio{
     filter.type='lowpass';filter.frequency.setValueAtTime(freq,t);filter.frequency.exponentialRampToValueAtTime(180,t+length)
     a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(amount,t+.004);a.gain.exponentialRampToValueAtTime(.0001,t+length)
     src.connect(filter).connect(a)
-    if(pan&&ctx.createStereoPanner){
-      const p=ctx.createStereoPanner();p.pan.value=pan;a.connect(p).connect(this.bus.effects)
-    }else a.connect(this.bus.effects)
+    this.output(src,a,'effects',pan,filter)
     src.start(t,Math.random()*.32);src.stop(t+length)
   }
-  play(key:Sound,g?:Game){
-    if(!this.ctx||document.hidden||this.ctx.state==='suspended')return
+  play(key:Sound,g?:Game,pan=0){
+    if(!this.enabled||!this.ctx||document.hidden||this.ctx.state!=='running')return
     const t=this.tone.bind(this),n=this.rush.bind(this)
     switch(key){
       case 'fire':case 'burst':case 'shotgun':{
@@ -85,10 +131,24 @@ export class HarborAudio{
       case 'reload':n(3300,.17,.5);n(2100,.17,.47,.23);t(540,260,.076,.12,'square',.28);break
       case 'pulse':t(170,1590,.6,.19);t(975,965,.74,.18,'sine',.27);t(975,990,.61,.09,'sine',.48);break
       case 'jump':n(1600,.25,.23);break
-      case 'step':n(680,.18,.23,0,g&&Math.floor(g.walk/1.69)%2?.3:-.3);n(3700,.097,.062,.015);break
+      case 'step':{
+        const side=g&&Math.floor(g.walk/1.69)%2?1:-1,level=g?.crouch ? .42 : 1
+        const steel=g&&g.s.z>=96&&g.s.z<124&&g.s.x<13
+        n(steel?1120:680,.18,.23*level,0,side*.27)
+        if(steel)t(267+side*9,208,.21,.052*level,'triangle',.011)
+        else if(!g||!shelter(g))n(3700,.097,.062*level,.015,side*.22)
+        break
+      }
       case 'loot':t(534,534,.3,.18);t(802,802,.33,.14,'sine',.08);break
       case 'open':t(210,400,.16,.19);t(648,650,.21,.08,'sine',.072);break
-      case 'hostile':case 'warn':t(530,423,.21,.1,'square');t(530,423,.14,.07,'square',.16);break
+      case 'hostile':case 'warn':{
+        // Several patrols can start charging on the same simulation tick.
+        if(this.ctx.currentTime-this.lastWarn<.15)break
+        this.lastWarn=this.ctx.currentTime
+        t(598,426,.18,.143,'triangle',0,'effects',.009,pan)
+        t(812,733,.14,.084,'sine',.122,'effects',.009,pan)
+        break
+      }
       case 'wash':n(3100,1.43,.45);t(92,40,1.52,.26);break
       case 'end':case 'echo':{
         const chord=key==='end'?[1,1.5,2.25,2.4,3,4]:[2.4,2.25,1.5]
@@ -99,12 +159,13 @@ export class HarborAudio{
   }
   step(g:Game,live:boolean){
     const ctx=this.ctx
-    if(!ctx||ctx.state!=='running'||!g.opts.sound)return
-    if(this.active!==live){
-      this.active=live
-      this.low.frequency.setTargetAtTime(live?3200:950,ctx.currentTime,.12)
-    }
+    if(!this.enabled||!ctx||ctx.state!=='running'||!g.opts.sound||document.hidden)return
     if(ctx.currentTime+.08<this.next)return
+    const cutoff=live?(shelter(g)?760:3200):950
+    if(cutoff!==this.cutoff){
+      this.low.frequency.setTargetAtTime(cutoff,ctx.currentTime,.18)
+      this.cutoff=cutoff
+    }
     const danger=live&&g.danger>.51
     const ending=g.s.complete?g.s.ending:null
     const c=ending==='deliver'?[55,55,51.913,41.203]:ending==='destroy'?[41.203,43.654,41.203,38.891]:ending==='free'?[55,69.296,82.407,73.416]:g.s.cargo?[55,48.999,43.654,41.203]:[55,65.406,43.654,48.999]
