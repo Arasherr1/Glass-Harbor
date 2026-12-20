@@ -79,6 +79,26 @@ class TouchTests(unittest.TestCase):
         self.assertFalse({"slot_1", "slot_2", "slot_3", "load", "quicksave", "settings",
                           "map", "journal", "minimap", "import", "export"} - menu)
 
+    def test_campaign_can_fit_below_browser_chrome_without_shrinking_controls(self):
+        self.assertEqual(touch.spec(campaign=True)["minSafe"], (500, 264))
+        for left, size, deck in product((False, True), touch.SIZES, touch.DECKS):
+            args = dict(left=left, size=size, deck=deck, campaign=True)
+            for w, h, cuts in [(516, 280, (0, 0, 0, 0)), (780, 304, (0, 47, 10, 0)),
+                               (640, 304, (6, 59, 18, 59))]:
+                rects = touch.layout(w, h, cuts, **args)
+                t, r, b, l = cuts
+                for a in rects:
+                    self.assertGreaterEqual(min(a.w, a.h), 48)
+                    self.assertGreaterEqual(min(a.x-l, a.y-t, w-r-a.right, h-b-a.bottom), 8)
+                    if a.key == "look":
+                        self.assertGreaterEqual(a.w, 128)
+                        self.assertGreaterEqual(a.h, 200)
+                for a, b in combinations(rects, 2):
+                    self.assertFalse(a.overlaps(b))
+            for w, h in [(516, 279), (515, 280)]:
+                with self.assertRaises(ValueError):
+                    touch.layout(w, h, **args)
+
     def test_all_layers_are_reachable_and_match_the_exported_spec(self):
         data = touch.spec()
         seen, available = set(), {"play"}

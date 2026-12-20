@@ -45,9 +45,10 @@ export class InputDeck{
   getGame:()=>Game
   live:()=>boolean
   select:(name:string)=>void
-  refresh(){
+  refresh(resize=false){
     this.pad.prefs={...this.pad.prefs,...prefs(this.getGame().opts)}
-    this.pad.render()
+    if(resize)this.pad.refit()
+    else this.pad.render()
     // Captions and prompts share the safe corridor between the two thumbs.
     const look=this.touch.querySelector<HTMLElement>('.touch-look')
     if(look){
@@ -58,8 +59,12 @@ export class InputDeck{
     }
   }
   reset(){
+    if(this.pad.deck==='scan'){
+      const g=this.getGame()
+      g.scan=0;g.zoomed=g.thermal=false
+    }
     this.pad.reset()
-    this.pressed.clear();this.input=emptyInput();this.hold=0;this.holding=false;
+    this.pressed.clear();this.input=emptyInput();this.hold=0;this.holding=false;this.skip=false
   }
   key(e:KeyboardEvent,start:boolean){
     if(e.metaKey||e.ctrlKey||e.altKey||!this.live())return

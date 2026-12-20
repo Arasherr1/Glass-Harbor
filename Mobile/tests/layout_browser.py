@@ -15,6 +15,10 @@ SIZES = [
     (915, 412, (0, 0, 16, 36)),
     (932, 430, (0, 59, 21, 59)),
     (780, 312, (0, 0, 10, 0)),
+    (780, 304, (0, 0, 10, 0)),
+    (780, 290, (0, 0, 10, 0)),
+    (640, 304, (6, 59, 18, 59)),
+    (915, 412, (0, 36, 16, 0)),
 ]
 METRICS = """() => Object.fromEntries(
     [...document.querySelectorAll('#status button,.gh-touch .touch')].map(node=>{
@@ -26,9 +30,10 @@ METRICS = """() => Object.fromEntries(
 )"""
 
 
-def check(controls, width, height, safe, left):
+def check(controls, width, height, safe, left, size="regular"):
     t, r, b, l = safe
-    assert controls["move"]["width"] == 112 and controls["fire"]["width"] == 64
+    expected = {"regular": (112, 64), "compact": (100, 60), "large": (128, 72)}
+    assert (controls["move"]["width"], controls["fire"]["width"]) == expected[size]
     assert (controls["move"]["left"] > width / 2) == left
     assert (controls["fire"]["left"] < width / 2) == left
     for name, box in controls.items():
@@ -91,7 +96,7 @@ def run(pw, args):
                 resize(width, height, safe)
                 page.locator('.touch-move').wait_for()
                 page.locator('#gate').wait_for(state='hidden')
-                name = f"{args.engine}-{width}-{'left' if left else 'right'}"
+                name = f"{args.engine}-{width}x{height}-inset{safe[3]}-{'left' if left else 'right'}"
                 page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))')
                 page.screenshot(path=str(screens / (name + '.png')))
                 controls = page.evaluate(METRICS)
@@ -101,7 +106,7 @@ def run(pw, args):
                     assert caption['x'] >= controls['look']['left'] - .1
                     assert caption['x'] + caption['width'] <= controls['look']['right'] + .1
                 print(name, len(controls), "regions OK", flush=True)
-        resize(780, 304, (0, 0, 10, 0))
+        resize(780, 289, (0, 0, 10, 0))
         page.locator('#gate:not([hidden])').wait_for()
         assert 'make more room' in page.locator('#gate').inner_text().lower()
         resize(780, 312, (0, 0, 10, 0))

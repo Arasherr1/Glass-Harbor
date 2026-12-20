@@ -136,7 +136,7 @@ function checkScreen(){
   if(blocked&&current==='play'){save();show('pause')}
   if(!blocked){
     theme(root,prefs)
-    input.refresh()
+    input.refresh(true)
     setSize()
   }
 }

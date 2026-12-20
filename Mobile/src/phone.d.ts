@@ -10,6 +10,7 @@ declare module '*Phone/controls.mjs' {
     deck:string
     tap(key:string):void
     reset():void
+    refit():void
     render(keep?:boolean):void
     release():void
   }

@@ -64,6 +64,8 @@ export function appearance(root, prefs, area) {
   root.classList.toggle('gh-tight', area.width < 600 * size || area.height < 315)
   root.classList.toggle('gh-strong', prefs.highContrast)
 }
+// These four regions keep their positions on every action layer.
+const continuous = new Set(['move', 'look', 'sprint', 'crouch'])
 export class TouchDeck {
   constructor(root, spec, emit, prefs = {}) {
     this.root = root
@@ -103,13 +105,27 @@ export class TouchDeck {
     el.classList.toggle('latched', this.held.has(key))
     el.setAttribute('aria-pressed', String(this.held.has(key)))
   }
+  // Browser bars can resize the viewport while the player is moving.
+  // Reposition existing nodes so their captures and toggles survive. Active
+  // touches keep the bounds at the start of the gesture until they lift.
+  refit() {
+    const { root, prefs, spec } = this
+    const area = boundsFor(root, spec)
+    if (area.error || !root.childElementCount) return this.render()
+    const data = spec.sizes[prefs.size][this.deck]
+    for (const {key, x, y, w, h} of regions(data, area, prefs.left)) {
+      const el = root.querySelector('[data-action="' + key + '"]')
+      if (!el) return this.render()
+      el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
+    }
+  }
   render(keepMotion = false) {
     const { root, prefs, spec } = this
     const area = boundsFor(root, spec)
     const keep = !area.error && keepMotion
     this.release(keep)
     for (const node of Array.from(root.children)) {
-      if (!keep || !['move', 'look'].includes(node.dataset.action)) node.remove()
+      if (!keep || !continuous.has(node.dataset.action)) node.remove()
     }
     root.classList.toggle('contrast', prefs.highContrast)
     root.classList.toggle('labels', prefs.labels)
@@ -119,12 +135,15 @@ export class TouchDeck {
     if (area.error) return area.error
     const data = spec.sizes[prefs.size][this.deck]
     for (const {key, x, y, w, h} of regions(data, area, prefs.left)) {
-      if (keep && ['move', 'look'].includes(key)) continue
+      if (keep && continuous.has(key)) continue
       const el = document.createElement(key === 'look' || key === 'move' ? 'div' : 'button')
       el.className = 'touch touch-' + key
       el.dataset.action = key
       el.setAttribute('aria-label', spec.labels[key])
-      if (prefs.toggles.includes(key)) el.setAttribute('aria-pressed', 'false')
+      if (prefs.toggles.includes(key)) {
+        el.classList.toggle('latched', this.held.has(key))
+        el.setAttribute('aria-pressed', String(this.held.has(key)))
+      }
       el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
       if (key === 'move') {
         el.innerHTML = '<i class="grip"></i>'
@@ -167,7 +186,9 @@ export class TouchDeck {
       const key = el.dataset.action
       if (Array.from(this.active.values()).some(p => p.key === key)) return
       event.preventDefault()
-      el.setPointerCapture(id)
+      // The OS can revoke a touch as the browser chrome changes.
+      // Start a held action only if we can observe its release.
+      try { el.setPointerCapture(id) } catch { return }
       const p = { el, key, x: event.clientX, y: event.clientY, bounds: el.getBoundingClientRect() }
       this.active.set(id, p)
       el.classList.add('pressed')
@@ -223,10 +244,11 @@ export class TouchDeck {
   }
   release(keepMotion = false) {
     for (const [id, p] of this.active) {
-      if (keepMotion && ['move', 'look'].includes(p.key)) continue
+      if (keepMotion && continuous.has(p.key)) continue
       this.lift(p)
       this.active.delete(id)
     }
+    if (keepMotion) return
     for (const key of this.held) this.send(key, 'end')
     this.held.clear()
     this.root.querySelectorAll('.latched').forEach(el => {

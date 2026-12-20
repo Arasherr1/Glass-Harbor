@@ -17,14 +17,14 @@ const html=`<div id="edge"></div><div id="flash"></div><div id="signal"></div>
     <div>${icon('life')}<strong id="hp"></strong><span id="plate"></span>${icon('sync')}<b id="bw"></b></div>
     <div class="meter"><i id="redbar"></i></div><div class="meter"><i id="bluebar"></i></div>
   </button>
-  <div class="gun"><div><span id="gunName"></span><b id="clip"></b><span id="reserve"></span></div><div id="round"></div></div>
+  <div class="gun"><div><span id="gunName"></span><b id="clip"></b><span id="reserve"></span></div><div class="ammo-type"><b id="round"></b><b id="charges"></b></div></div>
   <button id="focus" data-act="face" aria-label="Face objective">
     <span>${icon('diamond')}<strong id="objective"></strong></span>
     <small id="remaining"></small>
   </button>
-  <div id="cost"></div><div id="tide"></div><div id="charges"></div>
+  <div id="tide"></div>
 </div>
-<div id="task"></div><div id="prompt"></div>
+<div class="feedback"><div id="task"></div><div id="cost"></div></div><div id="prompt"></div>
 <div id="caption"><span><strong></strong> <span id="words"></span></span></div>
 <div class="gh-touch"></div>`
 
@@ -36,7 +36,10 @@ function ratio(node:HTMLElement,n:number){
   if(node.style.transform!==transform)node.style.transform=transform
 }
 function place(node:HTMLElement,x:number,y:number){
-  node.hidden=false
+  if(node.hidden)node.hidden=false
+  const key=Math.round(x)+','+Math.round(y)
+  if(node.dataset.place===key)return
+  node.dataset.place=key
   node.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translate(-50%,-50%)`
 }
 export class Hud{
@@ -70,8 +73,11 @@ export class Hud{
     }
     if(el.className!==cls)el.className=cls
     label(el.lastChild as HTMLElement,text)
-    if(style)el.firstElementChild!.setAttribute('style',style)
-    else el.firstElementChild!.removeAttribute('style')
+    const bar=el.firstElementChild!
+    if((bar.getAttribute('style')??'')!==style){
+      if(style)bar.setAttribute('style',style)
+      else bar.removeAttribute('style')
+    }
     place(el,x,y);this.index++
   }
   chart(g:Game){
@@ -161,7 +167,7 @@ export class Hud{
     const edge=!target.front||target.x<.1*w||target.x>.9*w
     if(near!==goal.key&&!takedown&&!(s.ending==='free'&&!s.complete&&dist(s,goal)<8)){
       const px=edge?(turn>0?w*.88:w*.12):target.x
-      const py=edge?h*.43:clamp(target.y-24,h*.245,h*.68)
+      const py=edge?Math.min(h*.41,Math.max(91,h-225)):clamp(target.y-24,Math.max(86,h*.245),h*.68)
       this.mark(px,py,edge?'way edge':routeTo!==goal?'way turn':'way',edge?(turn>0?'›':'‹'):'')
     }
     for(const k of siteKeys){
@@ -191,8 +197,8 @@ export class Hud{
       const tagged=isScan||d.tag||d===aim||d.alert>.5
       if(!tagged&&!d.ally&&!d.stun&&!d.blind&&see&&dist(d,s)>12)continue
       const word=!see?'◇':d.ally?'ALLY':d.stun?'STUN':d.blind?'BLIND':(d===aim||isScan||d.kind==='Prime'?d.kind+(isScan?' · '+Math.round(dist(s,d))+' m':''):'')
-      this.mark(p.x,clamp(p.y-6,65,h-51),'foe'+(d.ally?' allied':'')+(d===aim?' acquired':''),word,
-        `--health:${d.hp*100/d.max}%;--armor:${d.shield>0?'#65d6ff':''}`)
+      this.mark(p.x,clamp(d===aim?Math.min(p.y-10,h/2-28):p.y-9,Math.min(96,h*.35),h-51),'foe'+(d.ally?' allied':'')+(d===aim?' acquired':''),word,
+        `--health:${clamp(d.hp*100/d.max,0,100)}%;--armor:${d.shield>0?'#65d6ff':'#ff6950'}`)
     }
     for(let i=this.index;i<this.marks.length;i++)this.marks[i].hidden=true
     const action=near==='case'&&!caseReady(g)?'Guarded':near==='call'&&!signalClear(g)?'Intercepted':near?ACTIONS[near]:''

@@ -8,6 +8,9 @@ INSETS = ((0, 0, 0, 0), (0, 44, 21, 44), (0, 59, 24, 59), (6, 0, 18, 48), (6, 48
 GUTTER = 8
 MIN_HIT = 48
 MIN_SAFE = (500, 286)
+# The campaign's compact status row fits above 200 action pixels
+# and the largest menu target with its 8 px gutter.
+GAME_SAFE = (500, 264)
 SIZES = {"compact": (48, 60, 100), "regular": (48, 64, 112), "large": (56, 72, 128)}
 SUBTITLES = (16, 19, 22, 26)
 HACK_COSTS = {"overload": 20, "blind": 15, "echo_ping": 10}
@@ -103,7 +106,8 @@ def anchors(size, deck):
     return data
 
 
-def layout(width, height, insets=(0, 0, 0, 0), *, size="regular", deck="play", left=False, rtl=False):
+def layout(width, height, insets=(0, 0, 0, 0), *, size="regular", deck="play", left=False, rtl=False,
+           campaign=False):
     """Reference solver. Translation direction never silently swaps the player's thumbs."""
     del rtl  # Logical text order belongs to the UI. Geometry uses physical safe edges.
     t, r, b, l = insets
@@ -111,7 +115,8 @@ def layout(width, height, insets=(0, 0, 0, 0), *, size="regular", deck="play", l
         raise ValueError("Rotate to landscape or check the safe-area values")
     w = width - r - l - 2 * GUTTER
     h = height - t - b - 2 * GUTTER
-    if w < MIN_SAFE[0] or h < MIN_SAFE[1]:
+    mw, mh = GAME_SAFE if campaign else MIN_SAFE
+    if w < mw or h < mh:
         raise ValueError("Expand the viewport before playing")
     rects = []
     for a in anchors(size, deck):
@@ -133,8 +138,8 @@ def bindings():
     return {k: GESTURES.get(k, {"tap": k}) for k in sorted(controls)}
 
 
-def spec():
-    return {"schema": 1, "gutter": GUTTER, "minSafe": MIN_SAFE, "subtitles": SUBTITLES,
+def spec(*, campaign=False):
+    return {"schema": 1, "gutter": GUTTER, "minSafe": GAME_SAFE if campaign else MIN_SAFE, "subtitles": SUBTITLES,
             "hackCosts": HACK_COSTS,
             "labels": LABELS, "bindings": bindings(), "menu": MENU, "toggles": TOGGLES,
             "sizes": {size: {d: anchors(size, d) for d in DECKS} for size in SIZES}}

@@ -10,7 +10,9 @@
 
 **Timing and navigation.** The frame report now holds 60,000 intervals. It can cover a half hour at 30 FPS. Resolution responds to sustained missed frames over 40 ms, recovering one step after ten stable seconds. A stationary runner reuses their route until a gate, tide or target changes. All 52 mobile tests pass, including timing simulations at 60, 90 and 120 Hz. WebKit also recovered the older intact IndexedDB copy when both current revisions were damaged.
 
-**Next.** Verify touch and the revised HUD, then compare the district and performance before release. Hardware acceptance is pending.
+**Phone HUD and touch.** AP and Shock share a spaced row with Lull. Enemy health fills use an explicit color. The compact campaign status row accommodates 500 × 264 safe CSS pixels after insets and gutters, retaining the regular 112 px stick, 64 px Fire and 48 px minimum hit size. The older study keeps its previous gate. Crouch and other toggles survive equipment changes. Browser-bar resizes retain touch captures. Width, height, inset, handedness and control-size stress checks passed 60 layouts per engine in Chromium and WebKit. Multitouch interruption testing continues.
+
+**Next.** Check offline upgrades, crowd movement, character presentation and district lighting, then compare the result with the baseline. Hardware acceptance is pending.
 
 ## 20 December 2026 · Mobile only · Lullaby for a Dead Server
 
