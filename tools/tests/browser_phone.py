@@ -86,6 +86,40 @@ def readability(page, course=False):
     return count
 
 
+def short_view(page):
+    """A browser toolbar can put an otherwise supported phone below the safe height."""
+    page.set_viewport_size({"width": 780, "height": 304})
+    page.reload()
+    page.wait_for_function("!!window.study")
+    page.evaluate("study.frame.style.setProperty('--test-b', '10px')")
+    page.wait_for_function("study.frame.dataset.blocked === 'expand'")
+    assert page.locator(".readouts").is_hidden()
+    assert page.evaluate("!document.fullscreenElement")
+    supported = page.evaluate("!!(document.fullscreenEnabled && document.documentElement.requestFullscreen)")
+    button = page.locator("#gate button")
+    assert button.is_visible() == supported
+    if supported:
+        assert button.bounding_box()["height"] >= 48
+        # A rejected request must leave the player able to retry.
+        page.evaluate("() => {document.documentElement.requestFullscreen = () => Promise.reject(new Error())}")
+        button.tap()
+        page.wait_for_function("document.querySelector('#gate p').textContent.includes('unavailable')")
+        page.evaluate("delete document.documentElement.requestFullscreen")
+        button.tap()
+        page.wait_for_function("!!document.fullscreenElement")
+    else:
+        assert "toolbar" in page.locator("#gate p").inner_text()
+    # Simulate the extra room after hiding browser chrome. 312 - 10 - 2*8 = 286.
+    page.set_viewport_size({"width": 780, "height": 312})
+    page.locator(".touch-menu").wait_for()
+    assert page.locator("#gate").is_hidden()
+    if supported:
+        tap(page, ".touch-menu")
+        assert page.locator("[data-go=fullscreen]").inner_text() == "Exit full screen"
+        tap(page, "[data-go=fullscreen]")
+        page.wait_for_function("!document.fullscreenElement")
+
+
 def touch_flow(page, wasm_check=False):
     page.set_viewport_size({"width": 844, "height": 390})
     page.reload()
@@ -112,6 +146,7 @@ def touch_flow(page, wasm_check=False):
     page.locator("#gate").wait_for()
     assert "sideways" in page.locator("#gate").inner_text()
     assert page.locator("#gate .rotate-icon").is_visible()
+    assert page.locator("#gate button").is_hidden()
     assert page.locator(".readouts").is_hidden()
     assert page.locator("#sheet").is_hidden()
     page.set_viewport_size({"width": 844, "height": 390})
@@ -234,6 +269,8 @@ def run(engine, executable=None, wasm_check=False):
             page.wait_for_function("!!window.study")
             print(f"{engine}: {verify_geometry(page)} layouts match the Python model")
             print(f"{engine}: {readability(page)} HUD and subtitle layouts passed")
+            short_view(page)
+            print(f"{engine}: short landscape screen, full screen capability and minimum height passed")
             touch_flow(page, wasm_check)
             print(f"{engine}: touch layers, menu, rotation, insets, hack costs, settings reload and device report passed")
             if wasm_check:

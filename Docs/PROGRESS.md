@@ -39,6 +39,7 @@ The owner reduced physical testing to the Galaxy S24 FE and an iPhone 15 Pro or 
 - 130 unit tests and 24 standalone C++ checks passed. The new checks separate Worker and Pages targets, detect stale study output, and verify the web artwork is present even without Git LFS.
 - [Workers Builds](https://github.com/Arasherr1/Glass-Harbor/runs/156136946377) published `fdce779` to the [live phone study](https://glass-harbor.arasher1200.workers.dev/). Cloudflare routed 100% of traffic to that version. The page and artwork matched GitHub byte for byte. Both browsers passed live touch and Wasm checks and retained the left-handed layout after a reload.
 - The first portrait visit showed landscape readouts behind the rotation prompt. The revised prompt hides the readouts and any open menu until the phone turns sideways. Chromium and WebKit each passed eight simulated layouts, including cutouts and enlarged text.
+- [The portrait update](https://github.com/Arasherr1/Glass-Harbor/runs/156140129039) passed both live browser checks. In the 780 × 304 test with a 10 px bottom inset, the browser left 278 px for controls. The study now offers full screen on tap where supported. Chromium entered and exited full screen and WebKit showed toolbar guidance. Both restored controls at 286 usable pixels without shrinking the targets.
 - The study uses a still image. A Windows UE 5.9 Shipping cook and physical tests on the Galaxy S24 FE and iPhone remain pending.
 
 ## 20 December 2026 · Cloudflare build f2a42a81

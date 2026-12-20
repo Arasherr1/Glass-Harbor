@@ -3,6 +3,9 @@ const frame = document.querySelector('#canvas')
 const deck = document.querySelector('#deck')
 const sheet = document.querySelector('#sheet')
 const gate = document.querySelector('#gate')
+const expandButton = gate.querySelector('button')
+const canExpand = () => document.fullscreenEnabled && !!document.documentElement.requestFullscreen
+const screenLabel = () => document.fullscreenElement ? 'Exit full screen' : 'Go full screen'
 const signal = document.querySelector('#signal')
 const settings = { ...controlDefaults, toggles: ['sprint', 'crouch', 'aim'], zones: false, tier: 'auto' }
 const fullNames = { echo_ping: 'Echo Ping', arc_blade: 'Arc-blade', overload: 'Overload',
@@ -56,8 +59,15 @@ function fit() {
   if (blocked) {
     frame.dataset.blocked = blocked
     gate.querySelector('h2').textContent = notices[blocked][0]
-    gate.querySelector('p').textContent = blocked === 'rotate' ?
-      'If the screen stays upright, unlock rotation on your phone.' : notices[blocked][1]
+    expandButton.hidden = blocked !== 'expand' || !canExpand()
+    expandButton.textContent = screenLabel()
+    let tip = 'If the screen stays upright, unlock rotation on your phone.'
+    if (blocked === 'expand') {
+      if (document.fullscreenElement) tip = 'Try reducing display zoom or using a larger screen.'
+      else if (canExpand()) tip = 'Hide the browser bars to make more space for your thumbs.'
+      else tip = 'Hide the toolbar in your browser’s page menu or reduce display zoom.'
+    }
+    gate.querySelector('p').textContent = tip
     gate.hidden = false
     return
   }
@@ -113,7 +123,7 @@ function sections() {
   return {
     main: ['Touch study', action('fit','Layout & text') + action('motion','Input preferences') +
       action('learn','Try the controls') + action('device','Device checks') + action('data','Layout backup') +
-      action('dialogue', 'Sample dialogue') +
+      action('dialogue', 'Sample dialogue') + (canExpand() ? action('fullscreen', screenLabel()) : '') +
       '<p class="note">This is a touch rehearsal on a static image. It does not load Unreal or measure game performance.</p>'],
     fit: ['Layout & text', option('left', 'Left-handed') +
       combo('size','Button size',[['compact','Compact'],['regular','Regular'],['large','Large']]) +
@@ -225,10 +235,30 @@ sheet.addEventListener('change', async event => {
   } catch (error) { status.textContent = error.message }
   event.target.value = ''
 })
+// Request full screen only from a direct tap. Browser navigation can also exit it.
+async function toggleScreen(button) {
+  button.disabled = true
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen({navigationUI:'hide'})
+  } catch {
+    const tip = document.fullscreenElement ? 'Use your browser to exit full screen.' :
+      'Full screen unavailable. Try hiding the toolbar in your browser.'
+    if (frame.dataset.blocked === 'expand') gate.querySelector('p').textContent = tip
+    else if (gate.hidden) button.textContent = tip
+  } finally { button.disabled = false }
+}
+expandButton.addEventListener('click', () => toggleScreen(expandButton))
+document.addEventListener('fullscreenchange', () => {
+  const button = sheet.querySelector('[data-go=fullscreen]')
+  if (button) button.textContent = screenLabel()
+  fit()
+})
 sheet.addEventListener('click', async event => {
   const key = event.target.closest('[data-go]')?.dataset.go
   if (!key) return
   if (key === 'resume') return resume()
+  if (key === 'fullscreen') return toggleScreen(event.target.closest('[data-go]'))
   if (key.startsWith('answer_')) { resume(); tell('Dialogue option ' + key.slice(-1)); return }
   const output = sheet.querySelector('#test-result')
   try {

@@ -4,6 +4,8 @@
 
 Open [Glass Harbor on Cloudflare](https://glass-harbor.arasher1200.workers.dev/) in Chrome on the Galaxy S24 FE. Turn the phone sideways and tap **Halo → Ping**, then **Menu → Device checks → Test Wasm logic**.
 
+If the controls need more room, tap **Go full screen**. Use **Menu → Exit full screen** to return. On browsers without that button, hide the browser toolbar or reduce display zoom. The controls appear once at least 500 × 286 CSS pixels remain inside the safe area and margins.
+
 The connected Worker serves the touch study at `/`. The page shows the approved Lantern Row still, interactive controls and an optional Wasm logic check. It contains no Unreal runtime or playable 3D level.
 
 [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) → **glass-harbor** → **Settings → Build** uses these [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).

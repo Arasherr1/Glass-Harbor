@@ -116,6 +116,11 @@ h1 { font:bold italic 19px/.98 system-ui,sans-serif; text-transform:uppercase;le
 #gate > * {flex:none}
 #gate p {max-width:34ch;color:#d7e6e9;text-wrap:balance}
 #gate h2 {font-size:clamp(24px,6vw,38px);line-height:1.08;text-wrap:balance}
+#gate button {
+  display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 22px;border-radius:6px;
+  background:var(--mint);color:#031921;font-size:var(--gh-menu,17px);font-weight:700
+}
+#gate button:active {background:var(--paper)}
 .gate-brand,.rotate-icon {display:none}
 #gate svg {fill:none;stroke:var(--mint);stroke-linejoin:round;stroke-linecap:round}
 @media (min-height:420px) {
