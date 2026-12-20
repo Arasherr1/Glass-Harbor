@@ -44,6 +44,20 @@ def saves():
     """, json.dumps(VIEWS)], cwd=Path(__file__).resolve().parents[1], text=True))
 
 
+def saved_view(browser, android, tier, save):
+    page = browser.new_page(viewport={"width": 844, "height": 390}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True, user_agent=ANDROID if android else IOS,
+                            service_workers="block")
+    errors = []
+    page.set_default_timeout(180000)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda msg: errors.append(msg.text[:380]) if msg.type == "error" else None)
+    page.add_init_script("localStorage.setItem('gh.mobile.run.v1'," + json.dumps(json.dumps(save)) +
+                         ");localStorage.setItem('gh.mobile.controls.v1'," +
+                         json.dumps(json.dumps({"graphics": tier})) + ")")
+    return page, errors
+
+
 def run(pw, args):
     android = args.engine == 'chromium'
     options = ({"executable_path": shutil.which("chromium"),
@@ -55,16 +69,7 @@ def run(pw, args):
         for (name, tier, *_), save in zip(VIEWS if args.gallery else VIEWS[:2], saves()):
             key = name + "-" + tier
             print(args.engine, key, flush=True)
-            page = browser.new_page(viewport={"width": 844, "height": 390}, device_scale_factor=2,
-                                    is_mobile=True, has_touch=True, user_agent=ANDROID if android else IOS,
-                                    service_workers="block")
-            errors = []
-            page.set_default_timeout(180000)
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on("console", lambda msg: errors.append(msg.text[:380]) if msg.type == "error" else None)
-            page.add_init_script("localStorage.setItem('gh.mobile.run.v1'," + json.dumps(json.dumps(save)) +
-                                 ");localStorage.setItem('gh.mobile.controls.v1'," +
-                                 json.dumps(json.dumps({"graphics": tier})) + ")")
+            page, errors = saved_view(browser, android, tier, save)
             assert page.goto(args.url).status == 200
 
             def act(action):
