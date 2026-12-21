@@ -41,6 +41,10 @@ For a local run, emulate a touch phone and reload the page, or use an HTTPS deve
 - `npm run stage` rebuilds and copies the allowlisted release and static headers to `site/`. Commit source and output together. `npm run verify-site` rebuilds and byte-compares them without replacing the release. Only [this directory](site) is published by the [connected Worker](../Docs/WEB_RELEASE.md). The older repository-root `site/` is an archived input study.
 - [src/sim](src/sim) owns the state machine, movement, route planning, encounters and save validation. [src/render](src/render) constructs the port, instanced crowds, equipment, weather and surface shaders. [src/ui](src/ui) binds touch and accessibility, HUD, dialogue and menus. [main.ts](src/main.ts) handles the lifecycle, scale adjustment and scene transitions. Development-only console access is removed from production.
 
+## Extended gameplay checks
+
+Run `node tests/endurance.mjs` from this directory. It completes all three endings, returns to the bar, then runs 54,000 fixed steps per ending in Story mode with the detection setting at 0.25. It uses the movement, combat, collision and checkpoint code. Each route validates 180 snapshots and reloads 30 of them. The clock rolls back on death. These accelerated steps exercise state continuity and do not measure phone speed or memory.
+
 ## Browser checks
 
 From `Mobile/`, after `npm ci` and `npm run verify-site`, use an isolated Python environment. These versions were used for the mobile review.
@@ -50,6 +54,8 @@ python3 -m pip install playwright==1.62.0 pillow==13.0.0
 python3 -m playwright install --with-deps chromium webkit
 python3 -B -u tests/browser_suite.py --gallery
 ```
+
+The [mobile workflow](../.github/workflows/mobile-quality.yml) checks both engines, including the opening job, lifecycle, interrupted storage and offline behavior. It installs the published game at `e990d37` on a temporary origin and verifies its upgrade using the new staged files. Run the complete suite above for the dock battles, end-to-end WebKit journeys and all gallery views.
 
 The suite serves the staged files with the actual release headers on a temporary loopback origin. It runs serially and saves screenshots and CSVs under `test-results/`. Use `--engines webkit` or `--engines chromium` for one engine. Select one or more groups with `--cases`.
 
