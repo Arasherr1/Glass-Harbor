@@ -17,6 +17,7 @@ import {theme,zone,InputDeck} from './ui/input.ts'
 import {panel,gate,logo} from './ui/panels.ts'
 import type {Confirmation,Panel} from './ui/panels.ts'
 import {bindings} from './ui/guide.ts'
+import {LayoutEditor} from './ui/layout_editor.ts'
 
 import {gameAddress,mobileBrowser} from './device.ts'
 import code from '../art/open-on-phone.svg'
@@ -75,6 +76,9 @@ let interruptedDuringLoad=false
 const history:Panel[]=[]
 const live=()=>!blocked&&!busy&&current==='play'&&!document.hidden
 const input=new InputDeck(hud.touch,()=>game,live,action)
+input.onLayoutSettled=rejected=>editor.settle(rejected)
+const editor:LayoutEditor=new LayoutEditor(hud.root,hud.touch,layout=>{input.layoutPreview=layout;input.refresh()},
+  (save,layout)=>{input.editing=false;if(save){prefs.hudLayout=layout;write(PREFS,prefs)}input.layoutPreview=null;show('settings')})
 const fullscreen=async()=>{
   try{
     if(document.fullscreenElement)await document.exitFullscreen()
@@ -295,6 +299,13 @@ function action(id:string){
   if(id==='pause'){release();return}
   if(id==='face'){input.action('face');return}
   if(id==='equipment'){show('equipment');return}
+  if(id==='layout-editor'){
+    current='settings';menu.hidden=true;hud.root.hidden=false;root.dataset.screen='editor'
+    input.refresh()
+    input.editing=true;input.refresh()
+    editor.show(prefs.hudLayout)
+    return
+  }
   if(id.startsWith('equip-')){game.switchWeapon(id.slice(6) as typeof gear[number]);refresh();return}
   if(id.startsWith('round-')){game.setAmmo(id.slice(6) as typeof ammoTypes[number]);refresh();return}
   if(id.startsWith('power-')){

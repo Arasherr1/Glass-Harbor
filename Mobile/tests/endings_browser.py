@@ -66,17 +66,22 @@ def run(pw, args):
             # the defence, use Calm on incoming pairs and heal below 45 HP.
             played = page.evaluate("""choice => new Promise((resolve, reject) => {
               const el=s=>document.querySelector(s), tap=s=>el(s).click()
+              // GH-UI-002: the objective strip and health bar are no longer buttons and Lull
+              // lives in the Halo menu, so the test player uses the existing keyboard bindings.
+              const key=code=>{
+                window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}))
+                window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}))
+              }
               const defence=choice==='free'
               let count=0, calms=0, shots=0, next=120
               function frame(){
                 if(el('main').dataset.screen!=='play')return resolve({count,calms,shots})
                 if(++count>23000)return reject(Error('Dock timeout '+el('#objective').textContent))
-                if(!defence)tap('#focus')
-                if(Number(el('#hp').textContent)<45)tap('.vitals')
+                if(!defence)key('KeyV')
+                if(Number(el('#hp').textContent)<45)key('KeyH')
                 const clock=el('#objective').textContent.match(/([0-9]+)s$/)
                 if(defence&&clock&&Number(clock[1])<=next&&calms<3){
-                  tap('.touch-lull')
-                  tap('.touch-lullaby')
+                  key('Digit6')
                   calms++;next-=36
                 }
                 if(el('#reticle').classList.contains('locked')){

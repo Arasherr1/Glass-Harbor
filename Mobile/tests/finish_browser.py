@@ -43,8 +43,10 @@ def run(pw, args):
         page.locator('[data-screen=play]').wait_for()
         frames(3)
         shot(place+'-route')
-        touch("sprint")
-        act("face")
+        # GH-UI-002: Sprint is an optional shortcut; the keyboard binding still sprints.
+        page.keyboard.down('Shift')
+        page.keyboard.press('v')
+        page.keyboard.up('Shift')
         frames(7)
         stick = page.locator(".touch-move").bounding_box()
         page.mouse.move(stick["x"] + stick["width"]/2, stick["y"] + 10)
@@ -65,7 +67,10 @@ def run(pw, args):
                 }
                 // Keep tapping the objective to steer around turns. Never read
                 // hidden game state or set coordinates during the walkthrough.
-                if(steps%2===0)document.querySelector('#focus').click()
+                if(steps%2===0){
+                  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',bubbles:true}))
+                  window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyV',bubbles:true}))
+                }
                 requestAnimationFrame(check)
               }
               requestAnimationFrame(check)
@@ -104,8 +109,8 @@ def run(pw, args):
         go('Dock radio')
         if page.locator('[data-act="antenna"]').count():
             act('fight')
-            touch('lull')
-            touch('lullaby')
+            # GH-UI-002: Calm is reached through the keyboard binding (Halo menu on touch).
+            page.keyboard.press('6')
             touch('interact')
             shot('Clear line')
         act('pylon')

@@ -95,7 +95,8 @@ def run(pw, args):
         tap("start")
         scene("play")
         page.locator('#clip:text-is("12")').wait_for()
-        assert box("move")['width'] == 112 and box("fire")['height'] == 64
+        # GH-UI-002: new profiles start with the Large control preset.
+        assert box("move")['width'] == 128 and box("fire")['height'] == 72
         shot("lantern")
         touch("fire")
         observe('document.querySelector("#clip").textContent==="11"')

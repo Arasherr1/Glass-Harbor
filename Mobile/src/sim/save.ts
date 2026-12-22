@@ -32,6 +32,17 @@ export function parseOptions(data:unknown,lessMotion=false):Options{
     if(stored.size===undefined)o.size='regular'
     if(stored.labels===undefined)o.labels=true
   }
+  o.hudLayout={}
+  const layout=stored.hudLayout
+  if(layout&&typeof layout==='object'&&!Array.isArray(layout)){
+    for(const [key,v] of Object.entries(layout as Record<string,unknown>)){
+      if(!/^[a-z_]{1,16}$/.test(key)||!v||typeof v!=='object')continue
+      const {dx,dy,scale}=v as Record<string,unknown>
+      if(typeof dx!=='number'||typeof dy!=='number'||!Number.isFinite(dx)||!Number.isFinite(dy))continue
+      const k=typeof scale==='number'&&Number.isFinite(scale)?Math.min(1.5,Math.max(.75,scale)):1
+      o.hudLayout[key]={dx:Math.max(-2000,Math.min(2000,dx)),dy:Math.max(-2000,Math.min(2000,dy)),scale:k}
+    }
+  }
   o.hudVersion=2
   return o
 }

@@ -83,6 +83,8 @@ export const defaults={
   // classic automatic reload for profiles saved before this release.
   autoReload:false,autoSprint:false,sprintAt:.92,
   shortcutSprint:false,shortcutReload:false,shortcutBlade:false,shortcutLull:false,shortcutHeal:false,
-  hudVersion:2
+  hudVersion:2,
+  // GH-UI-002 layout editor: per-control offsets in CSS px from the default spot, and a scale.
+  hudLayout:{} as Record<string,{dx:number;dy:number;scale:number}>
 }
 export type Options=typeof defaults

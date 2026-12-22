@@ -1,7 +1,7 @@
 // All five assets install together. An interrupted upgrade, login portal or
 // mixed release must never evict the player's previous working copy.
-const version='glass-harbor-099c1a0d45453f4f'
-const integrity=["sha256-TUejd2ZaheedkzKC3zh1MPDptbKjOGkZxVKxWIzBqbc=","sha256-PiU+LdG9eE9y+Zon5VtapqtqD9hyKw2sAcKGVodvmoQ=","sha256-K2+q1pWvh2ePdoy9ipr7Wjv+R+7rVbED9mmfmL8PvnM=","sha256-5ZOECd6qvcAjAsQ68X9GSay3jGgZ90v8bFtL/rhJ9cE=","sha256-E3lcdOrxEc25NjklBJrjHn/gjz0o0SlHkpkExsMMs94="]
+const version='glass-harbor-e6db642ed77b469d'
+const integrity=["sha256-YRa4FE6UttZmEa6+L84zJNKd29obk2M8My5N0LMWwrU=","sha256-PiU+LdG9eE9y+Zon5VtapqtqD9hyKw2sAcKGVodvmoQ=","sha256-K2+q1pWvh2ePdoy9ipr7Wjv+R+7rVbED9mmfmL8PvnM=","sha256-5ZOECd6qvcAjAsQ68X9GSay3jGgZ90v8bFtL/rhJ9cE=","sha256-E3lcdOrxEc25NjklBJrjHn/gjz0o0SlHkpkExsMMs94="]
 const base=self.registration.scope
 const files=['./','./manifest.webmanifest','./gh-192.png','./gh-512.png','./harbor.svg']
   .map(f=>new URL(f,base).href)

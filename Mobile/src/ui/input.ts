@@ -249,6 +249,57 @@ export class InputDeck{
     this.radial.close()
   }
   shortcuts:Record<string,string>={reload:'Reload',blade:'Blade',lull:'Lull',heal:'Gel'}
+  layoutPreview:Record<string,{dx:number;dy:number;scale:number}>|null=null
+  editing=false
+  onLayoutSettled:((rejected:string[])=>void)|null=null
+  /** Apply saved layout offsets, keeping every control inside the safe area and clear of other controls. */
+  applyLayout(){
+    const layout=this.layoutPreview??this.getGame().opts.hudLayout??{}
+    const root=this.touch
+    const area=zone(root)
+    const nodes=Array.from(root.querySelectorAll<HTMLElement>('.touch'))
+      .filter(el=>el.dataset.action&&el.dataset.action!=='look'&&!el.hidden&&(this.editing||getComputedStyle(el).visibility!=='hidden'))
+    // Remember each control's default box once per render, so repeated passes
+    // (adapt runs periodically) never accumulate offsets.
+    const boxOf=(el:HTMLElement)=>{
+      if(!el.dataset.base)el.dataset.base=[el.offsetLeft,el.offsetTop,el.offsetWidth,el.offsetHeight].join(',')
+      const [x,y,w,h]=el.dataset.base.split(',').map(Number)
+      return {x,y,w,h}
+    }
+    const base=new Map<HTMLElement,{x:number;y:number;w:number;h:number}>()
+    for(const el of nodes){
+      const key=el.dataset.shortcut??el.dataset.action!
+      const d=boxOf(el)
+      if(layout[key])base.set(el,d)
+      else if(el.dataset.base&&el.classList.contains('custom-layout')){
+        el.style.left=d.x+'px';el.style.top=d.y+'px';el.style.width=d.w+'px';el.style.height=d.h+'px'
+        el.classList.remove('custom-layout')
+      }
+    }
+    const placed:Map<HTMLElement,{x:number;y:number;w:number;h:number}>=new Map()
+    for(const el of nodes)placed.set(el,boxOf(el))
+    const overlaps=(a:{x:number;y:number;w:number;h:number},b:{x:number;y:number;w:number;h:number})=>
+      a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y
+    const rejected:string[]=[]
+    for(const [el,b] of base){
+      const key=el.dataset.shortcut??el.dataset.action!
+      const o=layout[key]
+      const scale=Math.min(1.5,Math.max(.75,o.scale||1))
+      const w=Math.max(48,b.w*scale),h=Math.max(48,b.h*scale)
+      let x=b.x+(b.w-w)/2+o.dx,y=b.y+(b.h-h)/2+o.dy
+      x=Math.max(area.left,Math.min(area.left+area.width-w,x))
+      y=Math.max(area.top,Math.min(area.top+area.height-h,y))
+      const candidate={x,y,w,h}
+      const hit=nodes.some(other=>other!==el&&overlaps(candidate,placed.get(other)!))
+      // Reject a custom spot that would cover another control; keep the default.
+      if(hit)rejected.push(key)
+      const rect=hit?{x:b.x,y:b.y,w:b.w,h:b.h}:candidate
+      placed.set(el,rect)
+      el.style.left=rect.x+'px';el.style.top=rect.y+'px';el.style.width=rect.w+'px';el.style.height=rect.h+'px'
+      el.classList.toggle('custom-layout',!hit)
+    }
+    this.onLayoutSettled?.(rejected)
+  }
   adaptClock=0
   /** Show or hide optional shortcuts and contextual Interact without moving other controls. */
   adapt(){
@@ -276,6 +327,7 @@ export class InputDeck{
       }
     }
     this.placeShortcuts()
+    this.applyLayout()
   }
   placeShortcuts(){
     const root=this.touch
