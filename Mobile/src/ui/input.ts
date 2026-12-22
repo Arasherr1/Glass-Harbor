@@ -33,6 +33,7 @@ export class InputDeck{
     this.getGame=getGame;this.live=live;this.select=select
     this.touch=publicRoot
     this.pad=new TouchDeck(publicRoot,spec,e=>this.action(e.action,e.phase,e.x,e.y),prefs(getGame().opts))
+    Object.assign(this.pad,{freeLook:true})
     this.motion=new MotionLook((x,y)=>getGame().setLook(x,y),live)
     this.refresh()
     const area=publicRoot.parentElement!

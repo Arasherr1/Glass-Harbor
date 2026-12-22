@@ -180,16 +180,32 @@ export class TouchDeck {
   }
   pointer(event) {
     const id = event.pointerId
-    const el = event.target.closest('[data-action]')
+    let el = event.target.closest('[data-action]')
+    // Chromium touch adjustment can retarget a finger in the gap between two
+    // buttons onto a nearby button. Trust the finger's own coordinates instead.
+    let origin = event.target
+    if (event.pointerType === 'touch' && this.freeLook) {
+      const hit = document.elementFromPoint(event.clientX, event.clientY)
+      if (hit && event.type === 'pointerdown') {
+        origin = hit
+        const under = this.root.contains(hit) ? hit.closest('[data-action]') : null
+        el = under && under !== this.root ? under : null
+      }
+    }
     if (event.type === 'pointerdown') {
-      if (!el || event.button !== 0 || this.active.has(id)) return
-      const key = el.dataset.action
+      if (event.button !== 0 || this.active.has(id)) return
+      // Free HUD space (outside the look rectangle, its rounded corners, gaps
+      // between buttons) still turns the camera. Status buttons keep their taps.
+      const free = !el && this.freeLook && !origin.closest?.('button,a,input,select,textarea,[data-act]')
+      if (!el && !free) return
+      if (free) el = this.root.querySelector('[data-action="look"]') || this.root
+      const key = free ? 'look' : el.dataset.action
       if (Array.from(this.active.values()).some(p => p.key === key)) return
       event.preventDefault()
       // The OS can revoke a touch as the browser chrome changes.
       // Start a held action only if we can observe its release.
-      try { el.setPointerCapture(id) } catch { return }
-      const p = { el, key, x: event.clientX, y: event.clientY, bounds: el.getBoundingClientRect() }
+      try { (free ? this.root : el).setPointerCapture(id) } catch { return }
+      const p = { el, key, x: event.clientX, y: event.clientY, bounds: el.getBoundingClientRect(), capture: free ? this.root : el }
       this.active.set(id, p)
       el.classList.add('pressed')
       if (key === 'move') this.move(p, event)
@@ -201,6 +217,7 @@ export class TouchDeck {
     }
     const p = this.active.get(id)
     if (!p) return
+    if (event.type === 'lostpointercapture' && event.target !== p.capture) return
     if (event.type === 'pointermove') {
       if (p.key === 'move') this.move(p, event)
       if (['look', 'fire', 'aim'].includes(p.key)) {
@@ -215,7 +232,7 @@ export class TouchDeck {
     this.active.delete(id)
     this.lift(p)
     const b = p.bounds
-    if (event.type === 'pointerup' && event.clientX >= b.left && event.clientX <= b.right &&
+    if (event.type === 'pointerup' && p.key !== 'look' && event.clientX >= b.left && event.clientX <= b.right &&
         event.clientY >= b.top && event.clientY <= b.bottom && this.spec.bindings[p.key].tap) this.tap(p.key)
     if (event.type !== 'pointerup' && this.held.delete(p.key)) {
       p.el.classList.remove('latched')

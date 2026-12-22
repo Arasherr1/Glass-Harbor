@@ -46,7 +46,7 @@ jobs:
           python3 -m pip install playwright==1.62.0 pillow==13.0.0
           python3 -m playwright install --with-deps chromium webkit
       - name: Check phone controls, HUD, gameplay and Garden Span
-        run: python3 -B -u Mobile/tests/browser_suite.py --cases layout hud play render
+        run: python3 -B -u Mobile/tests/browser_suite.py --cases layout camera hud play render
       - name: Test interruptions, storage recovery and offline reloads
         run: python3 -B -u Mobile/tests/browser_suite.py --cases lifecycle recovery offline
       - name: Fetch the original published v1 app for the installed-copy test
