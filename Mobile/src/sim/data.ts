@@ -78,6 +78,11 @@ export const defaults={
   aimToggle:true,crouchToggle:true,sprintToggle:true,holdUse:false,gyro:false,
   fov:92,bob:true,shake:true,vision:'standard' as 'standard'|'protanopia'|'tritanopia'|'deuteranopia',
   uiScale:1,subs:1,subtitleOpacity:.78,unlimited:false,detection:1,mini:false,
-  keys:{} as Record<string,string>,rtl:false
+  keys:{} as Record<string,string>,rtl:false,
+  // GH-UI-002 HUD preferences. New profiles start minimal; parseOptions keeps the
+  // classic automatic reload for profiles saved before this release.
+  autoReload:false,autoSprint:false,sprintAt:.92,
+  shortcutSprint:false,shortcutReload:false,shortcutBlade:false,shortcutLull:false,shortcutHeal:false,
+  hudVersion:2
 }
 export type Options=typeof defaults

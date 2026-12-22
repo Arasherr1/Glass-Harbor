@@ -159,15 +159,19 @@ def run(pw, args):
             print(args.engine, "restore", count, "with one graphics and one audio context", flush=True)
         touch("crouch")
         touch("aim")
-        touch("weapons")
-        page.locator(".touch-sparrow").wait_for()
+        # GH-UI-002: hold Gear to open the Weapon Wheel, then close it.
+        gear = page.locator(".touch-weapons").bounding_box()
+        gx, gy = gear["x"] + gear["width"] / 2, gear["y"] + gear["height"] / 2
+        page.mouse.move(gx, gy)
+        page.mouse.down()
+        page.locator('.radial[data-kind=gear]').wait_for()
+        page.mouse.up()
+        page.locator('.radial-close').tap()
+        page.locator('.radial[hidden]').wait_for(state="attached")
         assert page.locator('.touch-crouch[aria-pressed=true]').count() == 1
-        touch("close")
         assert page.locator('.touch-aim[aria-pressed=true]').count() == 1
         touch("scan")
         assert page.locator('.touch-crouch[aria-pressed=true]').count() == 1
-        touch("zoom")
-        touch("thermal")
         shot("scan")
         page.set_viewport_size({"width": height, "height": width})
         page.locator("#gate:not([hidden])").wait_for()

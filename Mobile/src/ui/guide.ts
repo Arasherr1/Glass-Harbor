@@ -74,6 +74,16 @@ export function settings(o:Options){
     ${toggle('crouchToggle','Toggle crouch')}
     ${toggle('holdUse','Hold to interact')}
     ${slide('rumble','Vibration')}
+    <h3>Adaptive HUD</h3>
+    <p class="hint">Gear: tap to quick-switch, hold for the Weapon Wheel. Halo: tap to scan, hold for the Halo menu. Tap the ammo counter to reload. Push the stick fully forward and hold briefly to sprint.</p>
+    ${toggle('autoReload','Auto reload')}
+    ${toggle('autoSprint','Auto sprint')}
+    ${slide('sprintAt','Auto sprint threshold',.6,1,.02)}
+    ${toggle('shortcutSprint','Sprint shortcut')}
+    ${toggle('shortcutReload','Reload shortcut')}
+    ${toggle('shortcutBlade','Blade shortcut')}
+    ${toggle('shortcutLull','Lull shortcut')}
+    ${toggle('shortcutHeal','Gel shortcut')}
     <button class="option" data-act="keys">External keyboard <b>›</b></button>
     <h3>Display</h3>
     ${toggle('contrast','High contrast')}

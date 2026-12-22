@@ -13,15 +13,15 @@ const html=`<div id="edge"></div><div id="flash"></div><div id="signal"></div>
 <div id="markers" aria-hidden="true"></div>
 <div class="crosshair" id="reticle"><i></i></div><div id="direction"></div>
 <div id="status">
-  <button class="vitals" data-act="heal" aria-label="Use trauma gel">
+  <div class="vitals" role="group" aria-label="Health and Bandwidth">
     <div>${icon('life')}<strong id="hp"></strong><span id="plate"></span>${icon('sync')}<b id="bw"></b></div>
     <div class="meter"><i id="redbar"></i></div><div class="meter"><i id="bluebar"></i></div>
-  </button>
-  <div class="gun"><div><span id="gunName"></span><b id="clip"></b><span id="reserve"></span></div><div class="ammo-type"><b id="round"></b><b id="charges"></b></div></div>
-  <button id="focus" data-act="face" aria-label="Face objective">
+  </div>
+  <button class="gun" data-act="reload" aria-label="Reload"><div><span id="gunName"></span><b id="clip"></b><span id="reserve"></span></div><div class="ammo-type"><b id="round"></b><b id="charges"></b></div><i class="reload-progress" id="reloadBar"></i></button>
+  <div id="focus" role="group" aria-label="Objective">
     <span>${icon('diamond')}<strong id="objective"></strong></span>
     <small id="remaining"></small>
-  </button>
+  </div>
   <div id="tide"></div>
 </div>
 <div class="feedback"><div id="task"></div><div id="cost"></div></div><div id="prompt"></div>
@@ -223,6 +223,14 @@ export class Hud{
     label(u.reserve,g.ready?'/ '+s.reserve:'')
     label(u.round,g.ready&&s.round!=='standard'?s.round==='piercing'?'AP':'Shock':'')
     label(u.gunName,s.gigs.ward&&s.weapon==='sparrow'?'Hush':weapons[s.weapon].name)
+    // Ammo counter doubles as the manual reload control.
+    const gun=u.gunName.closest<HTMLElement>('.gun')!
+    gun.classList.toggle('reloading',g.reload>0)
+    gun.classList.toggle('empty',g.ready&&s.ammo===0)
+    gun.classList.toggle('melee',!g.ready)
+    const total=weapons[s.weapon].load||1
+    u.reloadBar.style.transform='scaleX('+(g.reload>0?Math.max(0,1-g.reload/total):0).toFixed(3)+')'
+    gun.setAttribute('aria-label',g.reload>0?'Reloading':g.ready?'Reload '+weapons[s.weapon].name+', '+s.ammo+' of '+s.reserve:'Arc blade')
     label(u.objective,goal.title)
     const direction=['N','NE','E','SE','S','SW','W','NW'][(Math.round(s.yaw*4/Math.PI)+8)%8]
     label(u.remaining,direction+'  ·  '+goal.text+'  ·  '+Math.ceil(dist(s,goal))+' m')

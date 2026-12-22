@@ -5,6 +5,8 @@ import {Game,emptyInput} from '../sim/game.ts'
 import {ammoTypes,gear} from '../sim/data.ts'
 import type {Options} from '../sim/data.ts'
 import {bindings} from './guide.ts'
+import {Radial} from './radial.ts'
+import type {RadialKind} from './radial.ts'
 
 export const zone=(root:HTMLElement)=>boundsFor(root,spec)
 function prefs(o:Options){
@@ -33,11 +35,23 @@ export class InputDeck{
     this.getGame=getGame;this.live=live;this.select=select
     this.touch=publicRoot
     this.pad=new TouchDeck(publicRoot,spec,e=>this.action(e.action,e.phase,e.x,e.y),prefs(getGame().opts))
-    Object.assign(this.pad,{freeLook:true})
+    Object.assign(this.pad,{freeLook:true,adaptive:true})
+    this.radial=new Radial(publicRoot.parentElement!,()=>this.getGame(),(kind,key)=>this.radialChoice(kind,key))
     this.motion=new MotionLook((x,y)=>getGame().setLook(x,y),live)
     this.refresh()
     const area=publicRoot.parentElement!
     area.addEventListener('contextmenu',e=>e.preventDefault())
+    publicRoot.addEventListener('pointerdown',e=>this.holdStart(e),{capture:true})
+    publicRoot.addEventListener('pointermove',e=>this.holdMove(e),{capture:true})
+    for(const t of ['pointerup','pointercancel'])publicRoot.addEventListener(t,e=>this.holdEnd(e as PointerEvent),{capture:true})
+    // Manual sprint gesture: push the stick fully up and hold it there briefly.
+    publicRoot.addEventListener('pointerup',()=>queueMicrotask(()=>{if(this.stickUpAt)this.stickUpEnd()}),{capture:true})
+    publicRoot.addEventListener('pointercancel',()=>{this.stickUpAt=0},{capture:true})
+    // Tapping the ammo counter reloads. The status row sits above the touch layer.
+    area.addEventListener('pointerdown',e=>{
+      const gun=(e.target as Element).closest?.('.gun[data-act]')
+      if(gun&&this.live()){e.stopPropagation();this.getGame().load()}
+    },{capture:true})
     window.addEventListener('keydown',e=>this.key(e,true))
     window.addEventListener('keyup',e=>this.key(e,false))
     window.addEventListener('gamepadconnected',()=>this.controller=true)
@@ -48,6 +62,7 @@ export class InputDeck{
   live:()=>boolean
   select:(name:string)=>void
   refresh(resize=false){
+    queueMicrotask(()=>this.adapt())
     this.pad.prefs={...this.pad.prefs,...prefs(this.getGame().opts)}
     if(resize)this.pad.refit()
     else this.pad.render()
@@ -70,6 +85,7 @@ export class InputDeck{
       g.scan=0;g.zoomed=g.thermal=false
     }
     this.pad.reset()
+    this.radial?.close();this.holdCancel();this.stickSprint=false;this.suppressTap=false;this.stickUpAt=0
     this.pressed.clear();this.input=emptyInput();this.hold=0;this.holding=false;this.skip=false
   }
   key(e:KeyboardEvent,start:boolean){
@@ -86,7 +102,14 @@ export class InputDeck{
     if(!this.live())return
     const g=this.getGame(),i=this.input,on=phase!=='end'
     switch(key){
-      case 'move':i.side=x;i.forward=y;return
+      case 'move':{
+        i.side=x;i.forward=y
+        const up=y>=.96&&Math.abs(x)<.35
+        if(up&&!this.stickUpAt)this.stickUpAt=performance.now()
+        if(!up&&this.stickUpAt)this.stickUpEnd()
+        if(!x&&!y)this.stickSprint=false
+        return
+      }
       case 'look':g.setLook(x*2.42,y*2.05);return
       case 'sprint':i.run=on;return
       case 'crouch':i.quiet=on;return
@@ -104,8 +127,12 @@ export class InputDeck{
         }else if(!this.skip&&this.pad.deck==='scan'&&g.scan)g.pulse()
         this.skip=false;return
     }
+    if((key==='weapons'||key==='scan')&&phase==='release'){this.suppressTap=false;return}
     if(!on)return
     switch(key){
+      case 'gear_tap':this.quickSwap();break
+      case 'reload_shortcut':g.load();break
+      case 'heal_shortcut':g.heal();break
       case 'jump':g.jump();break
       case 'pause':this.select('pause');break
       case 'map':case 'journal':this.select(key);break
@@ -155,7 +182,119 @@ export class InputDeck{
     }
     return pad
   }
+  radial!:Radial
+  stickSprint=false
+  stickUpAt=0
+  suppressTap=false
+  radialHold:{id:number;key:string;x:number;y:number;timer:number;opened:boolean}|null=null
+  stickUpEnd(){
+    // Held fully forward for at least 350 ms: latch sprint until the stick returns to centre.
+    if(this.stickUpAt&&performance.now()-this.stickUpAt>=350)this.stickSprint=true
+    this.stickUpAt=0
+  }
+  holdStart(e:PointerEvent){
+    const el=(e.target as Element).closest?.('[data-action]') as HTMLElement|null
+    const key=el?.dataset.action
+    if(!el||!key||!['weapons','scan'].includes(key)||!this.live()||this.radial.open)return
+    this.holdCancel()
+    const h={id:e.pointerId,key,x:e.clientX,y:e.clientY,timer:0,opened:false}
+    h.timer=window.setTimeout(()=>{
+      if(this.radialHold!==h||!this.live())return
+      h.opened=true
+      const box=this.touch.parentElement!.getBoundingClientRect()
+      const r=el.getBoundingClientRect()
+      const cx=r.left+r.width/2-box.left,cy=r.top+r.height/2-box.top
+      this.radial.show(key==='weapons'?'gear':'halo',{x:cx+(cx>box.width/2?-150:150),y:cy-30},h.id)
+      this.suppressTap=true
+    },380)
+    this.radialHold=h
+  }
+  holdMove(e:PointerEvent){
+    const h=this.radialHold
+    if(!h||h.id!==e.pointerId)return
+    if(!h.opened&&Math.hypot(e.clientX-h.x,e.clientY-h.y)>14){this.holdCancel();return}
+    if(h.opened)this.radial.drag(e.clientX,e.clientY)
+  }
+  holdEnd(e:PointerEvent){
+    const h=this.radialHold
+    if(!h||h.id!==e.pointerId)return
+    window.clearTimeout(h.timer)
+    if(h.opened)this.radial.release(e.type==='pointerup')
+    this.radialHold=null
+  }
+  holdCancel(){
+    if(this.radialHold)window.clearTimeout(this.radialHold.timer)
+    this.radialHold=null
+  }
+  quickSwap(){
+    const g=this.getGame()
+    if(this.radial.open||this.suppressTap)return
+    g.switchWeapon(gear[(gear.indexOf(g.s.weapon)+1)%gear.length])
+  }
+  radialChoice(kind:RadialKind,key:string){
+    const g=this.getGame()
+    if(kind==='gear'){
+      if(key.startsWith('round:')){g.setAmmo(key.slice(6) as typeof ammoTypes[number]);this.radial.refresh();return}
+      g.switchWeapon(key as typeof gear[number])
+      this.radial.close()
+      return
+    }
+    if(key==='halo_scan')g.pulse()
+    else if(key==='zoom'||key==='thermal')g.optics(key)
+    else if(key==='overload'||key==='blind'||key==='echo_ping'){
+      if(!g.scan)g.pulse()
+      g.hack(key)
+      if(g.uploading)g.scan=1.6
+    }else if(key==='murmur'||key==='lullaby'||key==='wake')g.ability(key)
+    this.radial.close()
+  }
+  shortcuts:Record<string,string>={reload:'Reload',blade:'Blade',lull:'Lull',heal:'Gel'}
+  adaptClock=0
+  /** Show or hide optional shortcuts and contextual Interact without moving other controls. */
+  adapt(){
+    const g=this.getGame(),o=g.opts,root=this.touch
+    const sprint=root.querySelector<HTMLElement>('[data-action="sprint"]')
+    if(sprint)sprint.hidden=!o.shortcutSprint
+    const interact=root.querySelector<HTMLElement>('[data-action="interact"]')
+    if(interact){
+      const on=!!(g.nearby||g.takedown())
+      interact.classList.toggle('unavailable',!on)
+      interact.setAttribute('aria-hidden',String(!on))
+    }
+    const want:Record<string,boolean>={reload:o.shortcutReload,blade:o.shortcutBlade,lull:o.shortcutLull&&g.canLull,heal:o.shortcutHeal}
+    for(const [key,on] of Object.entries(want)){
+      const el=root.querySelector<HTMLElement>('[data-shortcut="'+key+'"]')
+      if(!on){el?.remove();continue}
+      if(!el){
+        const b=document.createElement('button')
+        b.className='touch touch-'+key+' shortcut'
+        b.dataset.shortcut=key
+        b.dataset.action=key==='heal'?'heal_shortcut':key==='reload'?'reload_shortcut':key
+        b.setAttribute('aria-label',this.shortcuts[key])
+        b.innerHTML='<span>'+this.shortcuts[key]+'</span>'
+        root.append(b)
+      }
+    }
+    this.placeShortcuts()
+  }
+  placeShortcuts(){
+    const root=this.touch
+    const sprint=root.querySelector<HTMLElement>('[data-action="sprint"]')
+    const crouch=root.querySelector<HTMLElement>('[data-action="crouch"]')
+    const list=Array.from(root.querySelectorAll<HTMLElement>('[data-shortcut]'))
+    if(!sprint||!crouch||!list.length)return
+    const top=Math.min(sprint.offsetTop,crouch.offsetTop)
+    const size=crouch.offsetWidth,step=size+8
+    const left=Math.min(sprint.offsetLeft,crouch.offsetLeft)
+    list.forEach((el,i)=>{
+      const col=i%2,row=Math.floor(i/2)
+      const x=left+col*step,y=top-step*(row+1)
+      el.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px'
+      el.hidden=y<4
+    })
+  }
   poll(dt:number,pad:Gamepad|null){
+    if((this.adaptClock+=dt)>.15){this.adaptClock=0;this.adapt()}
     const g=this.getGame(),keys=this.pressed
     const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
     const analog=(k:number)=>{
@@ -165,6 +304,9 @@ export class InputDeck{
     if(this.holding&&(this.hold+=dt)>=.38){this.holding=false;this.hold=0;g.use()}
     if(this.pad.deck==='scan'&&!g.scan)this.pad.tap('close')
     g.setLook((axis('ArrowRight','ArrowLeft')+analog(2))*dt*2.25,(axis('ArrowUp','ArrowDown')-analog(3))*dt*1.65)
-    return {...this.input,side:this.input.side+axis('right','left')+analog(0),forward:this.input.forward+axis('forward','backward')-analog(1)}
+    const out={...this.input,side:this.input.side+axis('right','left')+analog(0),forward:this.input.forward+axis('forward','backward')-analog(1)}
+    if(g.opts.autoSprint&&!out.quiet&&Math.hypot(out.side,out.forward)>=g.opts.sprintAt)out.run=true
+    if(this.stickSprint)out.run=true
+    return out
   }
 }

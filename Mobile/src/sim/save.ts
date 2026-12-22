@@ -16,12 +16,17 @@ export function parseOptions(data:unknown,lessMotion=false):Options{
       for(const [action,key] of Object.entries(v))if(/^[a-z_]{1,16}$/.test(action)&&typeof key==='string'&&/^[A-Za-z0-9]{1,24}$/.test(key))o.keys[action]=key
     }
     if(typeof o[k]==='number'&&typeof v==='number'&&Number.isFinite(v)){
-      const bounds:Record<string,number[]>={sensitivity:[.4,2],fov:[70,110],deadZone:[0,.45],opacity:[.5,1],subs:[0,3],detection:[.25,1.6],uiScale:[.8,1.5]}
+      const bounds:Record<string,number[]>={sensitivity:[.4,2],fov:[70,110],deadZone:[0,.45],opacity:[.5,1],subs:[0,3],detection:[.25,1.6],uiScale:[.8,1.5],sprintAt:[.6,1]}
       const [min,max]=bounds[k]??[0,1]
       if(v>=min&&v<=max)Object.assign(o,{[k]:k==='subs'?Math.round(v):v})
     }
   }
   o.gyro=false
+  // Profiles saved before the adaptive HUD never stored hudVersion. They keep
+  // the automatic reload they were played with. Damaged records fall back to defaults.
+  const stored=data as Record<string,unknown>
+  if(stored.hudVersion!==2&&typeof stored.autoReload!=='boolean')o.autoReload=true
+  o.hudVersion=2
   return o
 }
 export function inspectSlot(raw:unknown){
