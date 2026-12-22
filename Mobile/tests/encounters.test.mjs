@@ -121,3 +121,37 @@ test('Off-center assistance still respects its switch, strength and target team'
   near.ally=true
   assert.equal(g.aim(),null)
 })
+
+// BUG-003 regression: an alerted guard must not damage the player through the closed walls of Ward Nine,
+// while the same guard damages the player across its open entrance.
+test('An alerted guard cannot damage the player through the closed walls of Ward Nine',()=>{
+  const state={job:true,lifted:true,intel:'link',cargo:true}
+  const fight=(a,b)=>{
+    const g=new Game({...fresh(),...state,x:a.x,z:a.z}),s=g.s
+    assert.ok(!blocked(a.x,a.z,s,.3)&&!blocked(b.x,b.z,s,.3),'both stand on open ground')
+    const d={...s.drones[0],x:b.x,z:b.z,kind:'Guard',alert:1,cooldown:0,id:4,hp:50}
+    s.drones=[d]
+    let hits=0
+    for(let i=0;i<150;i++){
+      g.immunity=0;d.alert=1;d.cooldown=Math.min(d.cooldown,.01);s.x=a.x;s.z=a.z
+      const before=s.hp
+      g.tick(1/30,emptyInput())
+      d.x=b.x;d.z=b.z
+      if(s.hp<before)hits++
+      if(s.hp<30)s.hp=100
+    }
+    return {hits,los:clearLine(a,b,g.eye,d.height)}
+  }
+  const walls=[
+    [{x:-24,z:60},{x:-20,z:60}],[{x:-24,z:75.5},{x:-20,z:75.5}],[{x:-23,z:74.5},{x:-19,z:74.5}],
+    [{x:-23.5,z:67.5},{x:-23.5,z:63.5}],[{x:-21,z:77.5},{x:-25,z:77.5}],[{x:-20,z:79.5},{x:-23,z:76.5}],
+  ]
+  for(const [a,b] of walls){
+    const r=fight(a,b)
+    assert.equal(r.los,false,'wall separates '+JSON.stringify([a,b]))
+    assert.equal(r.hits,0,'no damage through the wall at '+JSON.stringify([a,b]))
+  }
+  const open=fight({x:-15,z:67.5},{x:-19,z:67.5})
+  assert.equal(open.los,true)
+  assert.ok(open.hits>0,'damage still lands with a clear line through the entrance')
+})

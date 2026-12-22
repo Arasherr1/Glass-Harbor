@@ -49,20 +49,8 @@ export function settings(o:Options){
     return `<label class="option"><span>${title}</span><div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-setting="${k}"><output>${Number(value.toFixed(2))}</output></div></label>`
   }
   return `<div class="settings">
-    <h3>Game</h3>
     ${list('mode','Difficulty',{story:'Story',standard:'Standard',hard:'Hard'})}
-    ${list('graphics','Graphics',{auto:'Automatic',low:'Phone Low',high:'Phone Medium'})}
-    ${slide('fov','Field of view',70,110,1)}
-    ${toggle('still','Reduce motion')}
-    ${toggle('bob','Head bob')}
-    ${toggle('shake','Camera recoil')}
-    ${slide('detection','Enemy awareness',.25,1.6)}
-    ${toggle('unlimited','Unlimited Bandwidth')}
-    <h3>Controls</h3>
-    ${toggle('leftHand','Left-handed')}
-    ${list('size','Button size',{compact:'Compact',regular:'Regular',large:'Large'})}
-    ${toggle('labels','Button labels')}
-    ${slide('opacity','Button opacity',.5)}
+    <details class="settings-category" data-category="controls" open><summary><h3>Controls</h3></summary>
     ${slide('sensitivity','Look speed',.4,2)}
     ${toggle('invert','Invert look')}
     ${toggle('gyro','Motion aiming')}
@@ -72,9 +60,16 @@ export function settings(o:Options){
     ${toggle('aimToggle','Toggle aim')}
     ${toggle('sprintToggle','Toggle sprint')}
     ${toggle('crouchToggle','Toggle crouch')}
-    ${toggle('holdUse','Hold to interact')}
     ${slide('rumble','Vibration')}
-    <h3>Adaptive HUD</h3>
+
+    <button class="option" data-act="keys">External keyboard <b>›</b></button>
+    </details>
+    <details class="settings-category" data-category="hud" open><summary><h3>HUD Customization</h3></summary>
+    ${toggle('leftHand','Left-handed')}
+    ${list('size','Button size',{compact:'Compact',regular:'Regular',large:'Large'})}
+    ${toggle('labels','Button labels')}
+    ${slide('opacity','Button opacity',.5)}
+
     <p class="hint">Gear: tap to quick-switch, hold for the Weapon Wheel. Halo: tap to scan, hold for the Halo menu. Tap the ammo counter to reload. Push the stick fully forward and hold briefly to sprint.</p>
     ${toggle('autoReload','Auto reload')}
     ${toggle('autoSprint','Auto sprint')}
@@ -85,15 +80,32 @@ export function settings(o:Options){
     ${toggle('shortcutLull','Lull shortcut')}
     ${toggle('shortcutHeal','Gel shortcut')}
     <button class="option" data-act="layout-editor"><span>Edit HUD layout</span><b>›</b></button>
-    <button class="option" data-act="keys">External keyboard <b>›</b></button>
-    <h3>Display</h3>
+
+
+    </details>
+    <details class="settings-category" data-category="accessibility" open><summary><h3>Accessibility</h3></summary>
+    ${toggle('still','Reduce motion')}
+    ${toggle('holdUse','Hold to interact')}
+
     ${toggle('contrast','High contrast')}
     ${list('vision','Color palette',{standard:'Standard',protanopia:'Protanopia',deuteranopia:'Deuteranopia',tritanopia:'Tritanopia'})}
     ${list('subs','Subtitles',{'0':'Small · 16','1':'Normal · 19','2':'Large · 22','3':'Largest · 26'})}
     ${slide('subtitleOpacity','Subtitle backing',.15)}
+
+    </details>
+    <details class="settings-category" data-category="graphics" open><summary><h3>Graphics</h3></summary>
+    ${list('graphics','Graphics',{auto:'Automatic',low:'Phone Low',high:'Phone Medium'})}
+    ${slide('fov','Field of view',70,110,1)}
+    ${toggle('bob','Head bob')}
+    ${toggle('shake','Camera recoil')}
+    ${slide('detection','Enemy awareness',.25,1.6)}
+    ${toggle('unlimited','Unlimited Bandwidth')}
+
     ${slide('uiScale','Interface scale',.8,1.5)}
     ${toggle('mini','Corner map')}
-    <h3>Audio</h3>
+
+    </details>
+    <details class="settings-category" data-category="audio" open><summary><h3>Audio</h3></summary>
     ${toggle('sound','Sound')}
     ${slide('volume','Master')}
     ${slide('music','Music')}
@@ -101,8 +113,12 @@ export function settings(o:Options){
     ${slide('effects','Effects')}
     ${slide('voice','Radio tones')}
     ${toggle('mono','Mono audio')}
-    <h3>More</h3>
+
+    </details>
+    <details class="settings-category" data-category="performance" open><summary><h3>Performance</h3></summary>
     <button class="second" data-act="performance">Frame report</button>
     <button class="second" data-act="defaults">Reset settings</button><button class="second" data-act="credits">Credits &amp; licenses</button>
+
+    </details>
   </div>`
 }

@@ -51,7 +51,7 @@ function pause(g:Game){
         ${primary('back','Resume','play')}</div>
       <div class="pause-grid">
         ${second('map','Map','turn')}${second('journal','Journal','logs')}
-        ${second('saves','Saves','shield')}${second('guide','How to play','controls')}
+        ${second('saves','Save and Load','shield')}${second('guide','Help','controls')}
         ${second('heal','Gel × '+s.gels,'life',s.hp>=100||s.gels===0)}
         ${second('equipment','Equipment','controls')}
         ${second('home','Main menu','rewind')}

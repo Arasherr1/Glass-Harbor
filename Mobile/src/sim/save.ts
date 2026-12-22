@@ -5,7 +5,7 @@ export const SLOT='gh.mobile.run.v1', PREFS='gh.mobile.controls.v1'
 export type Slot={state:State;checkpoint:State;dock:State|null;finished:boolean}
 export function parseOptions(data:unknown,lessMotion=false):Options{
   const o:Options={...defaults,keys:{},still:lessMotion}
-  if(!data||typeof data!=='object')return o
+  if(!data||typeof data!=='object'||Array.isArray(data))return o
   for(const k of Object.keys(o) as (keyof Options)[]){
     const v=(data as Record<string,unknown>)[k]
     if(typeof o[k]==='boolean'&&typeof v==='boolean')Object.assign(o,{[k]:v})
