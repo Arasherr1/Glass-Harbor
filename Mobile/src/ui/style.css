@@ -209,3 +209,11 @@ output,kbd{font:500 14px var(--tech);min-width:4ch;text-align:end;color:var(--mi
   .transfer .second{font-size:16px}
 }
 @media(max-height:300px){.transfer{justify-content:flex-start}}
+
+/* GH-UI-002 settings categories */
+.settings-category{border-bottom:1px solid #9bdedc26;padding-bottom:4px}
+.settings-category>summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center}
+.settings-category>summary::-webkit-details-marker{display:none}
+.settings-category>summary h3{margin:8px 0}
+.settings-category>summary::after{content:'›';margin-left:auto;color:#9bdedc;transform:rotate(90deg);font-size:22px}
+.settings-category:not([open])>summary::after{transform:none}
