@@ -2,8 +2,16 @@
   "name": "glass-harbor",
   "compatibility_date": "2026-12-16",
   "previews": {},
+  // Only /api/* runs code. The game itself is still served as static files.
+  "main": "./worker/chat.mjs",
   "assets": {
     "directory": "./Mobile/site",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "CHAT_LIMIT", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } }
+  ]
 }

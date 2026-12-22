@@ -40,6 +40,8 @@ export class Game{
   voices:Record<string,number>={}
   hold=0;lastHit=0;weaponSwap=0;lastBark=0;turning=false;reply=false;tutorial=0
   shotRay:Point&{y:number}|null=null
+  // The latest gunfire, for residents. Never saved.
+  bang:Point&{range:number;time:number}|null=null
   constructor(initial=fresh(),opts={...defaults}){
     this.s=copy(initial);this.checkpoint=copy(initial);this.opts=opts
     this.air=coverHeight(initial.x,initial.z)

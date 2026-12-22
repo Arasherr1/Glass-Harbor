@@ -1,5 +1,13 @@
 # Progress
 
+## 23 December 2026 · Smarter AI and free talk
+
+**Done.** Squad cover, flanking, spread searches and body discovery. Residents flee and duck from gunfire. Optional character chat through Workers AI, approved by the owner as the one exception to the no-backend rule.
+
+**Not verified.** `Mobile/site` has not been rebuilt. Type checking, the three.js tests, the in-game view, a real Workers AI reply and both phones are still unchecked.
+
+**Next.** `npm ci && npm test && npm run stage` in Mobile/, deploy, run `tests/verify_release.py` against the live Worker, then try the chat and a two-guard fight on a phone.
+
 ## 20 December 2026 · Mobile production upgrade
 
 **Scope.** English only. Keep the existing first-person campaign, both phone tiers, landscape touch, offline saves and free static Worker. No additional platforms or unapproved perks. Baseline [e990d37](https://github.com/Arasherr1/Glass-Harbor/commit/e990d3754a39f96b1bd538d7204883854d24de8a) matched all seven public files on Worker version 5. Its 36 mobile tests and 133 tooling tests passed.

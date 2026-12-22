@@ -18,6 +18,9 @@ import {panel,gate,logo} from './ui/panels.ts'
 import type {Confirmation,Panel} from './ui/panels.ts'
 import {bindings} from './ui/guide.ts'
 import {LayoutEditor} from './ui/layout_editor.ts'
+import {chatLog} from './ui/talk.ts'
+import {say,talk,talker} from './sim/talk.ts'
+import type {Persona} from './sim/talk.ts'
 
 import {gameAddress,mobileBrowser} from './device.ts'
 import code from '../art/open-on-phone.svg'
@@ -66,6 +69,7 @@ const prefs=parseOptions(read(PREFS),reduce)
 const audio=new HarborAudio()
 const vault=new Saves(toast)
 const slots=vault.slots
+let talkWith:Persona='lull'
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
@@ -107,7 +111,7 @@ function draw(world:View,run:Game){
 function refresh(){
   const node=menu.querySelector('.scroll'),top=node?.scrollTop||0
   const focus=(document.activeElement as HTMLElement|null)?.dataset.act
-  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status)
+  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status,talkWith)
   const now=menu.querySelector('.scroll')
   if(now)now.scrollTop=top
   if(focus)menu.querySelector<HTMLButtonElement>(`[data-act="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
@@ -121,7 +125,7 @@ function show(name:Panel,saveHistory=true){
   hud.root.hidden=!menu.hidden
   root.dataset.screen=name
   input.reset()
-  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status)
+  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status,talkWith)
   theme(root,prefs)
   if(name==='play'){
     input.refresh()
@@ -132,7 +136,9 @@ function show(name:Panel,saveHistory=true){
   }
 }
 function checkScreen(){
-  const error=zone(root).error
+  // A phone keyboard may shrink the page while typing. Keep the chat usable.
+  const typing=current==='chat'&&document.activeElement?.id==='chat-input'&&innerWidth>innerHeight
+  const error=typing?null:zone(root).error
   blocked=!!error;blocker.hidden=!blocked
   blocker.innerHTML=error?gate(error):''
   hud.root.inert=menu.inert=blocked
@@ -273,6 +279,18 @@ function readFile(){
   })
   input.click()
 }
+function sendChat(){
+  const box=menu.querySelector<HTMLInputElement>('#chat-input')
+  if(!box||current!=='chat')return
+  const run=game.s,who=talkWith,text=box.value
+  if(!text.trim()||talk(run,who).busy)return
+  box.value=''
+  void say(run,who,text,()=>{
+    // Repaint the log alone so the keyboard and a half-typed line stay.
+    const log=menu.querySelector('#chat-log')
+    if(log&&current==='chat'&&game.s===run&&talkWith===who)log.innerHTML=chatLog(who,talk(run,who))
+  })
+}
 function storyAction(id:string){
   if(id==='retry'||id==='easier'){
     if(id==='easier'){prefs.story=true;prefs.hard=false;options()}
@@ -295,6 +313,12 @@ function action(id:string){
   if(current!=='failed')audio.start(prefs)
   if(id==='back'){back();return}
   if(id==='home'){enterTitle();return}
+  if(id==='chat'||id==='chat-lull'){
+    const who=id==='chat'?talker(game.scene):'lull'
+    if(who){talkWith=who;show('chat')}
+    return
+  }
+  if(id==='chat-send'){sendChat();return}
   if(current==='story'){storyAction(id);return}
   if(id==='pause'){release();return}
   if(id==='face'){input.action('face');return}
@@ -404,6 +428,9 @@ function listen(e:Event){
   if(el&&!el.disabled)action(el.dataset.act!)
 }
 for(const el of [blocker,menu,hud.root])el.addEventListener('click',listen)
+menu.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.target as Element).id==='chat-input'){e.preventDefault();sendChat()}
+})
 menu.addEventListener('input',e=>{
   const el=e.target as HTMLSelectElement|HTMLInputElement
   const key=el.dataset?.setting

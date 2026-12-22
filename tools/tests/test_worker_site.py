@@ -12,13 +12,18 @@ from tools.harbor_tools import web_package, worker_site
 class WorkerSiteTests(unittest.TestCase):
     def test_default_worker_and_future_pages_have_separate_roots(self):
         root = worker_site.SITE.parent
-        config = json.loads((root / "wrangler.jsonc").read_text(encoding="utf-8"))
+        source = (root / "wrangler.jsonc").read_text(encoding="utf-8")
+        config = json.loads(re.sub(r"(?m)^\s*//.*$", "", source))
         self.assertEqual(config["name"], "glass-harbor")
         self.assertRegex(config["compatibility_date"], r"^\d{4}-\d{2}-\d{2}$")
-        self.assertEqual(config["assets"], {"directory": "./Mobile/site", "not_found_handling": "404-page"})
+        self.assertEqual(config["assets"], {"directory": "./Mobile/site", "binding": "ASSETS",
+                                            "not_found_handling": "404-page",
+                                            "run_worker_first": ["/api/*"]})
+        self.assertEqual(config["main"], "./worker/chat.mjs")
+        self.assertTrue((root / config["main"]).is_file())
         # Connected PRs run wrangler preview. They must share production's isolated asset root.
         self.assertEqual(config["previews"], {})
-        self.assertFalse({"pages_build_output_dir", "build", "main"} & config.keys())
+        self.assertFalse({"pages_build_output_dir", "build"} & config.keys())
         pages = json.loads((root / "wrangler.pages.jsonc").read_text(encoding="utf-8"))
         self.assertEqual(pages["pages_build_output_dir"], "./Packaged/Web/Pages")
         self.assertNotIn("assets", pages)

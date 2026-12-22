@@ -39,7 +39,8 @@ function pedestrians(){
     const low=id>=15&&id<21?lane(x,z+17,range*.8):high
     return {x,z,id,name:jacket[id%8],high,low,target:high,
       route:[] as Point[],next:0,scale:.88+u*.15,rate:Math.min(.46+u*.22,1.48/range),
-      yaw:0,phase:id*2.4,walk:0,distance:0,detail:false}
+      yaw:0,phase:id*2.4,walk:0,distance:0,detail:false,
+      afraid:0,cower:0,threat:{x:0,z:0},refuge:0}
   })
 }
 type Walker=ReturnType<typeof pedestrians>[number]
@@ -57,30 +58,50 @@ export class Crowd{
     this.run=s;this.time=t;this.visible.length=0
     for(const p of this.people){
       const lane=s.high?p.high:p.low,turn=t*p.rate+p.id*2.81
-      const z=lane.z+Math.sin(turn)*lane.span
+      // Linger at both ends of the beat, as if at a stall or a doorway.
+      const z=lane.z+clamp(Math.sin(turn)*1.3,-1,1)*lane.span
+      const dwelling=Math.abs(Math.sin(turn))*1.3>=1
       if(load||g.opts.still){
         p.target=lane;p.x=lane.x;p.z=z;p.route.length=0;p.next=0
         p.yaw=Math.cos(turn)>0?0:Math.PI
-        p.phase=z*4.2;p.walk=g.opts.still?0:Math.min(1,Math.abs(Math.cos(turn))*lane.span*p.rate)
+        p.phase=z*4.2;p.walk=g.opts.still||dwelling?0:Math.min(1,Math.abs(Math.cos(turn))*lane.span*p.rate*1.3)
+        p.afraid=p.cower=0
       }else if(dt>0){
+        const bang=g.bang
+        if(bang&&s.time-bang.time<.5&&dist(p,bang)<bang.range){
+          if(p.afraid<=s.time){
+            // Run to whichever end of the beat is farther from the noise.
+            const a=lane.z-lane.span,b=lane.z+lane.span
+            p.refuge=Math.abs(a-bang.z)>Math.abs(b-bang.z)?a:b
+          }
+          p.afraid=s.time+7+p.id%5
+          p.threat.x=bang.x;p.threat.z=bang.z
+        }
+        const scared=p.afraid>s.time
+        let hiding=false
+
         if(p.target!==lane){
           // At a tide change walk between the two market shifts instead of
           // relocating six people by 17 m in one frame.
           p.target=lane;p.route=path(p,lane,open);p.route.push(lane);p.next=0
         }
         const to=p.route[p.next]
-        const dx=(to?.x??lane.x)-p.x,dz=(to?.z??z)-p.z
+        // Commuters caught between shifts duck where they are.
+        const dx=scared?(to?0:lane.x-p.x):(to?.x??lane.x)-p.x
+        const dz=scared?(to?0:p.refuge-p.z):(to?.z??z)-p.z
         const length=Math.hypot(dx,dz)
-        const amount=Math.min(dt*1.55,length)
+        hiding=scared&&length<.12
+        const amount=Math.min(dt*(scared?2.8:1.55),length)
         const portion=length>0?amount/length:0
         const x=p.x+dx*portion,nextZ=p.z+dz*portion
         const free=!blocked(x,nextZ,open,.19)
         if(free){p.x=x;p.z=nextZ}
-        if(to&&length<=amount+.001)p.next++
+        if(to&&!scared&&length<=amount+.001)p.next++
         const stride=free?amount:0
         p.phase+=stride*4.35/p.scale
         p.walk+=(Math.min(1,stride/dt)-p.walk)*Math.min(1,dt*8)
-        const yaw=dist(p,s)<2.3&&p.walk<.25?bearing(p,s):stride>.0001?Math.atan2(dx,dz):p.yaw
+        p.cower+=((hiding?1:0)-p.cower)*Math.min(1,dt*6)
+        const yaw=hiding?bearing(p,p.threat):dist(p,s)<2.3&&p.walk<.25?bearing(p,s):stride>.0001?Math.atan2(dx,dz):p.yaw
         p.yaw+=angle(yaw-p.yaw)*Math.min(1,dt*7)
       }
       p.detail=false
