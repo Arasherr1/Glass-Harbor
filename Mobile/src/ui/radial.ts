@@ -133,7 +133,9 @@ export class Radial{
   }
   refresh(){if(this.kind)this.build()}
   private hit(e:PointerEvent){
-    const t=(e.target as Element).closest<HTMLElement>('[data-radial]')
+    // Pointer capture retargets pointerup to the radial root, so use the finger position.
+    const under=document.elementFromPoint(e.clientX,e.clientY)
+    const t=(under??(e.target as Element)).closest<HTMLElement>('[data-radial]')
     if(t)return t.dataset.radial!
     const box=this.root.getBoundingClientRect()
     const dx=e.clientX-box.left-this.anchor.x,dy=e.clientY-box.top-this.anchor.y
@@ -178,7 +180,7 @@ export class Radial{
     this.pointer=null
     const key=this.hit(e)
     if(key)this.pick(key)
-    else if(!(e.target as Element).closest('.radial-center,.radial-ammo'))this.close()
+    else if(!document.elementFromPoint(e.clientX,e.clientY)?.closest('.radial-center,.radial-ammo'))this.close()
     this.hover=null
   }
   private pick(key:string){

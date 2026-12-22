@@ -95,7 +95,8 @@ def run(pw, args):
         tap("start")
         scene("play")
         page.locator('#clip:text-is("12")').wait_for()
-        assert box("move")['width'] == 112 and box("fire")['height'] == 64
+        # GH-UI-002: new profiles start with the Large control preset.
+        assert box("move")['width'] == 128 and box("fire")['height'] == 72
         shot("lantern")
         touch("fire")
         observe('document.querySelector("#clip").textContent==="11"')
@@ -107,7 +108,10 @@ def run(pw, args):
         page.mouse.down()
         page.locator('.radial[data-kind=halo]').wait_for()
         page.mouse.up()
-        page.locator('[data-radial=echo_ping]').tap()
+        # A real touch on the item. WebKit's locator.tap reports the radial root as
+        # intercepting its own child, although elementFromPoint hits the Ping button.
+        ping = page.locator('[data-radial=echo_ping]').bounding_box()
+        page.touchscreen.tap(ping["x"] + ping["width"] / 2, ping["y"] + ping["height"] / 2)
         page.locator('.radial[hidden]').wait_for(state="attached")
         touch("weapons")
         observe('document.querySelector("#gunName").textContent==="Rattle"')

@@ -10,7 +10,7 @@ from site_server import server, SITE
 
 MOBILE = Path(__file__).resolve().parents[1]
 ENGINES = ("chromium", "webkit")
-CASES = ("layout", "camera", "hud", "play", "render", "lifecycle", "recovery", "offline", "finish", "roam", "endings")
+CASES = ("layout", "camera", "adaptive", "hud", "play", "render", "lifecycle", "recovery", "offline", "finish", "roam", "endings")
 
 
 def suite(args):

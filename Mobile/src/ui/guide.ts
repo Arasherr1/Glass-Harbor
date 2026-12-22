@@ -84,6 +84,7 @@ export function settings(o:Options){
     ${toggle('shortcutBlade','Blade shortcut')}
     ${toggle('shortcutLull','Lull shortcut')}
     ${toggle('shortcutHeal','Gel shortcut')}
+    <button class="option" data-act="layout-editor"><span>Edit HUD layout</span><b>›</b></button>
     <button class="option" data-act="keys">External keyboard <b>›</b></button>
     <h3>Display</h3>
     ${toggle('contrast','High contrast')}

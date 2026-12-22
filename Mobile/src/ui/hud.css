@@ -171,3 +171,17 @@
 .radial-close svg{width:22px;height:22px}
 @media (prefers-reduced-motion:reduce){.radial-item.hover{transform:translate(-50%,-50%)}}
 .still .radial-item.hover{transform:translate(-50%,-50%)}
+
+/* HUD layout editor */
+.layout-editor{position:absolute;inset:0;z-index:7;pointer-events:none;font-family:var(--head)}
+.layout-editor[hidden]{display:none}
+.layout-bar{position:absolute;left:50%;bottom:calc(var(--bottom) + 8px);transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:#10191ff2;border:1px solid #9bdedc66;pointer-events:auto;color:#dce8eb}
+.layout-bar strong{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#9bdedc;padding:0 4px}
+.layout-bar button{min-width:48px;min-height:48px;padding:0 10px;border-radius:9px;border:1px solid #9bdedc55;background:#182930;color:#dce8eb;font:700 15px/1 var(--head)}
+.layout-bar button[aria-pressed=true]{border-color:#f0d193;color:#f0d193}
+.layout-bar button.primary{background:#9bdedc;color:#10191f}
+.layout-hint{position:absolute;left:50%;top:calc(var(--top) + 62px);transform:translateX(-50%);margin:0;padding:4px 10px;border-radius:8px;background:#10191fd9;color:#dce8eb;font:500 14px/1.2 var(--body);white-space:nowrap}
+.gh-touch.editing .touch:not(.touch-look){outline:1px dashed #bda5ffaa;outline-offset:2px}
+.gh-touch.editing .touch.selected{outline:2px solid #f0d193;outline-offset:2px}
+.gh-touch.editing.snap{background-image:linear-gradient(#9bdedc1f 1px,transparent 1px),linear-gradient(90deg,#9bdedc1f 1px,transparent 1px);background-size:16px 16px}
+.gh-touch.editing .touch-interact.unavailable{visibility:visible;opacity:.45}

@@ -73,7 +73,7 @@ export type Sound='fire'|'burst'|'shotgun'|'blade'|'hit'|'hurt'|'fall'|'reload'|
 export const defaults={
   sound:true,leftHand:false,sensitivity:1,assist:true,assistStrength:.65,still:false,
   graphics:'auto' as 'auto'|'low'|'high',contrast:false,story:false,hard:false,invert:false,
-  opacity:.82,size:'regular' as 'regular'|'large'|'compact',labels:true,deadZone:.12,
+  opacity:.55,size:'large' as 'regular'|'large'|'compact',labels:false,deadZone:.12,
   volume:.7,music:.55,ambience:.56,effects:.84,voice:.78,mono:false,rumble:.2,
   aimToggle:true,crouchToggle:true,sprintToggle:true,holdUse:false,gyro:false,
   fov:92,bob:true,shake:true,vision:'standard' as 'standard'|'protanopia'|'tritanopia'|'deuteranopia',
@@ -83,6 +83,8 @@ export const defaults={
   // classic automatic reload for profiles saved before this release.
   autoReload:false,autoSprint:false,sprintAt:.92,
   shortcutSprint:false,shortcutReload:false,shortcutBlade:false,shortcutLull:false,shortcutHeal:false,
-  hudVersion:2
+  hudVersion:2,
+  // GH-UI-002 layout editor: per-control offsets in CSS px from the default spot, and a scale.
+  hudLayout:{} as Record<string,{dx:number;dy:number;scale:number}>
 }
 export type Options=typeof defaults
