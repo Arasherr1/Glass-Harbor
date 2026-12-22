@@ -30,13 +30,14 @@ METRICS = """() => Object.fromEntries(
 )"""
 
 
-def check(controls, width, height, safe, left, size="regular", deck="play"):
+def check(controls, width, height, safe, left, size="regular", deck="play", default_large=False):
     t, r, b, l = safe
     expected = {"regular": (112, 64), "compact": (100, 60), "large": (128, 72)}
-    assert controls["move"]["width"] == expected[size][0]
+    # GH-UI-002: new profiles start with the Large control preset.
+    assert controls["move"]["width"] == (expected["large"] if default_large else expected[size])[0]
     assert (controls["move"]["left"] > width / 2) == left
     if deck == "play":
-        assert controls["fire"]["width"] == expected[size][1]
+        assert controls["fire"]["width"] == (expected["large"] if default_large else expected[size])[1]
     anchor = {"play": "fire", "weapons": "rattle", "ammo": "shock", "scan": "blind", "lull": "lullaby"}
     assert (controls[anchor[deck]]["left"] < width / 2) == left
     # GH-UI-002: Sprint is an optional shortcut, hidden in the default HUD.
@@ -112,7 +113,7 @@ def run(pw, args):
                 page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))')
                 page.screenshot(path=str(screens / (name + '.png')))
                 controls = page.evaluate(METRICS)
-                check(controls, width, height, safe, left)
+                check(controls, width, height, safe, left, default_large=True)
                 caption = page.locator('#caption').bounding_box()
                 if caption:
                     assert caption['x'] >= controls['look']['left'] - .1
