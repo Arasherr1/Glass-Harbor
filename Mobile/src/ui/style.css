@@ -217,3 +217,9 @@ output,kbd{font:500 14px var(--tech);min-width:4ch;text-align:end;color:var(--mi
 .settings-category>summary h3{margin:8px 0}
 .settings-category>summary::after{content:'›';margin-left:auto;color:#9bdedc;transform:rotate(90deg);font-size:22px}
 .settings-category:not([open])>summary::after{transform:none}
+.chat-row{display:flex;gap:8px;margin-bottom:12px}
+#chat-input{flex:1;min-width:0;min-height:48px;padding:0 12px;border:1px solid var(--line);background:#071b21;user-select:text;-webkit-user-select:text;cursor:text;font-size:max(16px,1em)}
+#chat-log p{margin-bottom:.8em;overflow-wrap:anywhere}
+#chat-log strong{color:var(--mint)}
+#chat-log .chat-user strong{color:var(--gold)}
+#chat-log .chat-system,#chat-log .chat-note{color:#9fc4be;font-size:.85em}

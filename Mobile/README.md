@@ -23,6 +23,12 @@ Change difficulty, left-handed controls, touch size, look sensitivity, aim assis
 | Presentation | Original portraits, animated 3D models, rainfall, signage, reflections, procedural music, synthesized sound and live touch HUD. 40 pedestrian identities with distance and detail culling. | The mobile artwork is stylized. The [reference shots](../Docs/ART_TARGETS.md) remain visual goals. Density, heat, battery use, frame pacing and handling on actual devices are unverified. English only. |
 | Saves | An autosave, quicksave, three manual slots, a pre-radio save and dock replay. IndexedDB with previous revisions, synchronous local backup and explicit file export and import. | Browser storage can be evicted. Export valuable saves. No server backups or cross-device synchronization. |
 
+## Smarter patrols, residents and free talk
+
+- Guards use low cover and flank when two or more are fighting. Rushers come from the side, drones strafe, searchers fan out and a fallen ally raises the alarm. Story difficulty keeps the simple hold-and-shoot fight. See [tactics.ts](src/sim/tactics.ts).
+- Residents run from gunfire, duck, then walk back to their beat.
+- **Talk freely** (in conversations) and **Talk to Lull** (pause menu) need a connection. [worker/chat.mjs](../worker/chat.mjs) calls Workers AI at `/api/chat`. It uses the account's daily free allowance, is limited to 8 messages per minute per address and never changes the run. Offline, the scripted choices still work. `npm run dev` has no `/api/chat`; use `npx wrangler dev` from the repository root after staging. Local AI calls use the real Cloudflare account.
+
 ## Build
 
 Use Node.js 22.18+ (tested with 24.22.3), npm and Python 3.10+. Set `PYTHON` if the interpreter is not called `python3`. Run these commands from `Mobile/` inside the repository. A standalone copy of this folder omits the shared input and save modules.
