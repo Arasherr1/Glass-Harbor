@@ -49,6 +49,8 @@ export function shoot(g,seconds){
       s.yaw=bearing(s,d);s.pitch+=relativePitch(g,d)
     }
     if(s.hp<42&&s.gels)g.heal()
+    // GH-UI-002: new profiles reload manually (Auto Reload OFF), so the test player taps reload.
+    if(!g.opts.autoReload&&g.ready&&!s.ammo&&!g.reload)g.load()
     g.tick(1/30,{...emptyInput(),shooting:!!d})
   }
 }

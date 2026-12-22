@@ -2,7 +2,7 @@ import {frames,Pacer,Resolution} from './performance.ts'
 import './ui/style.css'
 import './ui/hud.css'
 import {Game} from './sim/game.ts'
-import {defaults} from './sim/data.ts'
+import {defaults,gear,ammoTypes} from './sim/data.ts'
 import {siteKeys} from './sim/layout.ts'
 import {isGig} from './sim/campaign.ts'
 import type {State} from './sim/state.ts'
@@ -294,6 +294,17 @@ function action(id:string){
   if(current==='story'){storyAction(id);return}
   if(id==='pause'){release();return}
   if(id==='face'){input.action('face');return}
+  if(id==='equipment'){show('equipment');return}
+  if(id.startsWith('equip-')){game.switchWeapon(id.slice(6) as typeof gear[number]);refresh();return}
+  if(id.startsWith('round-')){game.setAmmo(id.slice(6) as typeof ammoTypes[number]);refresh();return}
+  if(id.startsWith('power-')){
+    // Use the ability in play, then return so its effect is visible.
+    const key=id.slice(6)
+    show('play')
+    input.action(key,'tap')
+    if(['sprint','crouch','aim','fire','halo_scan'].includes(key))input.action(key,'end')
+    return
+  }
   if(id==='heal'){
     if(game.s.hp>=100||!game.s.gels)game.note('Halo',game.s.hp>=100?'Health full.':'Out of gel. Visit the chem clinic.',1.8)
     else game.heal()

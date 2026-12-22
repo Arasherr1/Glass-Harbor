@@ -12,14 +12,14 @@ from layout_browser import SIZES, METRICS, check
 
 LAYERS = """() => {
   const measure = """ + METRICS + """
-  const layers = {play: measure()}
-  for(const key of ['weapons','ammo','close','scan','lull','close']){
-    document.querySelector('.touch-'+key).click()
-    const name=document.querySelector('.gh-touch').dataset.deck
-    if(name!==(key==='close'?'play':key))throw Error('Failed to open '+key)
-    if(name!=='play')layers[name]=measure()
-  }
-  return layers
+  // GH-UI-002: Gear and Halo no longer swap action layers; they open radial menus
+  // (covered by adaptive_browser.py). The play deck is the only permanent layer.
+  const deck=document.querySelector('.gh-touch').dataset.deck
+  if(deck!=='play')throw Error('Unexpected layer '+deck)
+  const visible=[...document.querySelectorAll('.gh-touch .touch')].filter(n=>!n.hidden&&n.getBoundingClientRect().width>0&&getComputedStyle(n).visibility!=='hidden').map(n=>n.dataset.action)
+  for(const gone of ['sprint','reload','blade','lull'])
+    if(visible.includes(gone))throw Error(gone+' is still a permanent control')
+  return {play: measure()}
 }"""
 
 
@@ -111,13 +111,13 @@ def run(pw, args):
                 assert page.locator('#caption').evaluate("e=>getComputedStyle(e).fontSize") == (
                     "16px", "19px", "22px", "26px")[subs]
                 layers = page.evaluate(LAYERS)
-                assert set(layers) == {"play", "scan", "weapons", "ammo", "lull"}
+                assert set(layers) == {"play"}
                 for deck, controls in layers.items():
                     check(controls, w, h, cuts, left, size, deck)
                 count += 1
             page.close()
         assert not errors, errors
-        print(count, "layouts passed with AP, Shock, health, armor, Lull, heat, rewards and five control layers")
+        print(count, "layouts passed with AP, Shock, health, armor, Lull, heat, rewards and the adaptive play deck")
     finally:
         browser.close()
 

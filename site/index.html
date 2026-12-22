@@ -560,6 +560,12 @@ export class TouchDeck {
     return null
   }
   tap(key) {
+    // GH-UI-002: in the adaptive campaign HUD, Gear and Halo open radial menus
+    // instead of swapping the action layer. The opening touch continues as a drag.
+    if (this.adaptive && (key === 'weapons' || key === 'scan')) {
+      this.send(key === 'weapons' ? 'gear_tap' : 'halo_scan', 'tap')
+      return
+    }
     const next = key === 'close' ? 'play' : this.spec.sizes.regular[key] ? key : null
     if (next) {
       if (this.deck === 'scan') this.send('halo_scan', 'end')
@@ -627,6 +633,7 @@ export class TouchDeck {
     }
     this.active.delete(id)
     this.lift(p)
+    if (this.adaptive && event.type === 'pointerup' && ['weapons', 'scan'].includes(p.key)) this.send(p.key, 'release')
     const b = p.bounds
     if (event.type === 'pointerup' && p.key !== 'look' && event.clientX >= b.left && event.clientX <= b.right &&
         event.clientY >= b.top && event.clientY <= b.bottom && this.spec.bindings[p.key].tap) this.tap(p.key)

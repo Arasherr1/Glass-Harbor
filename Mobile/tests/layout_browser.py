@@ -21,7 +21,7 @@ SIZES = [
     (915, 412, (0, 36, 16, 0)),
 ]
 METRICS = """() => Object.fromEntries(
-    [...document.querySelectorAll('#status button,.gh-touch .touch')].map(node=>{
+    [...document.querySelectorAll('#status button,.gh-touch .touch')].filter(node=>!node.hidden&&node.getBoundingClientRect().width>0&&getComputedStyle(node).visibility!=='hidden').map(node=>{
         const {left,top,right,bottom,width,height}=node.getBoundingClientRect()
         const x=left+width/2,y=top+height/2
         const hit=node.contains(document.elementFromPoint(x,y))
@@ -39,13 +39,21 @@ def check(controls, width, height, safe, left, size="regular", deck="play"):
         assert controls["fire"]["width"] == expected[size][1]
     anchor = {"play": "fire", "weapons": "rattle", "ammo": "shock", "scan": "blind", "lull": "lullaby"}
     assert (controls[anchor[deck]]["left"] < width / 2) == left
-    assert "look" in controls and "sprint" in controls and "crouch" in controls
+    # GH-UI-002: Sprint is an optional shortcut, hidden in the default HUD.
+    assert "look" in controls and "crouch" in controls
+    if deck == "play":
+        for key in ("fire", "aim", "jump", "weapons", "scan", "menu", "move"):
+            assert key in controls, (key, sorted(controls))
     for name, box in controls.items():
         assert box["hit"], (name, box)
         assert min(box["width"], box["height"]) >= 47.99, (name, box)
         assert box["left"] >= l and box["right"] <= width-r, (name, box)
         assert box["top"] >= t and box["bottom"] <= height-b, (name, box)
     for a, c in itertools.combinations(controls, 2):
+        # GH-UI-002: the ammo counter is a status-row reload control above the look
+        # area (status sits over the touch layer), so it may overlap the look region.
+        if "reload" in (a, c) and "look" in (a, c):
+            continue
         x, y = controls[a], controls[c]
         for start, end in (("left", "right"), ("top", "bottom")):
             if max(x[start], y[start]) + .1 >= min(x[end], y[end]):

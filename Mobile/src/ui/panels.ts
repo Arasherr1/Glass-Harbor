@@ -2,6 +2,7 @@ import {frames} from '../performance.ts'
 import licenses from '../../.generated/licenses.txt?raw'
 import {district} from '../sim/layout.ts'
 import {level,sync} from '../sim/state.ts'
+import {gearEntries,haloEntries} from './radial.ts'
 import type {Game, Options} from '../sim/game.ts'
 import type {Slot} from '../sim/save.ts'
 import {crest,icon} from './icons.ts'
@@ -10,7 +11,7 @@ import {journal,map} from './chart.ts'
 import {guide,keyboard,settings} from './guide.ts'
 import {story} from './story.ts'
 
-export type Panel='title'|'pause'|'guide'|'settings'|'keys'|'confirm'|'story'|'failed'|'loading'|'play'|'credits'|'journal'|'map'|'saves'|'performance'
+export type Panel='title'|'pause'|'equipment'|'guide'|'settings'|'keys'|'confirm'|'story'|'failed'|'loading'|'play'|'credits'|'journal'|'map'|'saves'|'performance'
 export const round=(action:string,label:string,symbol:Icon)=>`<button class="round" data-act="${action}" aria-label="${label}" title="${label}">${icon(symbol)}</button>`
 const primary=(key:string,label:string,symbol:Icon='play2')=>`<button class="primary" data-act="${key}">${label}${icon(symbol)}</button>`
 const second=(key:string,label:string,symbol:Icon,disabled=false)=>`<button class="second" data-act="${key}" ${disabled?'disabled':''}>${icon(symbol)}${label}</button>`
@@ -29,6 +30,15 @@ function home(o:Options,save:Slot|null,loading:boolean){
     <div class="home-actions ${save?'with-save':''}">${buttons}</div>
   </div></div>`
 }
+// GH-UI-002: equipment and abilities stay reachable from the pause menu.
+function equipment(g:Game){
+  const s=g.s
+  const guns=gearEntries(g).map(e=>'<button class="option" data-act="equip-'+e.key+'" aria-pressed="'+!!e.active+'"><span>'+e.label+(e.active?' · Equipped':'')+'</span><strong>'+e.detail.replace(' · Equipped','')+'</strong></button>').join('')
+  const rounds=g.ready?'<h3>Ammunition</h3>'+[['standard','Standard'],['shock','Shock'],['piercing','AP']].map(([k,n])=>'<button class="option" data-act="round-'+k+'" aria-pressed="'+(s.round===k)+'"><span>'+n+'</span><strong>'+(s.round===k?'Loaded':'Select')+'</strong></button>').join(''):''
+  const halo=haloEntries(g).map(e=>'<button class="option" data-act="power-'+e.key+'"'+(e.disabled?' disabled':'')+'><span>'+e.label+'</span><strong>'+e.detail+'</strong></button>').join('')
+  return '<div class="settings"><h3>Weapons</h3>'+guns+rounds+'<h3>Halo'+(g.canLull?' &amp; Lull':'')+'</h3>'+halo+
+    '<h3>Healing</h3><button class="option" data-act="heal"'+(s.hp>=100||!s.gels?' disabled':'')+'><span>Trauma gel</span><strong>× '+s.gels+'</strong></button></div>'
+}
 function pause(g:Game){
   const s=g.s,goal=g.objective()
   return `<div class="pause-page"><div class="tinytop">
@@ -43,6 +53,7 @@ function pause(g:Game){
         ${second('map','Map','turn')}${second('journal','Journal','logs')}
         ${second('saves','Saves','shield')}${second('guide','How to play','controls')}
         ${second('heal','Gel × '+s.gels,'life',s.hp>=100||s.gels===0)}
+        ${second('equipment','Equipment','controls')}
         ${second('home','Main menu','rewind')}
       </div>
     </div></div>`
@@ -77,6 +88,7 @@ export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confi
     ${primary('reopen','Reload on Low','reload')}${second('saves','Save files','logs')}</div></div>`
   const page=(title:string,subtitle:string,body:string,mode='')=>`<div class="page ${mode}">${header(title,subtitle)}<div class="scroll bodycopy">${body}</div></div>`
   switch(name){
+    case 'equipment':return page('Equipment','Gear   /   Halo',equipment(g))
     case 'map':return page('District map','Halcyon Reach',map(g),'map-page')
     case 'journal':return page('Journal','Rook   /   Personal',journal(g))
     case 'guide':return page('How to play','Field guide',guide())

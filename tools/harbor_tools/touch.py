@@ -79,8 +79,38 @@ class Rect:
                 and self.y < other.bottom and self.bottom > other.y)
 
 
+# GH-UI-002 adaptive HUD. Permanent play controls: joystick, crouch, fire, aim,
+# jump, gear, halo and menu. Sprint, reload, blade and lull are optional
+# shortcuts, hidden unless enabled in HUD settings. Interact is contextual.
+SHORTCUTS = ("sprint", "reload", "blade", "lull", "heal")
+campaign = False
+
+
+def campaign_play(data, button, fire, stick):
+    step = button + GUTTER
+    add = lambda key, x, y, edge, side, d=button: data.append(
+        dict(key=key, x=x, y=y, edge=edge, side=side, w=d, h=d))
+    add("fire", 0, 0, "bottom", "action", fire)
+    add("aim", fire + GUTTER, (fire - button) // 2, "bottom", "action")
+    add("jump", (fire - button) // 2, fire + GUTTER, "bottom", "action")
+    add("interact", fire + GUTTER, fire + GUTTER, "bottom", "action")
+    add("weapons", 0, fire + step, "bottom", "action")
+    add("scan", step, fire + step, "bottom", "action")
+    cluster = fire + GUTTER + button
+    data.append(dict(key="look", x=stick + 4 + GUTTER, y=step, end=cluster + GUTTER,
+                     edge="fill", side="move"))
+    return data
+
+
+def _anchors(size, deck, campaign_flag):
+    global campaign
+    campaign = campaign_flag
+    return anchors(size, deck)
+
+
 def anchors(size, deck):
     """x and y are offsets from the indicated safe edges. Look stretches to inset 'end'."""
+    global campaign
     button, fire, stick = SIZES[size]
     step = button + GUTTER
     top = button + fire + 2 * GUTTER
@@ -93,6 +123,8 @@ def anchors(size, deck):
     add("move", 4, 4, "bottom", "move", stick)
     add("sprint", 0, stick + GUTTER + 4, "bottom", "move")
     add("crouch", step, stick + GUTTER + 4, "bottom", "move")
+    if deck == "play" and campaign:
+        return campaign_play(data, button, fire, stick)
     for i, name in enumerate(DECKS[deck]):
         if not name:
             continue
@@ -119,7 +151,7 @@ def layout(width, height, insets=(0, 0, 0, 0), *, size="regular", deck="play", l
     if w < mw or h < mh:
         raise ValueError("Expand the viewport before playing")
     rects = []
-    for a in anchors(size, deck):
+    for a in _anchors(size, deck, campaign):
         fill = a["edge"] == "fill"
         rw = w - a["x"] - a["end"] if fill else a["w"]
         rh = h - a["y"] if fill else a["h"]
@@ -142,4 +174,4 @@ def spec(*, campaign=False):
     return {"schema": 1, "gutter": GUTTER, "minSafe": GAME_SAFE if campaign else MIN_SAFE, "subtitles": SUBTITLES,
             "hackCosts": HACK_COSTS,
             "labels": LABELS, "bindings": bindings(), "menu": MENU, "toggles": TOGGLES,
-            "sizes": {size: {d: anchors(size, d) for d in DECKS} for size in SIZES}}
+            "sizes": {size: {d: _anchors(size, d, campaign) for d in DECKS} for size in SIZES}}

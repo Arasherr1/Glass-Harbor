@@ -19,12 +19,38 @@ class Touch:
         if self.cdp:
             self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
             return
+        if self.engine == "webkit" and not getattr(self, "shim", False):
+            # WebKit refuses pointer capture for untrusted script-dispatched pointers,
+            # and the deck ignores a pointer it cannot capture. Real touches capture
+            # normally (verified with trusted input); only the synthetic harness needs this.
+            self.page.evaluate("()=>{if(!window.__ghCaptureShim){window.__ghCaptureShim=true;Element.prototype.setPointerCapture=function(){};Element.prototype.releasePointerCapture=function(){}}}")
+            self.shim = True
         types = {"touchStart": "pointerdown", "touchMove": "pointermove", "touchEnd": "pointerup", "touchCancel": "pointercancel"}
-        for pt in points if kind != "touchEnd" or points else self.last:
+        if kind == "touchStart":
+            for pt in points:
+                self.down = {k: v for k, v in getattr(self, "down", {}).items()}
+                self.down[pt["id"]] = pt
+        if points or kind not in ("touchEnd", "touchCancel"):
+            targets = points
+        elif kind == "touchEnd" and getattr(self, "ended", None):
+            # CDP lifts every remaining touch when the list is empty; mirror that here.
+            targets = [v for k, v in self.down.items() if k not in self.ended]
+        else:
+            targets = self.last
+        if kind in ("touchEnd", "touchCancel"):
+            for pt in targets:
+                getattr(self, "down", {}).pop(pt["id"], None)
+            if not points:
+                self.ended = set()
+        elif kind == "touchStart":
+            self.ended = set()
+        for pt in targets:
+            if kind == "touchEnd" and points:
+                self.ended = getattr(self, "ended", set()) | {pt["id"]}
             self.page.evaluate("""([type,id,x,y])=>{const t=document.elementFromPoint(x,y)||document.body;
               t.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,button:0,bubbles:true,cancelable:true}))}""",
               [types[kind], pt["id"], pt["x"], pt["y"]])
-        self.last = points or getattr(self, "last", [])
+        self.last = targets or getattr(self, "last", [])
 
 
 def compass(page):
@@ -58,7 +84,7 @@ def run(engine, url, left=False, size=None):
 
         def expect_look(name, x, y):
             before = compass(page)
-            dx = 100 * sign[0]
+            dx = 150 * sign[0]
             if x + dx < 4 or x + dx > 840:
                 dx = -dx
             drag(touch, x, y, dx)
@@ -69,7 +95,19 @@ def run(engine, url, left=False, size=None):
             results.append((name, (round(x), round(y)), ok))
 
         rect = lambda sel: page.evaluate("(s)=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}", sel)
-        gear, reload_, scan, lull, fire, use, sprint, crouch = [rect(".touch-" + k) for k in ("weapons", "reload", "scan", "lull", "fire", "interact", "sprint", "crouch")]
+        # GH-UI-002 layout: Gear/Halo replace the old Gear/Reload and Halo/Lull pairs.
+        # Hidden optional shortcuts and the contextual Interact have no box; use their slots.
+        def slot(sel, fallback):
+            box = page.evaluate("(s)=>{const e=document.querySelector(s);if(!e||e.hidden)return null;const r=e.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}", sel)
+            return box or fallback
+        gear, scan, fire, jump, aim = [rect(".touch-" + k) for k in ("weapons", "scan", "fire", "jump", "aim")]
+        use = slot(".touch-interact", jump)
+        reload_ = slot(".touch-reload", scan)
+        lull = slot(".touch-lull", scan)
+        sprint = slot(".touch-sprint", None)
+        crouch = rect(".touch-crouch")
+        if sprint is None:
+            sprint = [crouch[0] - (crouch[2] - crouch[0]) - 8, crouch[1], crouch[0] - 8, crouch[3]]
         # Free regions: centre, above the action buttons, top corners, gaps between buttons, rounded button corners.
         expect_look("centre", 400, 200)
         expect_look("above action buttons", (scan[0] + scan[2]) / 2, scan[1] - 60)
@@ -77,10 +115,10 @@ def run(engine, url, left=False, size=None):
         expect_look("top right corner strip", 820, 120)
         expect_look("top left", 30, 120)
         expect_look("left edge above sprint", 30, 170)
-        expect_look("gap Gear/Reload", (gear[2] + reload_[0]) / 2, (gear[1] + gear[3]) / 2)
-        expect_look("gap Halo/Lull", (lull[2] + scan[0]) / 2, (lull[1] + lull[3]) / 2)
-        expect_look("gap Use/Fire", (use[2] + fire[0]) / 2, (fire[1] + fire[3]) / 2)
-        expect_look("gap Lull/Fire vertical", (lull[0] + lull[2]) / 2, (lull[3] + fire[1]) / 2)
+        expect_look("gap Gear/Halo", (gear[2] + reload_[0]) / 2, (gear[1] + gear[3]) / 2)
+        expect_look("above Halo", (scan[0] + scan[2]) / 2, scan[1] - 20)
+        expect_look("gap Aim/Fire", (aim[2] + fire[0]) / 2, (fire[1] + fire[3]) / 2)
+        expect_look("gap Jump/Gear vertical", (gear[0] + gear[2]) / 2, (gear[3] + jump[1]) / 2)
         expect_look("gap Sprint/Crouch", (sprint[2] + crouch[0]) / 2, (sprint[1] + sprint[3]) / 2)
         expect_look("rounded corner of Gear", gear[0] + 2, gear[1] + 2)
         expect_look("bottom edge below look", 400, 386)

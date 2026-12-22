@@ -241,7 +241,7 @@ export class Game{
     s.magazines[i]=s.ammo;s.reserves[i]=s.reserve
     s.weapon=w;s.ammo=s.magazines[j];s.reserve=s.reserves[j]
     this.reload=0;this.weaponSwap=.27;this.gunWait=.15;this.sound('reload')
-    if(this.ready&&!s.ammo)this.load()
+    if(this.opts.autoReload&&this.ready&&!s.ammo)this.load()
   }
   setAmmo(k:Round){
     this.s.round=k;this.sound('link')
@@ -276,7 +276,7 @@ export class Game{
   fire(){
     const s=this.s,w=weapons[s.weapon]
     if(this.scene||this.gunWait>0||this.reload>0||this.uploading||this.travelTime>.2)return
-    if(this.ready&&!s.ammo){this.load();return}
+    if(this.ready&&!s.ammo){if(this.opts.autoReload)this.load();else this.note(weapons[s.weapon].name,'Magazine empty. Tap the ammo counter to reload.',1.4);return}
     const d=this.aim()
     if(this.ready){s.ammo--;s.shots++}
     this.recoil=1;this.gunWait=w.delay
@@ -296,7 +296,7 @@ export class Game{
       if(electro&&(wet||mod(s,6))||!this.ready&&s.aug[2]===2&&this.lastHit>0)this.chain(d,hit*.62)
       this.lastHit=.95
     }
-    if(this.ready&&s.ammo===0&&s.reserve)this.load()
+    if(this.opts.autoReload&&this.ready&&s.ammo===0&&s.reserve)this.load()
   }
   damage(d:Drone|null){
     if(this.immunity>0||this.s.hp<=0)return
