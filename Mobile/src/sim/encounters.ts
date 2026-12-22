@@ -134,7 +134,8 @@ export function hostiles(g:Game,dt:number){
       const prev=d.cooldown;d.cooldown-=dt
       if(prev>.55&&d.cooldown<=.55)g.sound('warn',.78*Math.sin(bearing(s,d)-s.yaw))
       if(d.cooldown<=0){
-        if(!g.visible(d)){d.cooldown=.84;continue}
+        // The shot is aimed at the chest, so cover that hides the chest stops it.
+        if(!g.visible(d)||!clearLine(s,d,g.eye-.22,d.height)){d.cooldown=.84;continue}
         d.cooldown=(boss?(d.shield?1.7:1.18):d.kind==='Suppressor'?1.25:2.2)*(o.story?1.38:o.hard?.85:1)
         d.beam=.16;g.damage(d)
         if(g.scene)return

@@ -208,7 +208,11 @@ export class Hud{
     }
     for(let i=this.index;i<this.marks.length;i++)this.marks[i].hidden=true
     const action=near==='case'&&!caseReady(g)?'Guarded':near==='call'&&!signalClear(g)?'Intercepted':near?ACTIONS[near]:''
-    const prompt=takedown?'Takedown':near?action+' · '+sites[near].name:''
+    // Say why a place will refuse, before the player presses Use.
+    const locked=near==='manifest'&&s.high?'Wait for low tide':
+      near==='archive'&&(s.high||s.echoes.length<5)?'Locked: low tide + 5 Echoes':
+      near?.startsWith('choir')&&!s.high?'Wait for high tide':''
+    const prompt=takedown?'Takedown':near?(locked||action)+' · '+sites[near].name:''
     label(u.prompt,prompt&&deck.pad.deck==='play'?(g.opts.holdUse?'Hold ':'')+'Use · '+prompt:'')
     u.prompt.classList.toggle('holding',deck.holding)
     if(deck.holding)u.prompt.style.setProperty('--progress',deck.hold/.38*100+'%')

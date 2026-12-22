@@ -185,3 +185,4 @@
 .gh-touch.editing .touch.selected{outline:2px solid #f0d193;outline-offset:2px}
 .gh-touch.editing.snap{background-image:linear-gradient(#9bdedc1f 1px,transparent 1px),linear-gradient(90deg,#9bdedc1f 1px,transparent 1px);background-size:16px 16px}
 .gh-touch.editing .touch-interact.unavailable{visibility:visible;opacity:.45}
+#hud #prompt{pointer-events:auto;cursor:pointer;touch-action:none;z-index:5;min-height:36px;align-content:center}
