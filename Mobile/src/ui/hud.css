@@ -91,11 +91,12 @@
 
 #radar{position:absolute;top:78px;left:5px;width:clamp(54px,18vh,118px);border:1px solid var(--mint);background:#041720cb;border-radius:50%}
 .handed #radar{left:auto;right:0}
-.gh-touch {pointer-events:none;--bg:#03151dc4}
+.gh-touch {pointer-events:auto;--bg:#03151dc4}
+#status{z-index:1}
 .gh-touch .touch{pointer-events:auto;font:700 13px/1 var(--body);letter-spacing:-.02em;color:#f7ffff;gap:2px}
 .gh-touch .touch-scan,.gh-touch .touch-lull{color:var(--mint)}
 .gh-touch .touch.pressed,.gh-touch .touch.latched{text-shadow:none}
-.gh-touch .touch-look{pointer-events:auto}
+.gh-touch .touch-look{pointer-events:auto;border-radius:0}
 .gh-touch .touch-move{opacity:min(.87,var(--opacity))}
 .gh-touch .touch-menu svg{height:20px}
 .can-use .gh-touch .touch-interact{color:#121b1e;background:var(--gold);box-shadow:0 0 12px #ffc1648a;opacity:1;text-shadow:none}
