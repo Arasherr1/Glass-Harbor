@@ -26,6 +26,12 @@ export function parseOptions(data:unknown,lessMotion=false):Options{
   // the automatic reload they were played with. Damaged records fall back to defaults.
   const stored=data as Record<string,unknown>
   if(stored.hudVersion!==2&&typeof stored.autoReload!=='boolean')o.autoReload=true
+  if(stored.hudVersion!==2){
+    // Existing profiles keep the classic appearance unless they chose otherwise.
+    if(stored.opacity===undefined)o.opacity=.82
+    if(stored.size===undefined)o.size='regular'
+    if(stored.labels===undefined)o.labels=true
+  }
   o.hudVersion=2
   return o
 }
