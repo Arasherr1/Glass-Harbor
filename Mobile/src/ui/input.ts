@@ -52,6 +52,14 @@ export class InputDeck{
       const gun=(e.target as Element).closest?.('.gun[data-act]')
       if(gun&&this.live()){e.stopPropagation();this.getGame().load()}
     },{capture:true})
+    // The "Use · …" caption looks tappable, so it works like the Use button.
+    area.addEventListener('pointerdown',e=>{
+      const prompt=(e.target as Element).closest?.('#prompt') as HTMLElement|null
+      if(!prompt||!this.live())return
+      e.stopPropagation();prompt.setPointerCapture(e.pointerId)
+      prompt.onpointerup=prompt.onpointercancel=()=>this.action('interact','end')
+      this.action('interact','start')
+    },{capture:true})
     window.addEventListener('keydown',e=>this.key(e,true))
     window.addEventListener('keyup',e=>this.key(e,false))
     window.addEventListener('gamepadconnected',()=>this.controller=true)

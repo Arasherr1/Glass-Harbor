@@ -141,6 +141,14 @@ for(const [x,z,w,d] of [[-21.8,58,.42,8],[-21.8,77,.42,9],[-27.8,72.45,5,.39],
 }
 for(const k of panels) add('sign',sites[k].x,sites[k].z,.97,.56,1.4)
 
+// Scenery drawn outside the decks (clock tower, towers, clinic side walls)
+// is never walked into, but it must still stop sight and gunfire.
+const screen=(x:number,z:number,w:number,d:number,h:number):Block=>({kind:'wall',x,z,w,d,h})
+const opaque=blocks.concat(screen(-9.61,32.87,4.9,4.6,9),screen(12.5,89,10.2,13.82,11),
+  screen(12.5,137,10.2,13.82,11),screen(-6.98,85,.44,22,6.9),screen(6.98,85,.44,22,6.9),
+  // Clinic cabinets along the west wall.
+  ...[78.4,88.91,92.04].map(z=>screen(-6.1,z,.7,1.53,2.17)))
+
 // Index static scenery once. Pad both sides for bodies crossing row edges.
 const rows=Array.from({length:41},(_,i)=>blocks.filter(b=>Math.abs(b.z-(i*4-2))<=b.d/2+2.5))
 const nearbyBlocks=(z:number,r:number)=>r>.5?blocks:rows[Math.floor(z/4)+1]??blocks
@@ -211,11 +219,13 @@ export function clearLine(a:Point,b:Point,eye=1.56,target=1.9){
       if(v>0&&v<1&&a.x+dx*v < -ward.inner)return false
     }
   }
-  for(const o of blocks){
-    if(Math.max(a.z,b.z)<o.z-o.d/2||Math.min(a.z,b.z)>o.z+o.d/2||
-      Math.max(a.x,b.x)<o.x-o.w/2||Math.min(a.x,b.x)>o.x+o.w/2)continue
-    const x0=(o.x-o.w/2-a.x)/(dx||1e-8),x1=(o.x+o.w/2-a.x)/(dx||1e-8)
-    const z0=(o.z-o.d/2-a.z)/(dz||1e-8),z1=(o.z+o.d/2-a.z)/(dz||1e-8)
+  for(const o of opaque){
+    // Tall walls get a little padding so shots cannot graze through a corner.
+    const pad=o.h>=2.4?.1:0,w=o.w/2+pad,d=o.d/2+pad
+    if(Math.max(a.z,b.z)<o.z-d||Math.min(a.z,b.z)>o.z+d||
+      Math.max(a.x,b.x)<o.x-w||Math.min(a.x,b.x)>o.x+w)continue
+    const x0=(o.x-w-a.x)/(dx||1e-8),x1=(o.x+w-a.x)/(dx||1e-8)
+    const z0=(o.z-d-a.z)/(dz||1e-8),z1=(o.z+d-a.z)/(dz||1e-8)
     const lo=Math.max(0,Math.min(x0,x1),Math.min(z0,z1))
     const hi=Math.min(1,Math.max(x0,x1),Math.max(z0,z1))
     if(lo<=hi && floor(o.x,o.z)+o.h>y0+(y1-y0)*(y1<y0?hi:lo))return false

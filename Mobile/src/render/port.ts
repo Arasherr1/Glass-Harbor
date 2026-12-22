@@ -238,7 +238,7 @@ function city(s:Section){
     }
     for(let x=-24;x<28;x+=11)tower(s,x,k===1?185:-27,10.9,14,14+rnd()*41,pick([ice,pink,gold]))
   }
-  for(const z of [1,17,33,48,64,78,91,137,151])tower(s,12.5,z,10.2,13.82,rnd()*14+11,pick([ice,pink,metal]))
+  for(const z of [1,17,33,48,64,78,89,137,151])tower(s,12.5,z,10.2,13.82,rnd()*14+11,pick([ice,pink,metal]))
   for(const z of [139])tower(s,-13.48,z,10,16,rnd()*17+8,ice)
   for(const [x,z,h] of [[-43,23,5],[-38,39,8],[-18,104,12],[39,115,13],[-20,154,15],[24,-9,13]])crane(s.hull,x,z,h)
   for(const z of [25,37,112,161]){
