@@ -55,7 +55,7 @@ test('District mesh arrays, triangle templates and paint surfaces stay within th
 })
 
 
-test('Dock Span geometry is built on demand, reclaimed on eviction and deterministic on revisit',t=>{
+test('Dock Span builds in bounded frame steps, cancels on eviction and is deterministic on revisit',t=>{
   const previous=globalThis.document
   const canvases=new Set()
   globalThis.document={createElement(name){
@@ -71,16 +71,35 @@ test('Dock Span geometry is built on demand, reclaimed on eviction and determini
 
   const scene=new T.Scene(),port=new Port(scene,haloMaterial(),new T.Texture(),new T.Color())
   const dock=port.sections.find(section=>section.chunkId==='lantern-dock')
-  assert.ok(dock?.build,'Dock Span has a registered factory')
+  assert.ok(dock?.build,'Dock Span has a synchronous audit factory')
+  assert.ok(dock?.buildSteps,'Dock Span has a staged runtime factory')
   assert.equal(dock.group,undefined,'Dock Span geometry is absent before activation')
 
-  port.syncChunks(scene,new Set(['lantern-market']))
+  port.syncChunks(scene,new Set(['lantern-market']),1)
   assert.equal(dock.group,undefined,'unrelated active chunks do not build Dock Span')
+  assert.equal(dock.pending,undefined,'unrelated active chunks do not start a builder')
 
-  port.syncChunks(scene,new Set(['lantern-dock']))
+  // One frame advances only one construction step. The partial Section stays
+  // CPU-only and is never attached to the visible scene.
+  port.syncChunks(scene,new Set(['lantern-dock']),1)
+  assert.ok(dock.pending,'activation starts an incremental builder')
+  assert.equal(dock.group,undefined,'partial geometry is not exposed as a renderable Group')
+
+  // Leaving during construction drops the generator and its staging arrays.
+  port.syncChunks(scene,new Set(['lantern-market']),1)
+  assert.equal(dock.pending,undefined,'eviction cancels an incomplete builder')
+  assert.equal(dock.group,undefined,'cancelled builds never attach partial geometry')
+
+  // Re-enter and advance one step per frame until the complete Group is ready.
+  let frames=0
+  while(!dock.group&&frames<100){
+    port.syncChunks(scene,new Set(['lantern-dock']),1)
+    frames++
+  }
   const first=dock.group
-  assert.ok(first)
-  assert.equal(first.parent,scene)
+  assert.ok(first,'Dock Span finishes within the bounded frame-step limit')
+  assert.ok(frames>1,'construction spans multiple render frames')
+  assert.equal(first.parent,scene,'only the completed Group is mounted')
   const capture=group=>group.children.filter(obj=>obj.geometry).map(obj=>
     [...obj.geometry.attributes.position.array]
   )
@@ -91,15 +110,20 @@ test('Dock Span geometry is built on demand, reclaimed on eviction and determini
   first.traverse(obj=>{
     if(obj instanceof T.Mesh||obj instanceof T.Points)obj.geometry.addEventListener('dispose',()=>disposed++)
   })
-  port.syncChunks(scene,new Set(['lantern-market']))
+  port.syncChunks(scene,new Set(['lantern-market']),1)
   assert.equal(first.parent,null)
   assert.ok(disposed>0,'eviction disposes the generated GPU geometry')
   assert.equal(dock.group,undefined,'eviction drops the CPU-side Group reference')
-  assert.ok(dock.build,'factory remains available for a future visit')
+  assert.ok(dock.buildSteps,'staged factory remains available for a future visit')
 
-  port.syncChunks(scene,new Set(['lantern-dock']))
+  let revisitFrames=0
+  while(!dock.group&&revisitFrames<100){
+    port.syncChunks(scene,new Set(['lantern-dock']),1)
+    revisitFrames++
+  }
   const second=dock.group
   assert.ok(second&&second!==first,'revisit builds a fresh Group')
+  assert.equal(revisitFrames,frames,'deterministic builder takes the same number of steps')
   assert.deepEqual(capture(second),firstData,'revisit reproduces identical authored geometry')
   assert.equal(second.parent,scene)
 })
