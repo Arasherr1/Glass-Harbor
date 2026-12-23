@@ -1,5 +1,10 @@
 # Progress
 
+## 23 December 2026 · Citizen simulation
+
+**Citizens.** The 40 rendered pedestrians no longer pace fixed lanes from the clock. Each is an autonomous citizen simulated on the phone in `Mobile/src/sim/citizens.ts`: utility decisions from hunger, fatigue, social need, happiness, stress and fear, personality traits, a day compressed into 480 s of play, homes, workplaces, eateries, shops, meeting places and the job board, bounded memories, relationship bonds and friendships, wages, meals, purchases and hiring, reactions to gunfire, patrols, tide changes and patrols defeated nearby, and local avoidance. The simulation reads the saved state and never writes it, so existing saves load unchanged; on load the population is rebuilt from the seed and the saved clock. Citizens keep to routes that stay dry at high tide, and market vendors still change shifts with the tide. `tests/citizens.test.mjs` adds 14 tests. The crowd track test now checks continuity, obstacle clearance and both vendor tide shifts instead of the old lane positions.
+
+
 ## 20 December 2026 · Mobile production upgrade
 
 **Scope.** English only. Keep the existing first-person campaign, both phone tiers, landscape touch, offline saves and free static Worker. No additional platforms or unapproved perks. Baseline [e990d37](https://github.com/Arasherr1/Glass-Harbor/commit/e990d3754a39f96b1bd538d7204883854d24de8a) matched all seven public files on Worker version 5. Its 36 mobile tests and 133 tooling tests passed.
