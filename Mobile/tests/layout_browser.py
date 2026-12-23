@@ -24,7 +24,9 @@ METRICS = """() => Object.fromEntries(
     [...document.querySelectorAll('#status button,.gh-touch .touch')].filter(node=>!node.hidden&&node.getBoundingClientRect().width>0&&getComputedStyle(node).visibility!=='hidden').map(node=>{
         const {left,top,right,bottom,width,height}=node.getBoundingClientRect()
         const x=left+width/2,y=top+height/2
-        const hit=node.contains(document.elementFromPoint(x,y))
+        const under=document.elementFromPoint(x,y)
+        // The tappable "Use" caption sits over the middle of the camera area by design.
+        const hit=node.contains(under)||(node.dataset.action==='look'&&!!under?.closest('#prompt'))
         return [node.dataset.action||node.dataset.act,{left,top,right,bottom,width,height,hit}]
     })
 )"""

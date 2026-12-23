@@ -47,7 +47,7 @@ Save this file as `Docs/GDD.md`. It is the source of truth for every prompt in `
 - Phone touch controls for every required action, full options menu, accessibility set (section 9), save/load.
 - Playtime: 60 to 90 minutes on the main path, 2 to 2.5 hours with gigs and exploration.
 
-**Out:** open world, vehicles, multiplayer, romance, crafting, character creator, full voice acting (subtitles plus placeholder audio hooks).
+**Out (compact campaign; the open-world expansion is now an approved direction, see PROGRESS.md):** open world, vehicles, multiplayer, romance, crafting, character creator, full voice acting (subtitles plus placeholder audio hooks).
 
 ## 3. Story
 

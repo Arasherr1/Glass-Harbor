@@ -1,0 +1,59 @@
+name: Stage Mobile site
+
+# Rebuilds Mobile/site on work branches, so a release can be prepared from a phone.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'Mobile/**'
+      - '!Mobile/site/**'
+      - 'Web/**'
+      - 'tools/**'
+      - '.github/workflows/stage-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: stage-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stage:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build and stage the release files
+        working-directory: Mobile
+        run: |
+          npm ci
+          npm run stage
+      - name: Commit changed release files and run the release checks on them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add Mobile/site
+          if git diff --cached --quiet; then
+            echo 'Mobile/site already matches the source.'
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'build: stage Mobile/site'
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          # A push made with the workflow token starts no checks, so request them.
+          gh workflow run mobile-quality.yml --ref "$GITHUB_REF_NAME"
