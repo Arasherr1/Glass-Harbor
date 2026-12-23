@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {haloMaterial} from '../src/render/kit.ts'
+import {Batch,haloMaterial} from '../src/render/kit.ts'
 import {Port} from '../src/render/port.ts'
 import {People} from '../src/render/people.ts'
 import {Actors} from '../src/render/actors.ts'
@@ -194,7 +194,7 @@ test('Garden Span builds across frames, shares the budget fairly and reconstruct
   // Re-enter and let both active chunks make bounded progress until Garden
   // completes. One shared budget is spent round-robin across both builders.
   let frames=0
-  while(!garden.group&&frames<100){
+  while(!garden.group&&frames<1000){
     port.syncChunks(scene,active,4)
     frames++
   }
@@ -213,10 +213,61 @@ test('Garden Span builds across frames, shares the budget fairly and reconstruct
   assert.ok(garden.buildSteps,'Garden factory remains available after eviction')
 
   let revisitFrames=0
-  while(!garden.group&&revisitFrames<100){
+  while(!garden.group&&revisitFrames<1000){
     port.syncChunks(scene,new Set(['lantern-garden']),4)
     revisitFrames++
   }
   assert.ok(garden.group&&garden.group.parent===scene,'Garden remounts after deterministic reconstruction')
   assert.deepEqual(capture(garden.group),expected,'Garden revisit reproduces identical position arrays')
+})
+
+
+test('Garden Span keeps each yielded build step to at most four Batch geometry writes',t=>{
+  const previous=globalThis.document
+  globalThis.document={createElement(name){
+    assert.equal(name,'canvas')
+    const canvas={}
+    const ctx={canvas,createRadialGradient(){return {addColorStop(){}}}}
+    const paint=new Proxy(ctx,{get:(o,k)=>o[k]??(()=>{})})
+    canvas.getContext=()=>paint
+    return canvas
+  }}
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+
+  const scene=new T.Scene(),port=new Port(scene,haloMaterial(),new T.Texture(),new T.Color())
+  const garden=port.sections.find(section=>section.chunkId==='lantern-garden')
+  assert.ok(garden?.buildSteps)
+  const tracked=['solid','glow','panel']
+  const originals=new Map(tracked.map(name=>[name,Batch.prototype[name]]))
+  let writes=0,maximum=0,yields=0
+  for(const name of tracked){
+    const original=Batch.prototype[name]
+    Batch.prototype[name]=function(...args){
+      writes++
+      return original.apply(this,args)
+    }
+  }
+  t.after(()=>{for(const [name,method] of originals)Batch.prototype[name]=method})
+
+  const iterator=garden.buildSteps()
+  garden.pending=iterator
+  const next=iterator.next.bind(iterator)
+  iterator.next=(...args)=>{
+    writes=0
+    const step=next(...args)
+    maximum=Math.max(maximum,writes)
+    yields++
+    assert.ok(writes<=4,`yield ${yields} performed ${writes} Batch writes`)
+    return step
+  }
+
+  let frames=0
+  while(!garden.group&&frames<1000){
+    port.syncChunks(scene,new Set(['lantern-garden']),4)
+    frames++
+  }
+  assert.ok(garden.group,'Garden completes under the incremental scheduler')
+  assert.ok(frames>1,'Garden construction remains multi-frame')
+  assert.ok(yields>100,'the builder exposes many small construction steps')
+  assert.ok(maximum<=4,'no yielded Garden step exceeds four Batch writes')
 })
