@@ -130,3 +130,15 @@ test('Stale queued requests are cancelled when the player moves away',()=>{
   assert.equal(world.activate('lantern-ward'),false,'a cancelled load must not complete')
   assert.equal(ward.state,'dormant')
 })
+
+
+test('Chunk metadata rejects malformed bounds, budgets, ids and duplicate identities',()=>{
+  const base={...lanternRowChunks[0],state:'dormant'}
+  assert.ok(validateChunk(base))
+  assert.ok(!validateChunk({...base,id:'Bad ID'}))
+  assert.ok(!validateChunk({...base,bounds:{...base.bounds,east:base.bounds.west}}))
+  assert.ok(!validateChunk({...base,streamingRadius:NaN}))
+  assert.ok(!validateChunk({...base,memory:{...base.memory,textureBytes:-1}}))
+  assert.ok(!validateChunk({...base,persistent:['rook','rook']}))
+  assert.throws(()=>new WorldManager([base,{...base}]),/Duplicate world chunk id/)
+})
