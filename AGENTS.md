@@ -3,7 +3,7 @@ You are my lead game developer and technical artist. We are building “Glass Ha
 The goal is a polished 60–90 minute campaign in one district, playable with touch alone in landscape and distributed over the free GitHub-connected Cloudflare Worker.
 
 Current release requirements
-- Keep the game English-only. Use TypeScript, Three.js, WebGL 2, Web Audio, browser storage and the existing PWA. Keep play and saves on the phone. No telemetry or backend, except the owner-approved optional chat in worker/chat.mjs (23 December 2026). The game must stay fully playable without it.
+- Keep the game English-only and mobile-first. Use TypeScript, Three.js, WebGL 2, Web Audio, browser storage and the existing PWA. Keep campaign/player saves on the phone and preserve offline asset installation. The owner-approved Server-Authoritative Human AI City brief supersedes the former 'no backend' rule: ordinary-citizen intelligence, authoritative positions/goals/relationships/memories and citizen interactions must run online on Cloudflare Workers/Durable Objects. The client may render/interpolate snapshots only; when disconnected it must freeze citizen behavior, show reconnecting status and never fall back to local citizen AI. The campaign may remain locally saved/playable, but authoritative citizen simulation and interactions require connectivity. Optional dialogue is not proof of server-authoritative simulation. See Docs/CITIZEN_AI_ARCHITECTURE.md.
 - Preserve the existing save keys and exported v1 files. Verify archived saves and the interrupted upgrade path when changing persistence or offline caching.
 - Check [phone budgets and physical tests](Docs/MOBILE.md) on the Galaxy S24 FE and iPhone 15 Pro or newer. Browser automation checks behavior. Report hardware acceptance separately.
 - Rebuild with `npm run stage` in Mobile/ and include the matching Mobile/site in the release. Run `npm test`, `npm run verify-site`, the shared Python suite and the [browser checks](Mobile/README.md#browser-checks). Follow the [release and rollback instructions](Docs/WEB_RELEASE.md).
@@ -17,3 +17,7 @@ How we work:
 - Keep Docs/PROGRESS.md updated: done, next, known issues, decisions.
 
 The original editor connection milestone is documented in Docs/PROGRESS.md. See Mobile/README.md for the current build and phone verification workflow.
+
+Citizen AI release gate
+- Treat `Docs/CITIZEN_AI_ARCHITECTURE.md` as the implementation contract for the online human population. Preserve the existing 40 named identities, campaign, save keys, PWA and phone budgets. Never describe a citizen feature as server-authoritative until the client is demonstrably unable to mutate or independently advance it and integration tests prove persistence/reconnection.
+- Keep the production Worker unchanged until the owner approves deployment. Use a preview environment and a separate Git branch/PR. Never add a paid service, account system, D1, R2 or external provider without a concrete technical and cost justification.

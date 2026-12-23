@@ -1,3 +1,33 @@
+## 24 December 2026 · Server-authoritative citizen AI · Phase 0 audit
+
+**Objective.** Audit the active Glass Harbor repository and deployed Cloudflare Worker before migrating the existing human population to online server authority.
+
+**Repository and deployment verified.** Active repository: `Arasherr1/Glass-Harbor`. Active client: `Mobile/`. Deployed Worker: `glass-harbor`. The live Worker source was retrieved through the Cloudflare API and matches the repository's optional chat/static-asset implementation.
+
+**Baseline findings.**
+- The 40 named civilians are built in `Mobile/src/sim/citizens.ts` from a fixed seed and campaign clock. The existing local `City` has needs, seven traits, routines, bounded memories, relationship scores and event reactions, but it is not a server agent registry and citizens are not independently persisted.
+- `Mobile/src/render/crowd.ts` owns a local `City` and advances/follows it before producing render state. The renderer and citizen behavior are coupled on the client.
+- `worker/chat.mjs` provides optional conversational output for six named characters through Workers AI. It does not update authoritative citizen state or persist citizen memory.
+- `wrangler.jsonc` binds `ASSETS`, `AI` and `CHAT_LIMIT`. The deployed architecture inspection found no Durable Object, district WebSocket or citizen persistence service. No D1, R2 or external service was found in the deployed Worker topology.
+- Existing campaign saves, versioned migration, local IndexedDB recovery, offline assets and phone performance budgets are established compatibility surfaces. Citizen memory is not currently part of those saves.
+- The current world registry names seven districts, but only Lantern Row has placed bounds; the other districts are planned entries, not playable populated areas.
+
+**Files changed in this phase.**
+- `AGENTS.md` — replaced the obsolete no-backend/no-online-citizen requirement with the owner-approved online citizen AI boundary while preserving local campaign saves and offline asset installation.
+- `Docs/CITIZEN_AI_ARCHITECTURE.md` — records the actual baseline, authority invariants, district-shard Durable Object topology, per-agent data model, SQLite proposal, protocol, safety controls, migration sequence and evidence-based acceptance gate.
+
+**Cloudflare design decision.** Use a district/simulation-shard Durable Object with SQLite-backed agent records and hibernatable WebSocket sessions. Do not allocate one permanently active object per pedestrian. Keep Workers AI inference event-driven and budgeted; retain the last validated goal on the server when inference is unavailable. See the architecture document's Cloudflare references for current lifecycle, WebSocket, limits and AI guidance.
+
+**Production safety.** Read-only inspection only. No production Worker script, binding, Durable Object namespace, database, rate limit, route or deployment was modified. Changes are confined to `feat/server-authoritative-citizen-ai`.
+
+**Validation.** Repository source and deployed Worker were inspected. No runtime code was changed in Phase 0. Automated tests, local builds, browser tests, preview deployment and physical-device checks have not been run for this documentation-only change.
+
+**Known issues.** The 40 citizens remain locally simulated until Phase 2. The new Worker/Durable Object preview environment does not yet exist. The old mobile README and GDD still contain local-first/offline wording that must be reconciled as the client migration lands. There is no demonstrated server authority, durable individual memory, reconnect snapshot or live citizen WebSocket yet.
+
+**Next.** Phase 1: add the district Durable Object, SQLite migrations, secure session handshake, versioned WebSocket snapshot/status protocol and preview-only integration tests. Do not deploy to production or claim server-authoritative citizens until the tests demonstrate the server as the only source of citizen decisions.
+
+---
+
 ## 23 December 2026 · Open-world expansion · save migration foundation
 
 **Done.** Added `sim/migrate.ts`: a versioned optional `world` block (`WORLD_SAVE_VERSION = 1`) carrying district, position, clock, tide stage, weather, discoveries, faction influence and quest flags. `snapshot()` writes it into every saved State (state, checkpoint and dock replay); `restore()` migrates legacy v1 saves in memory, anchored on their v1 position, without rewriting any v1 field. `validState` now accepts a player position outside the compact district only when the block carries that same position, and compact saves keep the original district envelope for player and drones exactly. The block is derived from the v1 position/clock at every snapshot and re-anchored each tick and on `arrive()`, so live, saved and restored states round-trip field for field. Damaged blocks fall back per field; no save is lost because a weather label is unreadable. Existing save keys, the v1 export shape and the offline allowlist are unchanged, and the running game does not act on the block yet.
