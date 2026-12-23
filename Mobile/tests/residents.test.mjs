@@ -23,7 +23,9 @@ test('Gunfire sends nearby residents running and ducking, then they return to th
   assert.equal(far.afraid,0)
   run(g,crowd,20)
   assert.ok(near.every(p=>p.cower<.02))
-  assert.ok(near.every(p=>Math.abs(p.z-p.high.z)<=p.high.span+.01),'back on their walk')
+  // Citizens no longer pace fixed lanes: after the fright they resume their own routines.
+  assert.ok(near.every(p=>p.citizen.goal!=='flee'&&p.afraid===0),'back to their routines')
+  assert.ok(near.some(p=>p.walk>.1||p.citizen.doing),'resumed moving or an activity')
 })
 test('Blades and interrupted hacks do not start a panic',()=>{
   const g=new Game({...fresh(),x:1,z:12})
