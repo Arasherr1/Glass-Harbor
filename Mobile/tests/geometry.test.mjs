@@ -79,6 +79,11 @@ test('Dock Span builds in bounded frame steps, cancels on eviction and is determ
   assert.equal(dock.group,undefined,'unrelated active chunks do not build Dock Span')
   assert.equal(dock.pending,undefined,'unrelated active chunks do not start a builder')
 
+  // A zero-sized frame budget must not fall back to the synchronous audit builder.
+  port.syncChunks(scene,new Set(['lantern-dock']),0)
+  assert.equal(dock.pending,undefined,'zero frame budget does not start construction')
+  assert.equal(dock.group,undefined,'zero frame budget does not invoke the synchronous factory')
+
   // One frame advances only one construction step. The partial Section stays
   // CPU-only and is never attached to the visible scene.
   port.syncChunks(scene,new Set(['lantern-dock']),1)
