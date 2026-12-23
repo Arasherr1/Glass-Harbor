@@ -144,12 +144,15 @@ export class CitizenDistrict extends DurableObject {
     if (await hashTicket(cookie.ticket) !== row.token_hash) return json({ error: 'session' }, 401);
 
     const openSockets = this.ctx.getWebSockets();
-    if (openSockets.length >= 8) return json({ error: 'district_busy' }, 429);
     for (const socket of openSockets) {
       if (socket.deserializeAttachment()?.sessionId === sessionId) {
         try { socket.close(4001, 'Session reconnected'); } catch {}
       }
     }
+    const otherConnections = openSockets.filter(
+      socket => socket.deserializeAttachment()?.sessionId !== sessionId
+    );
+    if (otherConnections.length >= 8) return json({ error: 'district_busy' }, 429);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.serializeAttachment({
