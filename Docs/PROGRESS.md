@@ -367,3 +367,25 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Known limitations.** This is GPU resource residency, not asynchronous CPU asset loading, network bundle streaming, CPU-memory eviction or a fully streamed world. Collision/navigation and world content remain limited to the existing Lantern Row footprint. The skyline remains a global shared backdrop.
 
 **Next.** Verify the renderer lifecycle with the full Node/browser suite, then refactor one district section into a deterministically reloadable chunk factory so CPU construction can also be deferred and evicted without changing visual content.
+
+## 23 December 2026 · Open-world Phase 3 · deterministic CPU-lazy Dock Span
+
+**Objective.** Prove a real CPU-side deferred construction and eviction cycle for one existing authored district chunk without changing its placement or save identity.
+
+**Existing architecture reused.** `Port.sections`, the `lantern-dock` chunk ID, existing `quay()`/`dock()` builders, `Batch` geometry assembly, `WorldManager` activation and renderer-owned resource disposal.
+
+**Files modified.**
+- `Mobile/src/render/port.ts` — `SectionMesh` supports an optional deterministic builder; Dock Span construction is deferred until activation, runs under a seeded isolated PRNG, and releases the generated Group reference on eviction after GPU geometry disposal.
+- `Mobile/src/render/view.ts` — visibility culling now safely skips section descriptors that are not yet constructed.
+- `Mobile/tests/geometry.test.mjs` — budget audit includes lazily generated section content; adds a lifecycle test for not-built, build-on-activation, CPU reference drop, disposal and byte-identical deterministic revisit.
+- `Mobile/README.md` — records exactly which chunk is CPU-lazy and which parts remain synchronous.
+
+**Implemented.** The Dock Span is no longer constructed during Port startup. It is built when `lantern-dock` becomes active, mounted into the Three.js scene, and when evicted its GPU buffers are disposed and its Group reference is dropped. The retained factory recreates the exact same authored position arrays on revisit using its own deterministic random stream.
+
+**Tests.** Added lifecycle and deterministic-rebuild assertions; full Node, type, build, staging, endurance and browser results are pending in CI. No pass is claimed until Actions reports completion.
+
+**Performance impact.** Startup CPU allocation and initial GPU residency are reduced by one authored section. First activation still performs that section's builder synchronously, so a first-entry frame spike remains possible. No phone frame-time or heap measurement has been made.
+
+**Known limitations.** Only Dock Span uses CPU-lazy construction. Remaining Lantern Row sections still build at startup. The chunk content factory is synchronous on first activation; no multi-frame builder budget, background worker, remote district bundle, CPU-memory accounting or new playable district is included.
+
+**Next.** Profile first-entry frame cost for Dock Span; if it exceeds the traversal budget, split its factory into bounded deterministic build steps. Then convert the next adjacent chunk using the same tested lifecycle before placing Drowned Tier streets.
