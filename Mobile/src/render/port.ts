@@ -15,10 +15,25 @@ const pick=<T>(list:T[])=>list[Math.floor(rnd()*list.length)]
 
 // Run deferred procedural work with an isolated deterministic stream. The
 // previous stream is restored even if a builder throws or yields control.
-function withSeed<T>(seed:number,build:()=>T):T{
+function withRandom<T>(stream:()=>number,build:()=>T):T{
   const previous=rnd
-  rnd=random(seed)
+  rnd=stream
   try{return build()}finally{rnd=previous}
+}
+// Each staged step borrows the seeded stream only while it advances. Other
+// rendering work can keep using the normal random stream between frames.
+function* seededSteps<T>(seed:number,create:()=>Generator<void,T,void>):Generator<void,T,void>{
+  const stream=random(seed),steps=create()
+  while(true){
+    const step=withRandom(stream,()=>steps.next())
+    if(step.done)return step.value
+    yield
+  }
+}
+function drain<T>(steps:Generator<void,T,void>):T{
+  let step=steps.next()
+  while(!step.done)step=steps.next()
+  return step.value
 }
 
 // A pool for every signal and one for the caches. Each type submits one
@@ -82,7 +97,16 @@ class Section {
   windows=new Batch()
   constructor(){this.hull.trimThreshold=.16}
 }
-export type SectionMesh={group?:T.Group; build?:()=>T.Group; chunkId:string; start:number; end:number; bounds:T.Box3}
+export type SectionMesh={
+  group?:T.Group
+  build?:()=>T.Group
+  buildSteps?:()=>Generator<void,T.Group,void>
+  pending?:Generator<void,T.Group,void>
+  chunkId:string
+  start:number
+  end:number
+  bounds:T.Box3
+}
 export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
@@ -133,24 +157,44 @@ export class Port{
   // Only active district groups are attached to the scene. The Dock Span is
   // also CPU-lazy: its authored geometry is built on first activation, then
   // dropped on eviction so the factory can recreate it on a later visit.
-  syncChunks(scene:T.Scene,active:ReadonlySet<string>){
+  // Advance at most a small, fixed number of procedural build steps per
+  // render frame. Incomplete groups stay detached and can be abandoned safely.
+  syncChunks(scene:T.Scene,active:ReadonlySet<string>,stepsPerFrame=4){
+    let budget=Math.max(0,Math.floor(stepsPerFrame))
     for(const section of this.sections){
       const wanted=section.chunkId==='global'||active.has(section.chunkId)
       if(wanted){
-        if(!section.group&&section.build){
+        if(!section.group&&section.buildSteps){
+          if(budget>0){
+            section.pending??=section.buildSteps()
+            while(!section.group&&section.pending&&budget>0){
+              const step=section.pending.next()
+              budget--
+              if(step.done){
+                section.group=step.value
+                section.pending=undefined
+                section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
+              }
+            }
+          }
+        }else if(!section.group&&section.build){
+          // Backwards-compatible synchronous path for sections without staged builders.
           section.group=section.build()
           section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
         }
         if(section.group&&section.group.parent!==scene)scene.add(section.group)
-      }else if(section.group){
-        if(section.group.parent===scene)scene.remove(section.group)
-        section.group.traverse(object=>{
-          if(object instanceof T.Mesh||object instanceof T.Points)object.geometry.dispose()
-        })
-        // A lazy factory owns no generated geometry. Dropping the only
-        // production reference lets both the Group and CPU typed arrays be
-        // reclaimed; the deterministic factory remains for a future visit.
-        if(section.build)section.group=undefined
+      }else{
+        // An incomplete builder owns CPU-side Batch arrays only: dropping it
+        // cancels the build before any GPU geometry has been created.
+        section.pending=undefined
+        if(section.group){
+          if(section.group.parent===scene)scene.remove(section.group)
+          section.group.traverse(object=>{
+            if(object instanceof T.Mesh||object instanceof T.Points)object.geometry.dispose()
+          })
+          // Lazy factories retain no generated Group or typed-array graph.
+          if(section.buildSteps)section.group=undefined
+        }
       }
     }
   }
@@ -177,19 +221,26 @@ export class Port{
     ] as const
     for(const [from,to,chunkId] of ranges){
       if(chunkId==='lantern-dock'){
-        // The freight span is deliberately built on demand. Its seeded factory
-        // makes the same geometry every time it is visited without consuming
-        // the random stream used by the rest of the authored city.
+        // Build the freight span incrementally. The same deterministic step
+        // stream powers both the runtime builder and the synchronous budget audit.
         const bounds=new T.Box3(new T.Vector3(-20,-2,-160),new T.Vector3(20,20,-120))
+        const makeGroup=(s:Section)=>this.group(s)
+        const create=()=>seededSteps(124156,()=>{
+          const s=new Section()
+          return (function*(){
+            yield* quaySteps(s,from,to)
+            for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7){
+              prop(s,o)
+              yield
+            }
+            yield* dockSteps(s)
+            return makeGroup(s)
+          })()
+        })
         this.sections.push({
           chunkId,start:from,end:to,bounds,
-          build:()=>withSeed(124156,()=>{
-            const s=new Section()
-            quay(s,from,to)
-            for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7)prop(s,o)
-            dock(s)
-            return this.group(s)
-          })
+          build:()=>drain(create()),
+          buildSteps:create
         })
         continue
       }
@@ -335,7 +386,7 @@ function rail(b:Batch,x:number,y:number,z:number){
   b.box(x,y+.15,z,.19,.3,.17,iron)
   b.box(x,y+.76,z,.127,.095,.117,brass)
 }
-function quay(s:Section,start:number,end:number){
+function* quaySteps(s:Section,start:number,end:number):Generator<void,void,void>{
   const b=s.hull
   for(const dir of [-1,1]){
     const edge=(z:number)=>dir*(width(z)+.02)
@@ -357,11 +408,13 @@ function quay(s:Section,start:number,end:number){
       }
       if(z%3===0)b.box(edge(z),y-1.9,z,.38,3.8,.38,iron)
       z=next
+      yield
     }
     if(start===-4){
       b.box(0,.83,-3.82,13.46,.13,.12,brass)
       b.box(0,.32,-3.82,13.5,.63,.18,iron)
       for(let i=-6;i<=6;i+=2)rail(b,i,0,-3.82)
+      yield
     }
     for(let z=start+2;z<end;z+=8){
       if(start===96||start===64)continue
@@ -371,10 +424,14 @@ function quay(s:Section,start:number,end:number){
       b.post(x,y+1.62,z,.081,3.24,iron)
       b.post(x,y+.41,z,.15,.82,beams)
       b.post(x,y+3.18,z,.13,.19,brass)
-      b.span([x,y+3.12,z],[x-dir*.57,y+3.12,z],.055,iron)
+      b.span([x,y+3.12,z],[x-dir*.57,y+3.12,z],.055,iron,true)
       lamp(b,x-dir*.57,y+2.85,z)
+      yield
     }
   }
+}
+function quay(s:Section,start:number,end:number){
+  drain(quaySteps(s,start,end))
 }
 function lamp(b:Batch,x:number,y:number,z:number,c=gold){
   b.post(x,y+.13,z,.17,.075,black,true)
@@ -803,10 +860,11 @@ function garden(s:Section){
     b.wire([-width(z),y+4.52,z],[width(z),y+4.52,z],.82,.016,iron,12)
   }
 }
-function dock(s:Section){
+function* dockSteps(s:Section):Generator<void,void,void>{
   const b=s.hull
   b.box(0,5.39,155.21,14,6.3,1.1,iron)
   b.box(0,5.17,154.63,4.3,4.09,.14,black)
+  yield
   for(const j of [-1,1]){
     b.box(j*1.05,5.14,154.51,2.02,3.82,.12,beams)
     for(const y of [3.64,5.54,6.99])b.box(j*1.05,y,154.41,2.06,.11,.11,brass)
@@ -824,6 +882,7 @@ function dock(s:Section){
       b.box(j*6.2,8.05,z,.52,.37,.7,white)
       b.glow(j*6.15,8.07,z-.19,4.6,'#ff872d',.59)
     }
+    yield
   }
   b.box(0,9.65,138,13.3,.35,.43,beams)
   b.box(0,9.31,138,13.3,.13,.32,gold)
@@ -831,9 +890,11 @@ function dock(s:Section){
   sign(s.letters,6,0,8.96,137.72,6.98,1.72)
   sign(s.letters,15,0,7.83,154.35,4.53,1.16)
   sign(s.letters,14,-5.47,5.53,145.71,2.13,.62)
+  yield
   for(const j of [-1,1]){
     b.wire([-6.46,9.21,138+j*5],[6.46,8.46,138+j*9],1.83,.05,black)
     b.wire([-6.46,9.21,138+j*5],[6.46,8.46,138+j*9],1.5,.021,black)
+    yield
   }
 }
 
