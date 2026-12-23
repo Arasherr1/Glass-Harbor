@@ -325,3 +325,23 @@ The Linux workspace has no UE5 installation or GPU device. The live launch attem
 ### Decisions
 
 Use native editor scripting for the first connection. Leave the engine association open until validation. Keep C++ responsible for core systems, use Blueprints for content integration, and keep tuning and narrative data separate. Keep the original design intact while the [open questions](BRIEF.md) are under review.
+
+## 23 December 2026 · Open-world Phase 1 · chunk manifest validation
+
+**Objective.** Harden the existing world-chunk registration boundary before it is connected to real renderer resources or expanded district content.
+
+**Existing architecture reused.** WorldManager, WorldChunk, ChunkBudget, the seven authored Lantern Row chunks, existing bounded active/queued transitions, and the existing world.test.mjs suite. Coordinates, chunk IDs, save fields, renderer ownership and the mobile runtime are unchanged.
+
+**Files modified.**
+- `Mobile/src/sim/world.ts` — validate unknown chunk metadata before registration; require safe non-negative integer budgets, finite ordered bounds, known district/layer/state values, stable IDs, valid persistent IDs and unique persistent entries; reject duplicate chunk IDs at manager construction.
+- `Mobile/tests/world.test.mjs` — add regression coverage for malformed IDs, inverted bounds, non-finite radius, negative memory budgets, duplicate persistent IDs and duplicate chunk identity.
+
+**Implemented.** Invalid or duplicate chunk manifests now fail at the registry boundary instead of silently entering the streaming state machine. Existing valid authored chunks retain their IDs, bounds, priorities and state transitions.
+
+**Tests.** Added one focused test. **Not executed in this environment**: Node tests, TypeScript check, build, staging, browser checks and physical-device tests. The test result is therefore pending; no pass is claimed.
+
+**Performance impact.** Validation runs during manager construction, not each frame. No runtime traversal or rendering work was added. No hardware measurement was made.
+
+**Known limitations.** This is metadata validation, not asset streaming. The renderer still constructs the existing scene synchronously; no async asset queue, cancellation token, GPU resource disposal, memory accounting, district collision bundle or new playable district is included.
+
+**Next.** Run the focused and full Mobile checks in the project environment. Then define renderer-owned chunk resource handles and an async load/unload lifecycle for one existing Lantern Row section before adding new district geometry.
