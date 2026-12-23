@@ -1,4 +1,4 @@
-import type {Point} from './layout.ts'
+import {annexes,type Point} from './layout.ts'
 
 export type DistrictId='lantern-row'|'meridian-quarter'|'drowned-tier'|'ashen-docks'|'glass-heights'|'ward-nine'|'undercurrent'
 export type WorldLayer='ground'|'elevated'|'underground'
@@ -48,6 +48,19 @@ const lanternBudget=(npcs:number,geometryBytes:number):ChunkBudget=>({
   audio:8
 })
 
+// The side annexes reach past the main quay; take their extents from the layout.
+const annexChunk=(id:string,index:0|1,priority:number):WorldChunk=>{
+  const area=annexes[index]
+  return {
+    id,district:'lantern-row',layer:'ground',
+    bounds:{west:-area.outer,east:-7,south:area.min,north:area.max},
+    priority,streamingRadius:24,
+    memory:lanternBudget(8,2*1024*1024),
+    navGrid:id,collisionSet:id,
+    persistent:[],state:'dormant'
+  }
+}
+
 export const lanternRowChunks:WorldChunk[]=[
   {
     id:'lantern-core',district:'lantern-row',layer:'ground',
@@ -88,7 +101,9 @@ export const lanternRowChunks:WorldChunk[]=[
     memory:lanternBudget(12,3*1024*1024),
     navGrid:'lantern-grid-e',collisionSet:'lantern-dock',
     persistent:['varga','lull'],state:'dormant'
-  }
+  },
+  annexChunk('lantern-drydock',0,75),
+  annexChunk('lantern-ward',1,70)
 ]
 
 export function chunkDistance(position:Point,chunk:WorldChunk){
@@ -105,7 +120,7 @@ export function validateChunk(chunk:WorldChunk){
   if(chunk.streamingRadius<=0||chunk.priority<0)return false
   if(chunk.memory.geometryBytes<0||chunk.memory.textureBytes<0||chunk.memory.npcs<0||
     chunk.memory.enemies<0||chunk.memory.audio<0)return false
-  return new Set([chunk.id]).size===1
+  return true
 }
 
 export class WorldManager{

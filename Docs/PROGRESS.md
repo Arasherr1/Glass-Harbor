@@ -1,3 +1,17 @@
+## 23 December 2026 · Open-world expansion · Phase 1 world foundation
+
+**Done.** Fixed the pilot's missing coverage: the Dry Dock and Ward Nine annexes now have chunks (seven in total). Added `sim/places.ts`: a 1.5 × 1.5 km world-bounds contract, a seven-district registry (only Lantern Row is placed; the others are names without map positions), a place registry derived from the authored sites, and a grid spatial index. The running game does not read `places.ts` yet, and existing coordinates are unchanged.
+
+**Browser baseline.** The `layout` and `hud` checks had failed on `main` since the Use caption became tappable, because it covers the centre of the camera area. The test now allows exactly that overlap. A camera drag that starts on the caption presses Use instead of turning; this is left as an owner design question.
+
+**Tests.** Passed: 105 Node tests in the files that run without `three` (with a local stub), 134 Python tests, a type check of `places.ts` and `world.ts`, and all nine Chromium browser cases against the previously staged site. Not run: the `crowd`, `geometry` and `render` Node tests (no `three` here), WebKit, endurance, upgrade, the full project type check, `verify-site`, and any physical phone.
+
+**Release note.** `world.ts` is bundled, so `Mobile/site` must be rebuilt before merging. The new `Stage Mobile site` workflow does this on any non-`main` branch, commits the result and requests the release checks, so no computer is needed.
+
+**Save constraint (tested).** Version 1 clients accept an extra top-level block but reject a player position outside the walkable campaign or an unknown pin. Expanded positions and place IDs therefore need a separate optional block, and save migration has to land before the first new district.
+
+**Next.** Chunk-backed rendering of one Lantern Row section (review the closed PR #15 first), then the save extension block. New district placement needs an owner decision, including how a Ward Nine district relates to the existing Ward Nine annex.
+
 
 
 ## 23 December 2026 · Open-world expansion · Phase 1 Lantern Row streaming pilot
