@@ -345,3 +345,25 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Known limitations.** This is metadata validation, not asset streaming. The renderer still constructs the existing scene synchronously; no async asset queue, cancellation token, GPU resource disposal, memory accounting, district collision bundle or new playable district is included.
 
 **Next.** Run the focused and full Mobile checks in the project environment. Then define renderer-owned chunk resource handles and an async load/unload lifecycle for one existing Lantern Row section before adding new district geometry.
+
+## 23 December 2026 · Open-world Phase 3 · district GPU resource residency pilot
+
+**Objective.** Connect the existing world-chunk active set to the renderer and prove safe GPU geometry release/remount for authored Lantern Row section groups.
+
+**Existing architecture reused.** `Game.world` and its bounded `WorldManager`; the authored `lantern-core`, `lantern-market`, `lantern-clinic`, `lantern-garden`, `lantern-dock`, Dry Dock and Ward Nine chunk IDs; `Port.sections`; shared Three.js materials; and the existing render test suite.
+
+**Files modified.**
+- `Mobile/src/render/port.ts` — section groups carry a chunk ID; only the global skyline is attached at construction; `syncChunks()` mounts groups for active chunks, detaches inactive groups, and disposes owned Mesh/Points geometries without disposing shared materials.
+- `Mobile/src/render/view.ts` — syncs Port residency from the live `Game.world` active set before culling and drawing.
+- `Mobile/tests/render.test.mjs` — verifies active mounting, eviction, Mesh and Points geometry disposal, safe remount, idempotence, global skyline retention and shared-material survival.
+- `Mobile/README.md` — documents the actual residency boundary and remaining CPU-loading limitation.
+
+**Implemented.** The renderer now follows the simulation's active chunk set. Inactive district groups are removed from the Three.js scene and their renderer-owned geometry buffers are disposed. Revisited groups can be mounted again; their BufferGeometry remains available for Three.js to re-upload. Shared materials, named characters outside the static section groups and the low-detail global skyline remain outside per-district disposal.
+
+**Tests.** Regression coverage added. Full checks are pending on GitHub Actions; no local Node or browser result is claimed in this environment.
+
+**Performance impact.** Inactive section geometry is no longer resident in the active Three.js scene and disposed GPU buffers can be reclaimed by the renderer. CPU-side authored geometry arrays remain allocated, startup still constructs every section synchronously, and no phone memory or frame-time measurement is available.
+
+**Known limitations.** This is GPU resource residency, not asynchronous CPU asset loading, network bundle streaming, CPU-memory eviction or a fully streamed world. Collision/navigation and world content remain limited to the existing Lantern Row footprint. The skyline remains a global shared backdrop.
+
+**Next.** Verify the renderer lifecycle with the full Node/browser suite, then refactor one district section into a deterministically reloadable chunk factory so CPU construction can also be deferred and evicted without changing visual content.

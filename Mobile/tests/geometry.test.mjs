@@ -24,14 +24,17 @@ test('District mesh arrays, triangle templates and paint surfaces stay within th
     return canvas
   }}
   const scene=new T.Scene(),noise=new T.Texture(),halo=haloMaterial()
-  new Port(scene,halo,noise,new T.Color())
+  const port=new Port(scene,halo,noise,new T.Color())
   new People(scene)
   new Actors(scene,halo,noise)
   new Cast(scene)
   new Machinery(scene)
   const arrays=new Set(),meshes=new Set()
   let triangles=0
-  scene.traverse(obj=>{
+  // Inactive district groups are deliberately not attached to the scene.
+  // Include their registered CPU geometry in this content-budget audit.
+  const roots=[scene,...port.sections.map(section=>section.group)]
+  for(const root of roots)root.traverse(obj=>{
     const g=obj.geometry
     if(!g)return
     if(!meshes.has(g)){
