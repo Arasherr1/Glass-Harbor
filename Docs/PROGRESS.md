@@ -393,3 +393,23 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Known limitations.** Only Dock Span uses staged CPU construction. Remaining Lantern Row sections still build synchronously at startup. No background worker, remote district bundle, full CPU-memory accounting or new playable district is included.
 
 **Next.** Verify the staged builder across the full Node, browser, offline and installed-save upgrade suites. Then profile actual device frame times before deciding whether to convert another adjacent chunk or split any individual build step further.
+
+
+## 24 December 2026 · Open-world Phase 3 · staged CPU-lazy Garden Span
+
+**Objective.** Extend the tested CPU-lazy renderer lifecycle to the next adjacent authored chunk, while keeping partial work invisible and ensuring two nearby builders can make progress in the same frame.
+
+**Files modified.**
+- `Mobile/src/render/port.ts` — Garden Span now uses a dedicated seeded staged factory for quay segments, props, plants, canopy and garden structure; the chunk retains its existing `lantern-garden` identity and world bounds. The frame scheduler now distributes its four-step budget round-robin across active staged builders.
+- `Mobile/tests/geometry.test.mjs` — adds coverage for zero-budget startup, unrelated chunks, two-builder fairness, cancellation on leaving, completion-only mounting, GPU disposal, CPU reference release and deterministic rebuild against the synchronous audit factory.
+- `Mobile/README.md` — documents Garden and Dock staged loading and its fixed operation-count limit.
+
+**Implemented.** Garden Span is no longer constructed during Port startup. It begins only when `lantern-garden` is active. Its builder yields after deterministic construction groups; the completed section mounts only after the generator finishes. The same per-frame budget is shared fairly with Dock Span, so an adjacent active section cannot monopolize all available build steps. Leaving Garden during construction releases its unfinished generator; evicting a completed section disposes its owned GPU geometry and releases the generated Group reference.
+
+**Validation.** GitHub Actions is pending for this branch. The preceding Dock Span release run completed successfully, including 137 Node tests, TypeScript/build, endurance, Chromium and WebKit browser suites, offline recovery and installed-v1 upgrade checks. No result is claimed yet for the Garden Span changes.
+
+**Performance limits.** Four steps per rendered frame is an operation-count bound, not a millisecond deadline. Some individual steps include a group of authored operations (for example one planter and its plants). No physical-device frame-time, heap or garbage-collection measurement is available.
+
+**Known limitations.** Garden and Dock are the only CPU-staged chunks. Remaining Lantern Row sections still construct synchronously at startup. There is no worker, remote district bundle, complete CPU-memory budget or additional playable district yet.
+
+**Next.** Run the full mobile release suite and review any browser or lifecycle regressions before staging another chunk. Do not expand to Drowned Tier until this two-chunk neighboring lifecycle is stable.
