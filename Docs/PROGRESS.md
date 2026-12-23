@@ -1,16 +1,5 @@
-# Progress
 
-## 23 December 2026 · Citizen simulation
 
-**Citizens.** The 40 rendered pedestrians no longer pace fixed lanes from the clock. Each is an autonomous citizen simulated on the phone in `Mobile/src/sim/citizens.ts`: utility decisions from hunger, fatigue, social need, happiness, stress and fear, personality traits, a day compressed into 480 s of play, homes, workplaces, eateries, shops, meeting places and the job board, bounded memories, relationship bonds and friendships, wages, meals, purchases and hiring, reactions to gunfire, patrols, tide changes and patrols defeated nearby, and local avoidance. The simulation reads the saved state and never writes it, so existing saves load unchanged; on load the population is rebuilt from the seed and the saved clock. Citizens keep to routes that stay dry at high tide, and market vendors still change shifts with the tide. `tests/citizens.test.mjs` adds 14 tests. The crowd track test now checks continuity, obstacle clearance and both vendor tide shifts instead of the old lane positions.
-
-## 23 December 2026 · Smarter AI and free talk
-
-**Done.** Squad cover, flanking, spread searches and body discovery. Residents flee and duck from gunfire. Optional character chat through Workers AI, approved by the owner as the one exception to the no-backend rule.
-
-**Not verified.** `Mobile/site` has not been rebuilt. Type checking, the three.js tests, the in-game view, a real Workers AI reply and both phones are still unchecked.
-
-**Next.** `npm ci && npm test && npm run stage` in Mobile/, deploy, run `tests/verify_release.py` against the live Worker, then try the chat and a two-guard fight on a phone.
 
 ## 20 December 2026 · Mobile production upgrade
 
