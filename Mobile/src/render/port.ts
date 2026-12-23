@@ -74,7 +74,7 @@ class Section {
   windows=new Batch()
   constructor(){this.hull.trimThreshold=.16}
 }
-export type SectionMesh={group:T.Group; start:number; end:number; bounds:T.Box3}
+export type SectionMesh={group:T.Group; chunkId:string; start:number; end:number; bounds:T.Box3}
 export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
@@ -122,20 +122,44 @@ export class Port{
     if(s.windows.p.length)result.add(s.windows.mesh(this.glass))
     return result
   }
+  // Only active district groups are attached to the scene. Disposing geometry
+  // releases renderer-owned GPU buffers; CPU geometry and shared materials stay
+  // reusable so a revisited chunk can mount again without rebuilding the city.
+  syncChunks(scene:T.Scene,active:ReadonlySet<string>){
+    for(const section of this.sections){
+      const wanted=section.chunkId==='global'||active.has(section.chunkId)
+      if(wanted){
+        if(section.group.parent!==scene)scene.add(section.group)
+      }else if(section.group.parent===scene){
+        scene.remove(section.group)
+        section.group.traverse(object=>{
+          if(object instanceof T.Mesh||object instanceof T.Points)object.geometry.dispose()
+        })
+      }
+    }
+  }
   constructor(scene:T.Scene,halo:T.ShaderMaterial,noise:T.Texture,haze:T.Color){
     this.geometry=enamel(noise,haze)
     this.halo=halo
     // Group by neighbourhood. The skyline stays visible, fittings outside the fog can be culled.
-    const add=(s:Section,start:number,end:number)=>{
+    const add=(s:Section,start:number,end:number,chunkId:string)=>{
       const group=this.group(s)
       // Light sprites extend beyond their point centers.
-      this.sections.push({group,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)})
-      scene.add(group)
+      this.sections.push({group,chunkId,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)})
+      if(chunkId==='global')scene.add(group)
     }
     const skyline=new Section()
     city(skyline)
-    add(skyline,-80,235)
-    for(const [from,to] of [[-4,19],[19,36],[36,64],[64,96],[96,124],[124,156]]){
+    add(skyline,-80,235,'global')
+    const ranges=[
+      [-4,19,'lantern-core'],
+      [19,36,'lantern-core'],
+      [36,64,'lantern-market'],
+      [64,96,'lantern-clinic'],
+      [96,124,'lantern-garden'],
+      [124,156,'lantern-dock']
+    ] as const
+    for(const [from,to,chunkId] of ranges){
       const s=new Section()
       quay(s,from,to)
       for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7)prop(s,o)
@@ -145,13 +169,13 @@ export class Port{
       if(from===64)clinic(s)
       if(from===96)garden(s)
       if(from===124)dock(s)
-      add(s,from,to)
+      add(s,from,to,chunkId)
     }
-    for(const a of annexes){
+    for(const [index,a] of annexes.entries()){
       const s=new Section()
       outpost(s,a)
       for(const o of blocks)if(o.x*a.side>=a.inner&&o.z>=a.min&&o.z<=a.max)prop(s,o)
-      add(s,a.min,a.max)
+      add(s,a.min,a.max,index===0?'lantern-drydock':'lantern-ward')
     }
     for(const z of [28.88,73.62,95.78,126.77,137.98]){
       const gate=new Section()
