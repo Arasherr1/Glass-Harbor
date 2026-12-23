@@ -33,7 +33,7 @@ test('District mesh arrays, triangle templates and paint surfaces stay within th
   let triangles=0
   // Inactive district groups are deliberately not attached to the scene.
   // Include their registered CPU geometry in this content-budget audit.
-  const roots=[scene,...port.sections.map(section=>section.group??section.build?.()).filter((group):group is T.Group=>!!group)]
+  const roots=[scene,...port.sections.map(section=>section.group??section.build?.()).filter(Boolean)]
   for(const root of roots)root.traverse(obj=>{
     const g=obj.geometry
     if(!g)return
@@ -81,10 +81,9 @@ test('Dock Span geometry is built on demand, reclaimed on eviction and determini
   const first=dock.group
   assert.ok(first)
   assert.equal(first.parent,scene)
-  const capture=(group:T.Group)=>group.children.filter(obj=>'geometry'in obj).map(obj=>{
-    const geometry=(obj as T.Mesh).geometry
-    return [...geometry.attributes.position.array]
-  })
+  const capture=group=>group.children.filter(obj=>obj.geometry).map(obj=>
+    [...obj.geometry.attributes.position.array]
+  )
   const firstData=capture(first)
   assert.ok(firstData.length>0)
 
