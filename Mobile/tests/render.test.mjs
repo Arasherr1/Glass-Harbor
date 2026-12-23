@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {sign} from '../src/render/graphics.ts'
 import {Batch,haloMaterial} from '../src/render/kit.ts'
-import {PickupBatch} from '../src/render/port.ts'
+import {PickupBatch,Port} from '../src/render/port.ts'
 import {enamel} from '../src/render/paint.ts'
 import {ReflectionCadence} from '../src/render/surface.ts'
 import {echoes,sites,floor} from '../src/sim/layout.ts'
@@ -219,4 +219,44 @@ test('Indexed rounded templates keep every position and lighting normal on the s
         assert.equal(b[key][b.ix[i]*n+j],expected[key][expected.ix[i]*n+j])
     }
   }
+})
+
+
+test('District render groups mount for active chunks and release only their GPU geometry on eviction',()=>{
+  const makeGroup=()=>{
+    const group=new T.Group()
+    const geometry=new T.BoxGeometry(1,1,1)
+    const material=new T.MeshBasicMaterial()
+    let geometryDisposals=0,materialDisposals=0
+    geometry.addEventListener('dispose',()=>geometryDisposals++)
+    material.addEventListener('dispose',()=>materialDisposals++)
+    group.add(new T.Mesh(geometry,material))
+    group.add(new T.Points(new T.BufferGeometry(),new T.PointsMaterial()))
+    return {group,geometry,material,get geometryDisposals(){return geometryDisposals},
+      get materialDisposals(){return materialDisposals}}
+  }
+  const core=makeGroup(),market=makeGroup(),skyline=makeGroup()
+  const port=Object.create(Port.prototype)
+  port.sections=[
+    {chunkId:'lantern-core',group:core.group,start:0,end:30,bounds:new T.Box3()},
+    {chunkId:'lantern-market',group:market.group,start:30,end:64,bounds:new T.Box3()},
+    {chunkId:'global',group:skyline.group,start:-80,end:235,bounds:new T.Box3()}
+  ]
+  const scene=new T.Scene()
+  port.syncChunks(scene,new Set(['lantern-core']))
+  assert.equal(core.group.parent,scene)
+  assert.equal(market.group.parent,null)
+  assert.equal(skyline.group.parent,scene)
+  port.syncChunks(scene,new Set(['lantern-market']))
+  assert.equal(core.group.parent,null)
+  assert.equal(core.geometryDisposals,1)
+  assert.equal(core.materialDisposals,0,'shared materials must not be disposed with a chunk')
+  assert.equal(market.group.parent,scene)
+  assert.equal(skyline.group.parent,scene)
+  port.syncChunks(scene,new Set(['lantern-core','lantern-market']))
+  assert.equal(core.group.parent,scene,'a revisited chunk can be mounted again')
+  port.syncChunks(scene,new Set(['lantern-market']))
+  assert.equal(core.geometryDisposals,2,'GPU buffers are released again on the next eviction')
+  assert.equal(core.materialDisposals,0)
+  assert.equal(skyline.group.parent,scene,'the low-detail city skyline remains global')
 })
