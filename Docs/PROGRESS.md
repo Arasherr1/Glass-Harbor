@@ -1,3 +1,13 @@
+## 23 December 2026 · Open-world expansion · save migration foundation
+
+**Done.** Added `sim/migrate.ts`: a versioned optional `world` block (`WORLD_SAVE_VERSION = 1`) carrying district, position, clock, tide stage, weather, discoveries, faction influence and quest flags. `snapshot()` writes it into every saved State (state, checkpoint and dock replay); `restore()` migrates legacy v1 saves in memory, anchored on their v1 position, without rewriting any v1 field. `validState` now accepts a player position outside the compact district only when the block carries that same position, and compact saves keep the original district envelope for player and drones exactly. The block is derived from the v1 position/clock at every snapshot and re-anchored each tick and on `arrive()`, so live, saved and restored states round-trip field for field. Damaged blocks fall back per field; no save is lost because a weather label is unreadable. Existing save keys, the v1 export shape and the offline allowlist are unchanged, and the running game does not act on the block yet.
+
+**Tests.** Passed: 127 Node tests (120 baseline + 7 new migration tests covering legacy loads, block write/restore, expanded-position agreement, damaged-block tolerance and out-of-world rejection), `tsc --noEmit`, the endurance walkthrough for all three endings (54,000 ticks each, 0 retries), `npm run stage` and `npm run verify-site`. Not run: browser suites, WebKit, Python tooling tests and any physical phone.
+
+**Next.** With migration in place, the first new district can be placed: expand Lantern Row and add one adjacent district through connected streets, per the Phase 2 plan. Chunk-backed rendering of a Lantern Row section remains the parallel rendering track. New district placement still needs an owner decision, including how a Ward Nine district relates to the existing Ward Nine annex.
+
+
+
 ## 23 December 2026 · Open-world expansion · Phase 1 world foundation
 
 **Done.** Fixed the pilot's missing coverage: the Dry Dock and Ward Nine annexes now have chunks (seven in total). Added `sim/places.ts`: a 1.5 × 1.5 km world-bounds contract, a seven-district registry (only Lantern Row is placed; the others are names without map positions), a place registry derived from the authored sites, and a grid spatial index. The running game does not read `places.ts` yet, and existing coordinates are unchanged.

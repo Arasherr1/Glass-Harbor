@@ -1,5 +1,6 @@
 import {defaults,validState,copy,fresh,Game} from './game.ts'
 import type {Options,State} from './game.ts'
+import {migrateState} from './migrate.ts'
 
 export const SLOT='gh.mobile.run.v1', PREFS='gh.mobile.controls.v1'
 export type Slot={state:State;checkpoint:State;dock:State|null;finished:boolean}
@@ -62,17 +63,27 @@ export function parseSlot(raw:unknown):Slot|null{
   return inspectSlot(raw)?.value??null
 }
 export function snapshot(g:Game):Slot{
-  return {state:copy(g.s.hp>0?g.s:g.checkpoint),checkpoint:copy(g.checkpoint),dock:g.dockSave&&copy(g.dockSave),finished:g.scene==='end'}
+  // Every saved State carries its versioned world block (see migrate.ts).
+  // The block is derived from the live state at snapshot time, so a legacy
+  // run gains one without its v1 fields changing.
+  const withWorld=(s:State):State=>{const out=copy(s);out.world=migrateState(out);return out}
+  return {state:withWorld(g.s.hp>0?g.s:g.checkpoint),checkpoint:withWorld(g.checkpoint),dock:g.dockSave&&withWorld(g.dockSave),finished:g.scene==='end'}
 }
 export function restore(save:Slot|null,options:Options){
-  const g=new Game(save?save.state:fresh(),options)
+  const migrated=save?{...save,state:withWorldBlock(save.state),checkpoint:withWorldBlock(save.checkpoint),dock:save.dock&&withWorldBlock(save.dock)}:null
+  const g=new Game(migrated?migrated.state:fresh(),options)
   if(save){
-    g.checkpoint=copy(save.checkpoint)
-    g.dockSave=save.dock&&copy(save.dock)
+    g.checkpoint=copy(migrated!.checkpoint)
+    g.dockSave=migrated!.dock&&copy(migrated!.dock)
     g.immunity=2
     if(save.finished)g.scene='end'
   }
   return g
+}
+function withWorldBlock(s:State):State{
+  // The block rides along on the live state too, so a restored run and its
+  // next snapshot agree field for field. Movement never reads it yet.
+  const out=copy(s);out.world=migrateState(out);return out
 }
 export function read(key:string){
   try{return JSON.parse(localStorage.getItem(key)??'null')}catch{return null}
