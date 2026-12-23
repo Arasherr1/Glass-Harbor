@@ -47,6 +47,10 @@ For a local run, emulate a touch phone and reload the page, or use an HTTPS deve
 - `npm run stage` rebuilds and copies the allowlisted release and static headers to `site/`. Commit source and output together. `npm run verify-site` rebuilds and byte-compares them without replacing the release. Only [this directory](site) is published by the [connected Worker](../Docs/WEB_RELEASE.md). The older repository-root `site/` is an archived input study.
 - [src/sim](src/sim) owns the state machine, movement, route planning, encounters and save validation. [src/render](src/render) constructs the port, instanced crowds, equipment, weather and surface shaders. [src/ui](src/ui) binds touch and accessibility, HUD, dialogue and menus. [main.ts](src/main.ts) handles the lifecycle, scale adjustment and scene transitions. Development-only console access is removed from production.
 
+## Open-world foundation
+
+The current world foundation registers seven Lantern Row chunks and validates their district, layer, bounds, stable IDs, persistent identities and resource budgets. `WorldManager` maintains bounded active/queued/dormant states and protects visited story chunks. This is a simulation/metadata layer, not yet GPU asset streaming: `render/view.ts` still creates the existing `Port` scene synchronously, and no per-chunk geometry or texture disposal is claimed. The 1.5 × 1.5 km world bounds and six additional district names are planning contracts; only Lantern Row has placed content. Expanded movement, collision, navigation and district art must land incrementally before those regions are considered playable.
+
 ## Extended gameplay checks
 
 Run `node tests/endurance.mjs` from this directory. It completes all three endings, returns to the bar, then runs 54,000 fixed steps per ending in Story mode with the detection setting at 0.25. It uses the movement, combat, collision and checkpoint code. Each route validates 180 snapshots and reloads 30 of them. The clock rolls back on death. These accelerated steps exercise state continuity and do not measure phone speed or memory.
