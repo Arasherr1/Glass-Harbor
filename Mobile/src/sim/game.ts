@@ -9,6 +9,7 @@ import {airborne,copy,fresh,makeDrone,maxCharges,mod,magSize,specialist,sync,tie
 import type {Drone,State,Unit} from './state.ts'
 import {active,decide,objective,proximity,reward,use} from './campaign.ts'
 import {awake,hostiles,loud,relativePitch} from './encounters.ts'
+import {WorldManager} from './world.ts'
 export {defaults,resultLines,weapons,gear}
 export {echoNotes,ACTIONS} from './data.ts'
 export {copy,fresh,makeDrone,sync,validState} from './state.ts'
@@ -20,6 +21,7 @@ export const emptyInput=():Input=>({side:0,forward:0,shooting:false,run:false,qu
 export class Game{
   s:State
   opts:Options
+  world=new WorldManager()
   scene:Scene|null=null
   feedback=''
   interviewing=false
@@ -45,6 +47,8 @@ export class Game{
   constructor(initial=fresh(),opts={...defaults}){
     this.s=copy(initial);this.checkpoint=copy(initial);this.opts=opts
     this.air=coverHeight(initial.x,initial.z)
+    const world=this.world.update(initial)
+    for(const id of world.queued)this.world.activate(id)
   }
   get uploading(){return this.channel>=0||!!this.hacking}
   signal(foe=this.aim(true)){
@@ -395,6 +399,8 @@ export class Game{
     }
     const s=this.s
     s.time+=dt
+    const streaming=this.world.update(s)
+    for(const id of streaming.queued)this.world.activate(id)
     for(const k of ['immunity','hurt','hit','scan','gunWait','slide','lastHit','murmur','rewardTime','travelTime','weaponSwap'] as const)
       this[k]=Math.max(0,this[k]-dt)
     this.recoil=Math.max(0,this.recoil-dt*6)

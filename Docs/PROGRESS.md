@@ -1,5 +1,14 @@
 
 
+## 23 December 2026 · Open-world expansion · Phase 1 Lantern Row streaming pilot
+
+**Done.** Added a typed `WorldManager` and five Lantern Row chunk definitions for the existing metre-based world. The manager registers district, layer, bounds, streaming radius, priority, budget, navigation/collision references and persistent IDs, and activates or evicts content in a bounded set of three nearby chunks. `Game` updates the manager each tick without adding fields to the v1 save shape.
+
+**Tests.** Added and passed four focused world tests covering chunk validation, bounded activation/eviction, edge-distance handling and `Game` integration. The targeted navigation and save suites passed 25 tests, including existing route, tide, v1 save and checkpoint behavior.
+
+**Known issues.** This is an activation pilot, not asset streaming: the existing Three.js scene still constructs the full Lantern Row render tree at startup. The city still spans the compact 76 × 158 m footprint, the GDD's 400 × 400 m expansion is not yet implemented, and no district bundle or memory eviction exists. Hardware measurements remain pending.
+
+**Next.** Convert one authored Lantern Row section to a real chunk-backed render section, with warm registration, priority loading, stale unload protection and render-resource eviction; preserve the five existing public save keys and offline asset allowlist.
 
 ## 23 December 2026 · Open-world expansion · Phase 0 architecture audit
 
