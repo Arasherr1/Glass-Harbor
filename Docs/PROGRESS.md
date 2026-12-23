@@ -1,3 +1,28 @@
+## 24 December 2026 · Server-authoritative citizen AI · Phase 1 backend foundation
+
+**Objective.** Add the first online district service boundary without moving any citizen behavior to the client or claiming an AI population exists before Phase 2.
+
+**Implemented on `feat/server-authoritative-citizen-ai`.**
+- Added `worker/citizen-district.mjs`: SQLite-backed `CitizenDistrict` Durable Object with schema tables for district metadata, revocable sessions, independent citizen agent payloads, relationship edges, memories, perception/world events and reasoning jobs. WebSocket Hibernation is used; connection metadata is attached to each socket and durable state remains in SQLite.
+- Added `worker/world-protocol.mjs`: strict district/session/cookie/message validation, protocol version 1 constants, bounded frames and same-origin checks.
+- Added `worker/world-router.mjs`: Worker routes for session creation, WebSocket connection and logout; routes only the currently playable Lantern Row district to a deterministic district shard.
+- Updated `worker/chat.mjs`: exports the Durable Object and routes `/api/world/*` separately while retaining existing `/api/chat` behavior and static asset delivery.
+- Updated `wrangler.jsonc`: SQLite Durable Object class migration, district binding and dedicated session-issuance rate limit (20/min/IP).
+- Added `Mobile/tests/citizen-protocol.test.mjs`: protocol/district/cookie/origin tests and explicit rejection of client-supplied NPC state writes.
+- Updated `Docs/CITIZEN_AI_ARCHITECTURE.md` with the Phase 1 implementation and remaining gaps.
+
+**Security and correctness boundary.** Session credentials are random, stored as SHA-256 hashes, returned through Secure/HttpOnly/SameSite=Strict cookies and expire after 12 hours. Origin is checked, the district is allowlisted, client messages are versioned/strict and sequenced, WebSocket messages are rate-bounded, and the current protocol accepts no client-originated NPC writes. Server snapshots explicitly report `npcSimulation: not-enabled` and `authorityReady: false`; Phase 1 does not fake a living city.
+
+**Compatibility.** Existing `/api/chat`, Workers AI binding, static `Mobile/site` delivery, campaign code, local saves and PWA assets are unchanged. No production Cloudflare resource was changed.
+
+**Validation.** Test source was added, but this connected GitHub environment cannot execute the repository's Node/npm/Miniflare test suite. No build, local Wrangler preview, browser integration run, physical phone test or deployed Worker test is claimed. Durable Object SQLite and Hibernation API details were checked against current Cloudflare documentation.
+
+**Known limitations.** The client does not yet create a session or connect to the socket. The existing `City` still locally advances the 40 citizens until Phase 2 removes that runtime dependency. The DO database is ready to store agents but is not yet seeded; no authoritative simulation tick or Workers AI reasoning queue is active. Session cookies currently represent one world session per browser origin.
+
+**Next.** Verify in an isolated Workers Preview: run the new Node tests, `npm test`, TypeScript/build/site verification, session issuance and cookie scope, WebSocket heartbeat/replay/rate limits, hibernation/reconnect and SQLite persistence. Then Phase 2 migrates the 40 named agents and removes local citizen advancement from the mobile runtime. No production deployment or merge is authorized by this change.
+
+---
+
 ## 24 December 2026 · Server-authoritative citizen AI · Phase 0 audit
 
 **Objective.** Audit the active Glass Harbor repository and deployed Cloudflare Worker before migrating the existing human population to online server authority.
