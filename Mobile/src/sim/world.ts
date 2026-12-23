@@ -2,7 +2,7 @@ import type {Point} from './layout.ts'
 
 export type DistrictId='lantern-row'|'meridian-quarter'|'drowned-tier'|'ashen-docks'|'glass-heights'|'ward-nine'|'undercurrent'
 export type WorldLayer='ground'|'elevated'|'underground'
-export type ChunkState='dormant'|'queued'|'active'
+export type ChunkState='dormant'|'queued'|'loading'|'active'|'failed'
 
 export type WorldBounds={
   west:number
@@ -36,9 +36,13 @@ export type WorldChunk={
 export type WorldSnapshot={
   active:string[]
   queued:string[]
+  loading:string[]
+  failed:string[]
   dormant:string[]
   evicted:string[]
 }
+
+export type ChunkLoadTicket={id:string;generation:number;signal:AbortSignal}
 
 const lanternBudget=(npcs:number,geometryBytes:number):ChunkBudget=>({
   geometryBytes,
@@ -51,7 +55,7 @@ const lanternBudget=(npcs:number,geometryBytes:number):ChunkBudget=>({
 export const lanternRowChunks:WorldChunk[]=[
   {
     id:'lantern-core',district:'lantern-row',layer:'ground',
-    bounds:{west:-7,east:7,south:-6,north:30},
+    bounds:{west:-7,east:7,south:-6,north:36},
     priority:100,streamingRadius:24,
     memory:lanternBudget(12,2*1024*1024),
     navGrid:'lantern-grid-a',collisionSet:'lantern-main',
@@ -59,7 +63,7 @@ export const lanternRowChunks:WorldChunk[]=[
   },
   {
     id:'lantern-market',district:'lantern-row',layer:'ground',
-    bounds:{west:-7,east:7,south:30,north:64},
+    bounds:{west:-7,east:7,south:36,north:64},
     priority:95,streamingRadius:24,
     memory:lanternBudget(10,2*1024*1024),
     navGrid:'lantern-grid-b',collisionSet:'lantern-market',
@@ -100,50 +104,106 @@ export function chunkDistance(position:Point,chunk:WorldChunk){
 }
 
 export function validateChunk(chunk:WorldChunk){
-  if(!chunk.id||!chunk.navGrid||!chunk.collisionSet)return false
+  if(!chunk.id||!chunk.navGrid||!chunk.collisionSet||!Array.isArray(chunk.persistent))return false
+  if(![chunk.bounds.west,chunk.bounds.east,chunk.bounds.south,chunk.bounds.north,
+    chunk.priority,chunk.streamingRadius,chunk.memory.geometryBytes,chunk.memory.textureBytes,
+    chunk.memory.npcs,chunk.memory.enemies,chunk.memory.audio].every(Number.isFinite))return false
   if(chunk.bounds.west>=chunk.bounds.east||chunk.bounds.south>=chunk.bounds.north)return false
   if(chunk.streamingRadius<=0||chunk.priority<0)return false
   if(chunk.memory.geometryBytes<0||chunk.memory.textureBytes<0||chunk.memory.npcs<0||
     chunk.memory.enemies<0||chunk.memory.audio<0)return false
-  return new Set([chunk.id]).size===1
+  return true
 }
 
 export class WorldManager{
   readonly chunks:WorldChunk[]
-  private evicted:string[]=[]
+  private evicted=new Set<string>()
+  private generations=new Map<string,number>()
+  private controllers=new Map<string,AbortController>()
 
   constructor(chunks:WorldChunk[]=lanternRowChunks){
+    const ids=new Set<string>()
+    for(const chunk of chunks){
+      if(!validateChunk(chunk))throw new Error('Invalid world chunk: '+chunk.id)
+      if(ids.has(chunk.id))throw new Error('Duplicate world chunk: '+chunk.id)
+      ids.add(chunk.id)
+    }
     this.chunks=chunks.map(chunk=>({...chunk,bounds:{...chunk.bounds},memory:{...chunk.memory},
       persistent:[...chunk.persistent],state:'dormant'}))
   }
 
   update(position:Point,maxActive=3):WorldSnapshot{
-    this.evicted=[]
+    if(!Number.isInteger(maxActive)||maxActive<1)throw new Error('Active chunk limit must be a positive integer')
     const candidates=this.chunks.map(chunk=>({chunk,distance:chunkDistance(position,chunk)}))
       .filter(({chunk,distance})=>distance<=chunk.streamingRadius)
       .sort((a,b)=>a.distance-b.distance||b.chunk.priority-a.chunk.priority)
     const active=new Set(candidates.slice(0,maxActive).map(({chunk})=>chunk.id))
     for(const chunk of this.chunks){
       if(active.has(chunk.id)){
-        chunk.state='active'
+        if(chunk.state==='dormant')chunk.state='queued'
       }else if(chunk.state!== 'dormant'){
-        this.evicted.push(chunk.id)
+        if(chunk.state==='active'||chunk.state==='loading')this.evicted.add(chunk.id)
+        this.controllers.get(chunk.id)?.abort()
+        this.controllers.delete(chunk.id)
+        this.generations.set(chunk.id,(this.generations.get(chunk.id)??0)+1)
         chunk.state='dormant'
       }
     }
+    return this.snapshot()
+  }
+
+  snapshot():WorldSnapshot{
     return {
       active:this.chunks.filter(chunk=>chunk.state==='active').map(chunk=>chunk.id),
-      queued:this.chunks.filter(chunk=>chunk.state==='queued').map(chunk=>chunk.id),
+      queued:this.chunks.filter(chunk=>chunk.state==='queued')
+        .sort((a,b)=>b.priority-a.priority).map(chunk=>chunk.id),
+      loading:this.chunks.filter(chunk=>chunk.state==='loading').map(chunk=>chunk.id),
+      failed:this.chunks.filter(chunk=>chunk.state==='failed').map(chunk=>chunk.id),
       dormant:this.chunks.filter(chunk=>chunk.state==='dormant').map(chunk=>chunk.id),
-      evicted:this.evicted
+      evicted:[...this.evicted]
     }
   }
 
-  activate(id:string){
+  takeEvicted(){
+    const out=[...this.evicted]
+    this.evicted.clear()
+    return out
+  }
+
+  beginLoad(id:string):ChunkLoadTicket|null{
     const chunk=this.chunks.find(item=>item.id===id)
-    if(!chunk||chunk.state==='dormant')return false
+    if(!chunk||chunk.state!=='queued')return null
+    const generation=(this.generations.get(id)??0)+1
+    this.generations.set(id,generation)
+    const controller=new AbortController()
+    this.controllers.set(id,controller)
+    chunk.state='loading'
+    return {id,generation,signal:controller.signal}
+  }
+
+  completeLoad(ticket:ChunkLoadTicket){
+    const chunk=this.chunks.find(item=>item.id===ticket.id)
+    if(!chunk||chunk.state!=='loading'||this.generations.get(ticket.id)!==ticket.generation||
+      ticket.signal.aborted)return false
+    this.controllers.delete(ticket.id)
     chunk.state='active'
     return true
+  }
+
+  failLoad(ticket:ChunkLoadTicket){
+    const chunk=this.chunks.find(item=>item.id===ticket.id)
+    if(!chunk||chunk.state!=='loading'||this.generations.get(ticket.id)!==ticket.generation||
+      ticket.signal.aborted)return false
+    this.controllers.delete(ticket.id)
+    chunk.state='failed'
+    return true
+  }
+
+  dispose(){
+    for(const controller of this.controllers.values())controller.abort()
+    this.controllers.clear()
+    for(const chunk of this.chunks)chunk.state='dormant'
+    this.evicted.clear()
   }
 
   at(position:Point){

@@ -6,12 +6,14 @@ import {Actors} from './actors.ts'
 import * as T from 'three'
 import {haloMaterial} from './kit.ts'
 import {Port} from './port.ts'
+import {ChunkStreamer} from './chunk-streamer.ts'
 import {Visibility} from './visibility.ts'
 import {Surface,sky,rain} from './surface.ts'
 import {clamp,floor,lastZ} from '../sim/layout.ts'
 import {mod} from '../sim/state.ts'
 import type {Game} from '../sim/game.ts'
 import type {Point} from '../sim/layout.ts'
+import type {WorldManager} from '../sim/world.ts'
 
 const tmp=new T.Vector3()
 export class View{
@@ -34,6 +36,9 @@ export class View{
   fast=false
   private visibility=new Visibility()
   private run?:Game['s']
+  private world?:WorldManager
+  private streamer?:ChunkStreamer
+  private streamFailure:Error|null=null
   constructor(canvas:HTMLCanvasElement){
     this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
     this.renderer.autoClear=false
@@ -46,6 +51,26 @@ export class View{
     this.machinery=new Machinery(this.scene)
     this.actors=new Actors(this.scene,this.glow,this.ground.uniforms.grain.value)
     this.ground.collect(this.scene)
+    this.port.onChunkChange=()=>this.ground.collect(this.scene)
+  }
+  private bindWorld(world:WorldManager){
+    if(this.world===world)return
+    this.streamer?.dispose()
+    this.world=world
+    this.streamFailure=null
+    this.streamer=new ChunkStreamer(world,(id,signal)=>this.port.loadChunk(id,signal),
+      id=>this.port.unloadChunk(id),error=>{
+        this.streamFailure=error instanceof Error?error:new Error(String(error))
+      })
+  }
+  async prepare(g:Game){
+    this.bindWorld(g.world)
+    await this.streamer!.prepare()
+    if(this.streamFailure){
+      const error=this.streamFailure
+      this.streamFailure=null
+      throw error
+    }
   }
   size(w:number,h:number,fast:boolean,quality=1){
     if(this.w===w&&this.h===h&&this.fast===fast&&this.quality===quality)return
@@ -65,6 +90,13 @@ export class View{
     return {x:this.w*(tmp.x*.5+.5),y:this.h*(.5-tmp.y*.5),front:tmp.z>=-1&&tmp.z<1}
   }
   render(g:Game){
+    this.bindWorld(g.world)
+    this.streamer!.sync()
+    if(this.streamFailure){
+      const error=this.streamFailure
+      this.streamFailure=null
+      throw error
+    }
     const {camera,renderer,glow,scene,port}=this
     const {s,opts}=g
     const t=opts.still?0:s.time

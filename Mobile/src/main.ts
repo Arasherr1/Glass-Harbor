@@ -207,6 +207,7 @@ async function launch(slot:Slot|null){
       view=new View(canvas)
     }
     const next=restore(slot,prefs)
+    await view.prepare(next)
     resolution.reset()
     setSize()
     if(!slot)next.note('Rook','Oyelaran’s at the bar. Drag the stick to walk. Swipe to look.',6)

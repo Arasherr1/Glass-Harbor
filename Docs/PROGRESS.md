@@ -1,14 +1,14 @@
 
 
-## 23 December 2026 · Open-world expansion · Phase 1 Lantern Row streaming pilot
+## 23 December 2026 · Open-world expansion · Phase 1 Lantern Row render streaming pilot
 
-**Done.** Added a typed `WorldManager` and five Lantern Row chunk definitions for the existing metre-based world. The manager registers district, layer, bounds, streaming radius, priority, budget, navigation/collision references and persistent IDs, and activates or evicts content in a bounded set of three nearby chunks. `Game` updates the manager each tick without adding fields to the v1 save shape.
+**Done.** Added five validated Lantern Row chunk manifests and a bounded asynchronous streamer. The renderer now builds the authored quay geometry on demand, prioritizes one queued chunk at a time, cancels stale loads and disposes chunk-owned geometries when evicted. Startup prepares the player's nearby chunk before revealing play; reflections are recollected when meshes attach or detach. Existing simulation, navigation, collisions and v1 save fields remain unchanged.
 
-**Tests.** Added and passed four focused world tests covering chunk validation, bounded activation/eviction, edge-distance handling and `Game` integration. The targeted navigation and save suites passed 25 tests, including existing route, tide, v1 save and checkpoint behavior.
+**Tests.** All 119 mobile tests passed; `npm run stage` and `npm run verify-site` passed; the shared Python suite passed 134/134. The complete browser run passed 18/22 checks, including play, render, lifecycle, recovery, offline/interrupted-upgrade, finish, roam and ending cases. The four failing groups (Chromium camera/adaptive and HUD in both engines) reproduced against the trusted `main` release as well. No actual-phone acceptance was performed.
 
-**Known issues.** This is an activation pilot, not asset streaming: the existing Three.js scene still constructs the full Lantern Row render tree at startup. The city still spans the compact 76 × 158 m footprint, the GDD's 400 × 400 m expansion is not yet implemented, and no district bundle or memory eviction exists. Hardware measurements remain pending.
+**Known issues.** Only the quay street sections are streamed. The skyline, annexes, devices, NPCs and collision/navigation data remain resident or shared; this is not district streaming. The city remains about 76 × 158 m, not the GDD's 400 × 400 m target. Hardware performance, memory, heat, battery and touch comfort remain unverified.
 
-**Next.** Convert one authored Lantern Row section to a real chunk-backed render section, with warm registration, priority loading, stale unload protection and render-resource eviction; preserve the five existing public save keys and offline asset allowlist.
+**Next.** Measure this pilot against the Galaxy S24 FE and iPhone 15 Pro-or-newer protocol before expanding the active footprint. Keep the next increment authored and local-first, and preserve the five existing save keys and offline asset allowlist.
 
 ## 23 December 2026 · Open-world expansion · Phase 0 architecture audit
 

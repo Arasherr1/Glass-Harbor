@@ -47,8 +47,7 @@ export class Game{
   constructor(initial=fresh(),opts={...defaults}){
     this.s=copy(initial);this.checkpoint=copy(initial);this.opts=opts
     this.air=coverHeight(initial.x,initial.z)
-    const world=this.world.update(initial)
-    for(const id of world.queued)this.world.activate(id)
+    this.world.update(initial)
   }
   get uploading(){return this.channel>=0||!!this.hacking}
   signal(foe=this.aim(true)){
@@ -399,8 +398,7 @@ export class Game{
     }
     const s=this.s
     s.time+=dt
-    const streaming=this.world.update(s)
-    for(const id of streaming.queued)this.world.activate(id)
+    this.world.update(s)
     for(const k of ['immunity','hurt','hit','scan','gunWait','slide','lastHit','murmur','rewardTime','travelTime','weaponSwap'] as const)
       this[k]=Math.max(0,this[k]-dt)
     this.recoil=Math.max(0,this.recoil-dt*6)

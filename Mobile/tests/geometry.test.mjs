@@ -10,7 +10,7 @@ import {Machinery} from '../src/render/machinery.ts'
 
 // A repeatable asset regression check. These are array lengths and base
 // RGBA canvas dimensions, never estimates of total tab memory or GPU VRAM.
-test('District mesh arrays, triangle templates and paint surfaces stay within the measured bounds',t=>{
+test('District mesh arrays, triangle templates and paint surfaces stay within the measured bounds',async t=>{
   const document=globalThis.document
   t.after(()=>{if(document)globalThis.document=document;else delete globalThis.document})
   const canvases=new Set()
@@ -24,7 +24,9 @@ test('District mesh arrays, triangle templates and paint surfaces stay within th
     return canvas
   }}
   const scene=new T.Scene(),noise=new T.Texture(),halo=haloMaterial()
-  new Port(scene,halo,noise,new T.Color())
+  const port=new Port(scene,halo,noise,new T.Color())
+  for(const id of ['lantern-core','lantern-market','lantern-clinic','lantern-garden','lantern-dock'])
+    await port.loadChunk(id,new AbortController().signal,()=>Promise.resolve())
   new People(scene)
   new Actors(scene,halo,noise)
   new Cast(scene)
@@ -49,4 +51,30 @@ test('District mesh arrays, triangle templates and paint surfaces stay within th
   assert.ok(triangles>=125000&&triangles<=150000)
   assert.ok(bytes>0&&bytes<=10*1024*1024)
   assert.ok(pixels>0&&4*pixels<=27*1024*1024)
+})
+
+test('Chunk render resources are built on demand and disposed when evicted',async t=>{
+  const prior=globalThis.document
+  t.after(()=>{if(prior)globalThis.document=prior;else delete globalThis.document})
+  globalThis.document={createElement(){
+    const canvas={}
+    const ctx={canvas,createRadialGradient(){return {addColorStop(){}}}}
+    const paint=new Proxy(ctx,{get:(o,k)=>o[k]??(()=>{})})
+    canvas.getContext=()=>paint
+    return canvas
+  }}
+  const scene=new T.Scene(),port=new Port(scene,haloMaterial(),new T.Texture(),new T.Color())
+  const before=scene.children.length
+  assert.equal(port.sections.some(chunk=>chunk.start===36&&chunk.end===64),false)
+  await port.loadChunk('lantern-market',new AbortController().signal,()=>Promise.resolve())
+  assert.equal(port.sections.some(chunk=>chunk.start===36&&chunk.end===64),true)
+  const chunk=port.sections.find(section=>section.start===36&&section.end===64)
+  const geometries=new Set()
+  chunk.group.traverse(object=>{if(object.geometry)geometries.add(object.geometry)})
+  const disposed=new Set()
+  for(const geometry of geometries)geometry.addEventListener('dispose',()=>disposed.add(geometry))
+  port.unloadChunk('lantern-market')
+  assert.equal(port.sections.includes(chunk),false)
+  assert.equal(scene.children.length,before)
+  assert.equal(disposed.size,geometries.size)
 })

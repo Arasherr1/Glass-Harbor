@@ -75,8 +75,18 @@ class Section {
   constructor(){this.hull.trimThreshold=.16}
 }
 export type SectionMesh={group:T.Group; start:number; end:number; bounds:T.Box3}
+const chunkRanges:Record<string,[number,number][]>={
+  'lantern-core':[[-4,19],[19,36]],
+  'lantern-market':[[36,64]],
+  'lantern-clinic':[[64,96]],
+  'lantern-garden':[[96,124]],
+  'lantern-dock':[[124,156]]
+}
 export class Port{
   sections:SectionMesh[]=[]
+  private chunks=new Map<string,SectionMesh>()
+  private scene:T.Scene
+  onChunkChange:()=>void=()=>{}
   gates:T.Group[]=[]
   flood:T.Group
   signals:PickupBatch
@@ -122,20 +132,25 @@ export class Port{
     if(s.windows.p.length)result.add(s.windows.mesh(this.glass))
     return result
   }
+  private section(group:T.Group,start:number,end:number):SectionMesh{
+    return {group,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)}
+  }
   constructor(scene:T.Scene,halo:T.ShaderMaterial,noise:T.Texture,haze:T.Color){
+    this.scene=scene
     this.geometry=enamel(noise,haze)
     this.halo=halo
     // Group by neighbourhood. The skyline stays visible, fittings outside the fog can be culled.
     const add=(s:Section,start:number,end:number)=>{
       const group=this.group(s)
       // Light sprites extend beyond their point centers.
-      this.sections.push({group,start,end,bounds:new T.Box3().setFromObject(group).expandByScalar(3)})
+      this.sections.push(this.section(group,start,end))
       scene.add(group)
     }
     const skyline=new Section()
     city(skyline)
     add(skyline,-80,235)
     for(const [from,to] of [[-4,19],[19,36],[36,64],[64,96],[96,124],[124,156]]){
+      if(Object.values(chunkRanges).some(ranges=>ranges.some(([a,b])=>a===from&&b===to)))continue
       const s=new Section()
       quay(s,from,to)
       for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7)prop(s,o)
@@ -202,6 +217,58 @@ export class Port{
     }
     echo.glow(0,.81,0,1.9,'#ad69ff',.89)
     this.signals=new PickupBatch(scene,echoes,echo,this.geometry,halo)
+  }
+
+  async loadChunk(id:string,signal:AbortSignal,nextFrame:()=>Promise<void>=
+    ()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()))){
+    if(this.chunks.has(id))return
+    const ranges=chunkRanges[id]
+    if(!ranges)throw new Error('No render builder registered for chunk '+id)
+    await nextFrame()
+    if(signal.aborted)return
+    const group=new T.Group()
+    let start=Infinity,end=-Infinity
+    for(const [from,to] of ranges){
+      const section=new Section()
+      quay(section,from,to)
+      for(const block of blocks)if(block.z>=from&&block.z<to&&Math.abs(block.x)<7)prop(section,block)
+      if(from===-4)lantern(section)
+      if(from===19)clock(section)
+      if(from===36)market(section)
+      if(from===64)clinic(section)
+      if(from===96)garden(section)
+      if(from===124)dock(section)
+      group.add(this.group(section))
+      start=Math.min(start,from);end=Math.max(end,to)
+    }
+    if(signal.aborted){
+      this.disposeGeometry(group)
+      return
+    }
+    const chunk=this.section(group,start,end)
+    this.chunks.set(id,chunk)
+    this.sections.push(chunk)
+    this.scene.add(group)
+    this.onChunkChange()
+  }
+
+  unloadChunk(id:string){
+    const chunk=this.chunks.get(id)
+    if(!chunk)return
+    this.chunks.delete(id)
+    this.sections=this.sections.filter(section=>section!==chunk)
+    this.scene.remove(chunk.group)
+    this.disposeGeometry(chunk.group)
+    this.onChunkChange()
+  }
+
+  private disposeGeometry(root:T.Object3D){
+    const geometries=new Set<T.BufferGeometry>()
+    root.traverse(object=>{
+      const mesh=object as T.Mesh
+      if(mesh.geometry)geometries.add(mesh.geometry)
+    })
+    for(const geometry of geometries)geometry.dispose()
   }
 }
 
