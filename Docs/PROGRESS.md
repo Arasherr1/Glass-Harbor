@@ -384,8 +384,12 @@ Use native editor scripting for the first connection. Leave the engine associati
 
 **Tests.** Added lifecycle and deterministic-rebuild assertions; full Node, type, build, staging, endurance and browser results are pending in CI. No pass is claimed until Actions reports completion.
 
-**Performance impact.** Startup CPU allocation and initial GPU residency are reduced by one authored section. First activation still performs that section's builder synchronously, so a first-entry frame spike remains possible. No phone frame-time or heap measurement has been made.
+**Build scheduling.** The initial synchronous-on-activation factory was replaced with a deterministic staged builder. Quay segments, qualifying props and dock assemblies yield at known construction boundaries; `syncChunks()` advances at most four steps per rendered frame. The complete Three.js Group is mounted only after the builder finishes. Leaving `lantern-dock` drops an unfinished generator and its CPU-side Batch arrays before any GPU geometry is created. The seeded random stream is restored between steps, so unrelated frame work cannot consume it.
 
-**Known limitations.** Only Dock Span uses CPU-lazy construction. Remaining Lantern Row sections still build at startup. The chunk content factory is synchronous on first activation; no multi-frame builder budget, background worker, remote district bundle, CPU-memory accounting or new playable district is included.
+**Tests.** The lifecycle regression now covers no startup build, no builder for unrelated chunks, multi-frame advancement, no partial Group mount, cancellation on exit, GPU disposal on completed eviction, CPU reference release, equal step count and byte-identical deterministic reconstruction. CI results are pending for this follow-up branch.
 
-**Next.** Profile first-entry frame cost for Dock Span; if it exceeds the traversal budget, split its factory into bounded deterministic build steps. Then convert the next adjacent chunk using the same tested lifecycle before placing Drowned Tier streets.
+**Performance impact.** First activation no longer runs the entire Dock Span factory in one synchronous call; it advances at most four construction steps per rendered frame. A step is a bounded authored operation group, not a millisecond guarantee. No phone frame-time, heap or garbage-collection measurement has been made.
+
+**Known limitations.** Only Dock Span uses staged CPU construction. Remaining Lantern Row sections still build synchronously at startup. No background worker, remote district bundle, full CPU-memory accounting or new playable district is included.
+
+**Next.** Verify the staged builder across the full Node, browser, offline and installed-save upgrade suites. Then profile actual device frame times before deciding whether to convert another adjacent chunk or split any individual build step further.
