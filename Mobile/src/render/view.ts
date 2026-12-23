@@ -67,6 +67,7 @@ export class View{
   render(g:Game){
     const {camera,renderer,glow,scene,port}=this
     const {s,opts}=g
+    this.port.syncChunks(scene,new Set(g.world.chunks.filter(chunk=>chunk.state==='active').map(chunk=>chunk.id)))
     const t=opts.still?0:s.time
     const ground=floor(s.x,s.z)
     const sway=opts.still||!opts.bob?0:g.stride
