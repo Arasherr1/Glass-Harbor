@@ -3,7 +3,7 @@ You are my lead game developer and technical artist. We are building “Glass Ha
 The goal is a polished 60–90 minute campaign in one district, playable with touch alone in landscape and distributed over the free GitHub-connected Cloudflare Worker.
 
 Current release requirements
-- Keep the game English-only. Use TypeScript, Three.js, WebGL 2, Web Audio, browser storage and the existing PWA. Keep play and saves on the phone. No telemetry or backend.
+- Keep the game English-only. Use TypeScript, Three.js, WebGL 2, Web Audio, browser storage and the existing PWA. Keep play and saves on the phone. No telemetry or backend, except the owner-approved optional chat in worker/chat.mjs (23 December 2026). The game must stay fully playable without it.
 - Preserve the existing save keys and exported v1 files. Verify archived saves and the interrupted upgrade path when changing persistence or offline caching.
 - Check [phone budgets and physical tests](Docs/MOBILE.md) on the Galaxy S24 FE and iPhone 15 Pro or newer. Browser automation checks behavior. Report hardware acceptance separately.
 - Rebuild with `npm run stage` in Mobile/ and include the matching Mobile/site in the release. Run `npm test`, `npm run verify-site`, the shared Python suite and the [browser checks](Mobile/README.md#browser-checks). Follow the [release and rollback instructions](Docs/WEB_RELEASE.md).

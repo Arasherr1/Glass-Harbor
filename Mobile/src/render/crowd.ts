@@ -20,7 +20,8 @@ function pedestrians(city:City){
     const lane={x:home.x,z:home.z,span:0}
     return {x:c.x,z:c.z,id:c.id,name:jacket[c.id%8],high:lane,low:lane,target:lane,
       route:[] as Point[],next:0,scale:c.scale,rate:Math.min(.46+u*.22,1.48),yaw:c.yaw,phase:c.phase,walk:0,
-      distance:0,detail:false,citizen:c as Citizen}
+      distance:0,detail:false,citizen:c as Citizen,
+      afraid:0,cower:0,threat:{x:0,z:0},refuge:0}
   })
 }
 export class Crowd{
@@ -29,7 +30,7 @@ export class Crowd{
   visible:Walker[]=[]
   place(g:Game,low:boolean){
     const s=g.s
-    this.city.follow(s,g.opts.still)
+    this.city.follow(s,g.opts.still,g.bang)
     // A reload or a new run rebuilds the citizens, so rebind the rendered people.
     if(this.people[0].citizen!==this.city.citizens[0])
       for(const p of this.people)p.citizen=this.city.citizens[p.id]
@@ -38,6 +39,10 @@ export class Crowd{
       const c=p.citizen
       p.x=c.x;p.z=c.z;p.yaw=c.yaw;p.phase=c.phase
       p.walk=g.opts.still?0:c.walk
+      // PR #10 pose: frightened citizens duck once they stop, facing the danger.
+      p.cower=g.opts.still?0:c.cower
+      p.afraid=c.goal==='flee'||c.afraidUntil>this.city.time?s.time+1:0
+      if(c.alarm){p.threat.x=c.alarm.x;p.threat.z=c.alarm.z}
       // Market vendors keep their tide shift: the stall fronts move up the walk at low tide.
       if(c.vendor&&c.job>=0){const q=spot(places[c.job],s.high);p.target={x:q.x,z:q.z,span:0}}
       p.detail=false

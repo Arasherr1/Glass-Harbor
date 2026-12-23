@@ -1,4 +1,5 @@
 import {exchange} from '../sim/contacts.ts'
+import {talker,personas} from '../sim/talk.ts'
 import {icon} from './icons.ts'
 import {choices,price} from '../sim/campaign.ts'
 import {gigs,eachGig,origins,lifeBonuses,resultLines,leaseNames,augments,jackets,jacketEffects,mods,weapons,gear} from '../sim/data.ts'
@@ -191,6 +192,8 @@ export function story(g:Game){
   }else if(ask){
     actions+=choice('ask','“'+ask[0]+'”',origins[s.path])
   }
+  const free=!g.interviewing&&s.job?talker(g.scene):null
+  if(free)actions+=choice('chat','Talk freely with '+personas[free],'Online · AI conversation, no effect on the story.')
   const image=portrait<0?'rook':'contact'
   const pos=portrait<0?'70% 50%':(portrait%3)*50+'% '+(portrait>=3?100:0)+'%'
   return `<div class="narrative ${wide?'vendor':''}"><div class="art-hole ${image}" style="background-position:${pos}"></div>

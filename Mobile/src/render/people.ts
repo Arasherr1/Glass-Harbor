@@ -186,11 +186,11 @@ export class People{
   place(g:Game,low:boolean,visibility?:Visibility){
     const s=g.s,t=g.opts.still?0:s.time
     for(const p of this.pools)p.mesh.count=0
-    const body=(p:Point,yaw:number,color:string,phase:number,walk:number,armed=false,scale=1,dead=false,stun=false,far=false,hit=0)=>{
+    const body=(p:Point,yaw:number,color:string,phase:number,walk:number,armed=false,scale=1,dead=false,stun=false,far=false,hit=0,cower=0)=>{
       const base=floor(p.x,p.z)
       if(visibility&&!visibility.item(p.x,base+.91*scale,p.z,dead?2.32:1.31*scale))return
       tmp.position.set(p.x,base+.009,-p.z)
-      tmp.rotation.set(0,-yaw,0);tmp.scale.setScalar(scale);tmp.updateMatrix()
+      tmp.rotation.set(0,-yaw,0);tmp.scale.set(scale,scale*(1-.34*cower),scale);tmp.updateMatrix()
       if(dead){tmp.rotation.z=1.55;tmp.position.y+=.222;tmp.updateMatrix()}
       if(far){
         const swing=Math.sin(phase)*walk*.26
@@ -239,7 +239,7 @@ export class People{
     this.crowd.place(g,low)
     for(const p of this.crowd.visible){
       const color=s.complete&&p.id%3===0?(s.ending==='free'?'#8affd9':s.ending==='destroy'?'#e59133':'#dce2fe'):p.name
-      body(p,p.yaw,color,p.phase,p.walk,false,p.scale,false,false,!p.detail)
+      body(p,p.yaw,color,p.phase,p.walk,false,p.scale,false,false,!p.detail,0,p.cower)
     }
     for(const d of s.drones){
       if(airborne(d)||(!awake(s,d)&&!d.burst)||dist(s,d)>35)continue

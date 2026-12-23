@@ -1,6 +1,7 @@
 import {waterSwitch} from './devices.ts'
 import {angle,bearing,blocked,clamp,dist,clearLine,floor,path} from './layout.ts'
 import type {Point} from './layout.ts'
+import {findBody,plan,searchingAround} from './tactics.ts'
 import {airborne,cleared,makeDrone,specialist} from './state.ts'
 import type {Game} from './game.ts'
 import type {Drone,State} from './state.ts'
@@ -28,6 +29,7 @@ function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
   const t=s.time*(.4+.025*(d.id%5))+d.id
   const air=airborne(d),rush=d.kind==='Scrapper'||d.kind==='Torchbearer'
   const hunting=d.search>0,combat=d.alert>=1&&watching
+  const tactic=plan(g,d,dt,r,watching)
   let tx=d.anchor.x+Math.sin(t)*(air?1.58:1.13),tz=d.anchor.z+Math.cos(t*.76)*(air?1.8:2.1)
   if(d.ally){
     tx=s.x-1.55;tz=s.z-1.2
@@ -38,8 +40,10 @@ function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
       tz=d.anchor.z+Math.cos(t)*1.8
     }
   }
+  if(tactic){tx=tactic.x;tz=tactic.z}
+  const gx=tx,gz=tz,routed=!d.ally&&(tactic?tactic.speed>0:hunting&&!combat)
   let nav=detours.get(d)
-  if(nav&&(!hunting||combat||d.ally||nav.high!==s.high||Math.hypot(nav.goal.x-tx,nav.goal.z-tz)>2)){
+  if(nav&&(!routed||nav.high!==s.high||Math.hypot(nav.goal.x-tx,nav.goal.z-tz)>2)){
     detours.delete(d);nav=undefined
   }
   if(nav){
@@ -48,33 +52,35 @@ function patrol(g:Game,d:Drone,dt:number,r:number,watching:boolean){
     if(next){tx=next.x;tz=next.z}
   }
   const length=Math.hypot(tx-d.x,tz-d.z)
-  const amount=Math.min(length,dt*(d.ally?6.2:combat?(rush?2.8:1.25):hunting?1.45:.85))
+  const amount=Math.min(length,dt*(d.ally?6.2:tactic?tactic.speed:combat?(rush?2.8:1.25):hunting?1.45:.85))
   const ox=d.x,oz=d.z
-  if(length>.055&&(!combat||r>(rush?1.55:2.2))){
+  if(amount>0&&length>.055&&(!combat||r>(rush?1.55:2.2))){
     const dx=(tx-d.x)*amount/length,dz=(tz-d.z)*amount/length
     if(!blocked(d.x+dx,d.z,s,.28,air?1.66:0))d.x+=dx
     if(!blocked(d.x,d.z+dz,s,.28,air?1.66:0))d.z+=dz
   }
   const step=Math.hypot(d.x-ox,d.z-oz)
-  if(hunting&&!combat&&!d.ally&&length>.14){
+  if(routed&&amount>0&&length>.14){
     if(!nav){
-      nav={route:[],index:0,wait:0,retry:0,high:s.high,goal:{x:tx,z:tz}}
+      nav={route:[],index:0,wait:0,retry:0,high:s.high,goal:{x:gx,z:gz}}
       detours.set(d,nav)
     }
     const progress=length-Math.hypot(tx-d.x,tz-d.z)
     nav.wait=progress<amount*.18?nav.wait+dt:0
     if(nav.wait>=.28&&s.time>=nav.retry){
-      nav.goal.x=d.lastX;nav.goal.z=d.lastZ
+      nav.goal.x=gx;nav.goal.z=gz
       nav.route=path(d,nav.goal,s,1600)
       nav.index=0;nav.wait=0;nav.retry=s.time+1.2
     }
   }
   d.stride+=step*4.5;d.move+=((step>.001?1:0)-d.move)*Math.min(1,dt*8)
   const goal=combat?bearing(d,s):step>.001?Math.atan2(d.x-ox,d.z-oz):
-    d.ally?0:hunting?Math.atan2(d.lastX-d.x,d.lastZ-d.z):Math.PI+Math.sin(t)*1.1
+    d.ally?0:searchingAround(d)?d.yaw+Math.sin(s.time*1.7+d.id):hunting?Math.atan2(d.lastX-d.x,d.lastZ-d.z):Math.PI+Math.sin(t)*1.1
   d.yaw+=angle(goal-d.yaw)*Math.min(1,dt*6)
 }
 export function loud(g:Game,range:number){
+  // Blades and sparking hacks stay quiet enough for the crowd to miss.
+  if(range>=10)g.bang={x:g.s.x,z:g.s.z,range:Math.min(20,range*.6),time:g.s.time}
   for(const d of g.s.drones){
     if(!awake(g.s,d)||d.ally||d.blind>0||d.stun>0||dist(g.s,d)>range)continue
     d.search=20;d.lastX=g.s.x;d.lastZ=g.s.z
@@ -112,6 +118,7 @@ export function hostiles(g:Game,dt:number){
     const light=s.x< -3.25&&s.z<62?.52:s.x>3?1.22:1
     const reach=d.alert>.8||d.id>=30?23:20*light*(hidden?.5:1)
     const engaged=r<reach&&cone&&g.visible(d)
+    if(!engaged)findBody(g,d)
     patrol(g,d,dt,r,engaged)
     if(!engaged){
       d.alert=Math.max(0,d.alert-dt*(d.search?.14:.68))
@@ -137,6 +144,7 @@ export function hostiles(g:Game,dt:number){
         // The shot is aimed at the chest, so cover that hides the chest stops it.
         if(!g.visible(d)||!clearLine(s,d,g.eye-.22,d.height)){d.cooldown=.84;continue}
         d.cooldown=(boss?(d.shield?1.7:1.18):d.kind==='Suppressor'?1.25:2.2)*(o.story?1.38:o.hard?.85:1)
+        g.bang={x:d.x,z:d.z,range:14,time:s.time}
         d.beam=.16;g.damage(d)
         if(g.scene)return
       }

@@ -10,6 +10,7 @@
 import {angle,bearing,blocked,clearLine,dist,path} from './layout.ts'
 import type {Barrier,Point} from './layout.ts'
 import type {State} from './state.ts'
+export type Bang=Point&{range:number;time:number}
 import {awake} from './encounters.ts'
 
 export const DAY=480
@@ -29,7 +30,7 @@ export type Citizen=Point & {
   doing:boolean;timer:number;route:Point[];next:number;dest:Point;yaw:number;speed:number;walk:number;
   partner:number;talk:number;decideAt:number;memory:Memory[];bonds:Map<number,number>;friends:number[];
   trust:number;wary:number;alarm:{x:number;z:number}|null;paid:boolean;stuck:number;replans:number;lastX:number;lastZ:number;
-  wage:number;phase:number;scale:number;vendor:boolean;hires:number;buys:number;meals:number
+  wage:number;phase:number;scale:number;vendor:boolean;cower:number;afraidUntil:number;fleeFor:number;hires:number;buys:number;meals:number
 }
 export type CityEvent={kind:MemoryKind|'shot'|'help';x:number;z:number;at:number;radius:number}
 
@@ -93,6 +94,7 @@ export class City{
   ledger={wages:0,sales:0,hires:0,meals:0,purchases:0,chats:0,friendships:0,flees:0}
   high=true
   shots=0;kills=0;hp=100
+  private bangAt=-1
   private run:State|null=null
   private clock=0
   private pendingTime=0
@@ -120,7 +122,7 @@ export class City{
         activity:'rest',goal:'rest',place:-1,doing:false,timer:0,route:[],next:0,dest:{x:start.x,z:start.z},
         yaw:rng()*Math.PI*2,speed:0,walk:0,partner:-1,talk:0,decideAt:(id%8)*DECIDE/8,
         memory:[],bonds:new Map(),friends:[],trust:0,wary:0,alarm:null,paid:false,stuck:0,replans:0,lastX:start.x,lastZ:start.z,
-        wage:5+Math.floor(rng()*4),phase:id*2.4,scale:.88+u*.15,vendor:shift==='market',hires:0,buys:0,meals:0,
+        wage:5+Math.floor(rng()*4),cower:0,afraidUntil:0,fleeFor:0,phase:id*2.4,scale:.88+u*.15,vendor:shift==='market',hires:0,buys:0,meals:0,
         x:start.x+(rng()-.5)*.6,z:start.z+(rng()-.5)*.6}
       if(blocked(c.x,c.z,open,.2)){c.x=start.x;c.z=start.z}
       return c
@@ -160,17 +162,18 @@ export class City{
   }
 
   /** Advance with the live game. Detects a new run, a reload or a clock reset. */
-  follow(s:State,still:boolean){
+  follow(s:State,still:boolean,bang?:Bang|null){
     const t=still?0:s.time
     if(this.run!==s||t<this.clock-1e-6||still&&this.clock!==0){
       this.warm(t,s)
       this.clock=t
+      this.bangAt=bang?.time??-1
       return
     }
     const dt=t-this.clock
     this.clock=t
     if(still||dt<=0)return
-    this.observe(s)
+    this.observe(s,bang)
     // Fixed simulation steps, independent of frame rate. Long gaps (a
     // suspended tab) are caught up by at most 20 s of simulated time.
     this.pendingTime+=Math.min(dt,20)
@@ -178,8 +181,14 @@ export class City{
   }
 
   /** Turn changes in the saved counters into world events citizens can perceive. */
-  observe(s:State){
-    if(s.shots>this.shots)this.emit({kind:'shot',x:s.x,z:s.z,at:this.time,radius:34})
+  observe(s:State,bang?:Bang|null){
+    // Loud noises (PR #10): player gunfire and enemy shots raise a bang on the Game.
+    // It is not saved, so it is only read live. Blades and sparking hacks stay quiet.
+    if(bang!==undefined){
+      if(bang&&bang.time!==this.bangAt&&s.time-bang.time<.5)
+        this.emit({kind:'shot',x:bang.x,z:bang.z,at:this.time,radius:Math.max(12,bang.range*1.7)})
+      this.bangAt=bang?.time??-1
+    }else if(s.shots>this.shots)this.emit({kind:'shot',x:s.x,z:s.z,at:this.time,radius:34})
     if(s.kills>this.kills)this.emit({kind:'help',x:s.x,z:s.z,at:this.time,radius:22})
     if(s.hp<this.hp-4)this.emit({kind:'clash',x:s.x,z:s.z,at:this.time,radius:20})
     this.shots=s.shots;this.kills=s.kills;this.hp=s.hp
@@ -229,6 +238,7 @@ export class City{
             this.remember(c,{kind:'harm',at:this.time,who:-2,x:s.x,z:s.z,strength:near})
           }
           c.alarm={x:e.x,z:e.z}
+          c.afraidUntil=this.time+7+c.id%5
           if(c.needs.fear>.45)this.startFlee(c,e,s)
         }else if(e.kind==='clash'&&heard){
           c.needs.fear=clamp(c.needs.fear+.3*near*(1.2-c.traits.brave))
@@ -274,6 +284,7 @@ export class City{
     }
     this.route(c,target,s)
     c.timer=6+4*(1-c.traits.brave)
+    c.fleeFor=0
   }
 
   private route(c:Citizen,to:Point,s:State|undefined){
@@ -426,6 +437,10 @@ export class City{
     c.wary=Math.max(0,c.wary-dt*.01)
     if(c.goal==='flee'){
       c.timer-=dt
+      c.fleeFor+=dt
+      // After a short dash to safety, frightened citizens duck and watch instead of running on.
+      if(!c.doing&&c.fleeFor>2.2&&(!c.alarm||dist(c,c.alarm)>5)){c.route.length=0;c.next=0;c.doing=true}
+      else if(c.doing&&c.alarm&&dist(c,c.alarm)<3.5){c.doing=false;this.startFlee(c,c.alarm,undefined)}
       if(c.timer<=0&&n.fear<.35||c.timer<-8){c.goal='rest';c.doing=false;c.decideAt=this.time;c.alarm=null}
       if(c.doing||dist(c,c.dest)<.5){c.doing=true}
       return
@@ -593,6 +608,9 @@ export class City{
         if(d<avoid&&d>1e-6){const push=(avoid-d)/avoid*(avoid>1.2?1.6:.8);sx+=dx/d*push;sz+=dz/d*push}
       }
       if(crowd>=3)want*=.72
+      // Startled citizens who did not bolt stop and duck where they stand until the fright passes.
+      const ducking=c.goal!=='flee'&&c.afraidUntil>this.time
+      if(ducking){vx=0;vz=0;want=0}
       let mx=vx*want+sx*1.1,mz=vz*want+sz*1.1
       if(c.talk>0&&c.partner>=0&&c.doing){mx*=.2;mz*=.2}
       // Standing people who overlap step apart instead of staying merged.
@@ -619,6 +637,9 @@ export class City{
         if(o!==c&&len(nx-o.x,nz-o.z)<.42&&len(nx-o.x,nz-o.z)<len(c.x-o.x,c.z-o.z)){nx=c.x;nz=c.z;break}
       }
       const moved=len(nx-c.x,nz-c.z)
+      // Frightened citizens who have reached cover duck and watch the danger.
+      const hiding=(c.goal==='flee'&&moved<dt*.2||ducking)&&c.alarm!==null
+      c.cower+=(Number(hiding)-c.cower)*Math.min(1,dt*6)
       c.x=nx;c.z=nz
       c.speed=moved/dt
       c.walk+=(Math.min(1,c.speed/1.1)-c.walk)*Math.min(1,dt*8)
@@ -626,6 +647,7 @@ export class City{
       let yaw=moved>.002?Math.atan2(mx,mz):c.yaw
       if(c.partner>=0&&c.talk>0)yaw=bearing(c,list[c.partner])
       else if(s&&moved<.01&&c.goal!=='sleep'&&dist(c,s)<2.6&&c.needs.fear<.35&&c.trust>-.2)yaw=bearing(c,s)
+      else if(c.cower>.3&&c.alarm&&moved<.01)yaw=bearing(c,c.alarm)
       else if(s&&c.needs.fear>.45&&dist(c,s)<8&&moved<.01)yaw=bearing(c,s)
       else if(c.doing&&c.place>=0&&moved<.01){
         const p=spot(places[c.place],s?s.high:this.high)
