@@ -80,7 +80,7 @@ export class View{
     camera.updateMatrixWorld()
     this.visibility.update(camera,ground)
     this.sky.position.copy(camera.position)
-    for(const c of port.sections)c.group.visible=s.z>c.start-66&&s.z<c.end+66&&this.visibility.section(c.bounds)
+    for(const c of port.sections)if(c.group)c.group.visible=s.z>c.start-66&&s.z<c.end+66&&this.visibility.section(c.bounds)
     for(const gate of port.gates)gate.visible=gate.userData.limit>lastZ(s)
     port.hazard.visible=s.high&&!s.deviceTimes[waterSwitch]
     port.hazard.position.y=opts.still?0:Math.sin(t*37)*.048
