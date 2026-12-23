@@ -5,6 +5,8 @@ import {canResume,clamp,echoes,caches,siteKeys} from './layout.ts'
 import type {Point,SiteKey,Ending} from './layout.ts'
 import {gear,ammoTypes,mods,eachGig,gigs,weapons} from './data.ts'
 import type {Weapon,Gig,Round} from './data.ts'
+import {worldConsistent} from './migrate.ts'
+import type {WorldSave} from './migrate.ts'
 
 export const units=['Warden','Prime','Scrapper','Torchbearer','Guard','Suppressor'] as const
 export type Unit=typeof units[number]
@@ -42,7 +44,7 @@ export function fresh(){
     ]
   }
 }
-export type State=ReturnType<typeof fresh>&{supportY?:number}
+export type State=ReturnType<typeof fresh>&{supportY?:number;world?:WorldSave}
 export const copy=(s:State):State=>JSON.parse(JSON.stringify(s))
 export const sync=(s:State)=>clamp(Number(s.truth)+Number(s.saints)+Number(s.trust)+
   Math.floor((s.echoes.length+2)/3)+s.sideSync-s.bypasses,0,5)
@@ -99,10 +101,20 @@ export function validState(v:unknown):v is State{
   if(!Number.isInteger(s.jacket)||s.jacket< -1||s.jacket>2)return false
   if(!Array.isArray(s.deviceTimes)||s.deviceTimes.length!==devices.length||
     !s.deviceTimes.every(n=>finite(n)&&(n===-1||n>=0&&n<=30)))return false
-  if(!canResume(s.x,s.z,s,s.aug[1]>0,s.supportY))return false
+  // Expanded-world saves carry their position in the optional `world`
+  // block (see migrate.ts). Inside the compact district the v1 checks are
+  // unchanged; outside it, the block must agree with the v1 fields.
+  const compact=inDistrict(s.x,s.z)
+  if(compact){
+    if(!canResume(s.x,s.z,s,s.aug[1]>0,s.supportY))return false
+  }else if(!worldConsistent(s))return false
+  // Expanded saves place drones anywhere in the declared world bounds;
+  // compact saves keep the original district envelope exactly.
+  const droneIn=(x:unknown,z:unknown)=>compact?inDistrict(x,z):
+    finite(x)&&finite(z)&&Math.abs(x)<=750&&z>=-500&&z<=1000
   return Array.isArray(s.drones)&&s.drones.length>0&&s.drones.length<=48&&s.drones.every(d=>d&&units.includes(d.kind)&&
     typeof d.ally==='boolean'&&numeric.every(k=>bounded(d[k]))&&
-    inDistrict(d.anchor?.x,d.anchor?.z)&&inDistrict(d.lastX,d.lastZ)&&inDistrict(d.x,d.z)&&
+    droneIn(d.anchor?.x,d.anchor?.z)&&droneIn(d.lastX,d.lastZ)&&droneIn(d.x,d.z)&&
     d.height>0&&d.height<4&&d.alert>=0&&d.alert<=1&&d.move>=0&&d.move<=1&&
     timers.every(k=>d[k]>=0&&d[k]<=30)&&Number.isInteger(d.id)&&d.id>=1&&d.id<=43&&
     d.max>0&&d.max<=320&&d.hp>=0&&d.hp<=d.max&&d.shield>=0&&d.shield<=170)&&

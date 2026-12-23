@@ -10,6 +10,7 @@ import type {Drone,State,Unit} from './state.ts'
 import {active,decide,objective,proximity,reward,use} from './campaign.ts'
 import {awake,hostiles,loud,relativePitch} from './encounters.ts'
 import {WorldManager} from './world.ts'
+import {migrateState} from './migrate.ts'
 export {defaults,resultLines,weapons,gear}
 export {echoNotes,ACTIONS} from './data.ts'
 export {copy,fresh,makeDrone,sync,validState} from './state.ts'
@@ -46,6 +47,10 @@ export class Game{
   bang:Point&{range:number;time:number}|null=null
   constructor(initial=fresh(),opts={...defaults}){
     this.s=copy(initial);this.checkpoint=copy(initial);this.opts=opts
+    // The live state carries its world block from birth, so a restored run
+    // and its next snapshot agree field for field. Movement does not read
+    // it yet; snapshot() re-anchors position and clock each time.
+    this.s.world=migrateState(this.s);this.checkpoint.world=migrateState(this.checkpoint)
     this.air=coverHeight(initial.x,initial.z)
     const world=this.world.update(initial)
     for(const id of world.queued)this.world.activate(id)
@@ -328,6 +333,7 @@ export class Game{
   arrive(x:number,z:number,yaw=0){
     const s=this.s
     s.x=x;s.z=z;s.yaw=yaw;s.pitch=0
+    if(s.world){s.world.x=x;s.world.z=z;s.world.clock=s.time}
     this.air=coverHeight(x,z)
     this.vertical=this.jumps=this.slide=0
     this.routeDelay=0;this.turnPoint=null;this.routeFrom=null
@@ -399,6 +405,9 @@ export class Game{
     }
     const s=this.s
     s.time+=dt
+    // Keep the save block anchored on the live position so snapshot and
+    // restore round-trip the whole State exactly (see migrate.ts).
+    if(s.world){s.world.x=s.x;s.world.z=s.z;s.world.clock=s.time}
     const streaming=this.world.update(s)
     for(const id of streaming.queued)this.world.activate(id)
     for(const k of ['immunity','hurt','hit','scan','gunWait','slide','lastHit','murmur','rewardTime','travelTime','weaponSwap'] as const)
