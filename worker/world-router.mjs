@@ -21,7 +21,7 @@ async function readBoundedText(request, limit) {
       if (done) break;
       size += value.byteLength;
       if (size > limit) {
-        await reader.cancel();
+        void reader.cancel().catch(() => {});
         return null;
       }
       chunks.push(value);
@@ -51,7 +51,10 @@ export async function routeWorldRequest(request, env) {
       return json({ error: 'content_type' }, 415);
     }
     if (!env.WORLD_SESSION_LIMIT) return json({ error: 'rate_limit_unavailable' }, 503);
-    const buffered = request.clone();
+    const contentLength = Number(request.headers.get('Content-Length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_WORLD_SESSION_BODY) {
+      return json({ error: 'size' }, 413);
+    }
     const raw = await readBoundedText(request, MAX_WORLD_SESSION_BODY);
     if (raw === null) return json({ error: 'size_or_encoding' }, 413);
     const parsed = parseWorldSessionRequest(raw);
@@ -60,7 +63,11 @@ export async function routeWorldRequest(request, env) {
     const result = await env.WORLD_SESSION_LIMIT.limit({ key });
     if (!result.success) return json({ error: 'rate_limited' }, 429);
     const id = env.CITIZEN_DISTRICTS.idFromName(WORLD_ID + ':' + parsed.districtId);
-    return env.CITIZEN_DISTRICTS.get(id).fetch(buffered);
+    const headers = new Headers(request.headers);
+    headers.delete('Content-Length');
+    headers.delete('Transfer-Encoding');
+    const forwarded = new Request(request.url, { method: 'POST', headers, body: raw });
+    return env.CITIZEN_DISTRICTS.get(id).fetch(forwarded);
   }
 
   if (url.pathname === '/api/world/connect') {
