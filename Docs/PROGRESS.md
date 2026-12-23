@@ -8,6 +8,18 @@
 
 
 
+## 23 December 2026 · Open-world expansion · chunk streaming state machine
+
+**Done.** Completed the `WorldManager` streaming states in `sim/world.ts`: the nearest `MAX_ACTIVE_CHUNKS` (3) chunks inside their streaming radius are active, the next `MAX_QUEUED_CHUNKS` (2) are queued, and the rest are dormant. `activate()` now only promotes queued chunks — dormant or unknown IDs are refused — and a new bounded `promote()` fills free active slots with the nearest in-radius queued chunks, replacing the previous blanket promotion of every queued chunk in `Game` (constructor and tick), which would have defeated the active bound. A chunk carrying persistent story content that has been streamed in demotes to queued instead of dormant when the player walks away, so named characters cannot pop out; never-streamed persistent chunks stay dormant. Non-persistent chunks (the Dry Dock and Ward Nine annexes) still evict, and a queued request that goes stale is cancelled by `update()` before `activate()` can complete it. Budgets are clamped to non-negative integers, so no caller can create an unbounded queue. Chunk IDs, save shape and coordinates are unchanged.
+
+**Tests.** Passed: 134 Node tests (127 baseline + 3 new streaming tests and one corrected eviction expectation: bounded queueing behind the active set, promotion only from queued with stale activations refused, persistent demotion to queued with annex eviction, queue/active bounds swept along the quay, bounded promotion, no resurrection of retained far chunks, and stale-request cancellation), `tsc --noEmit`, the endurance walkthrough for all three endings (54,000 ticks each, 0 retries), `npm run stage` and `npm run verify-site`. Not run: browser suites, WebKit, Python tooling tests and any physical phone.
+
+**Known limits.** This is still a state machine, not asset streaming: the Three.js scene builds the full Lantern Row render tree at startup, `promote()` is synchronous, and there is no per-chunk geometry/texture eviction or memory accounting yet. Queue bounds hold for the seven-chunk pilot; retention means the resident set can exceed the queue bound once persistent chunks have been visited, which is intentional and bounded by the chunk registry.
+
+**Next.** Phase 2 district placement: extend Lantern Row west from the Dry Dock toward the Drowned Tier, or place the first adjacent district — both need an owner decision on how a Ward Nine district relates to the existing Ward Nine annex. In parallel, chunk-backed rendering of one Lantern Row section remains the rendering track.
+
+
+
 ## 23 December 2026 · Open-world expansion · Phase 1 world foundation
 
 **Done.** Fixed the pilot's missing coverage: the Dry Dock and Ward Nine annexes now have chunks (seven in total). Added `sim/places.ts`: a 1.5 × 1.5 km world-bounds contract, a seven-district registry (only Lantern Row is placed; the others are names without map positions), a place registry derived from the authored sites, and a grid spatial index. The running game does not read `places.ts` yet, and existing coordinates are unchanged.

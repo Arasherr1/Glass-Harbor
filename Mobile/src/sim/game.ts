@@ -52,8 +52,8 @@ export class Game{
     // it yet; snapshot() re-anchors position and clock each time.
     this.s.world=migrateState(this.s);this.checkpoint.world=migrateState(this.checkpoint)
     this.air=coverHeight(initial.x,initial.z)
-    const world=this.world.update(initial)
-    for(const id of world.queued)this.world.activate(id)
+    this.world.update(initial)
+    this.world.promote(initial)
   }
   get uploading(){return this.channel>=0||!!this.hacking}
   signal(foe=this.aim(true)){
@@ -408,8 +408,10 @@ export class Game{
     // Keep the save block anchored on the live position so snapshot and
     // restore round-trip the whole State exactly (see migrate.ts).
     if(s.world){s.world.x=s.x;s.world.z=s.z;s.world.clock=s.time}
-    const streaming=this.world.update(s)
-    for(const id of streaming.queued)this.world.activate(id)
+    // Streaming: refresh chunk states for the new position, then fill any
+    // free active slots from nearby queued chunks (bounded, see world.ts).
+    this.world.update(s)
+    this.world.promote(s)
     for(const k of ['immunity','hurt','hit','scan','gunWait','slide','lastHit','murmur','rewardTime','travelTime','weaponSwap'] as const)
       this[k]=Math.max(0,this[k]-dt)
     this.recoil=Math.max(0,this.recoil-dt*6)

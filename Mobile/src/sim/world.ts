@@ -40,6 +40,9 @@ export type WorldSnapshot={
   evicted:string[]
 }
 
+export const MAX_ACTIVE_CHUNKS=3
+export const MAX_QUEUED_CHUNKS=2
+
 const lanternBudget=(npcs:number,geometryBytes:number):ChunkBudget=>({
   geometryBytes,
   textureBytes:4*1024*1024,
@@ -132,19 +135,30 @@ export class WorldManager{
       persistent:[...chunk.persistent],state:'dormant'}))
   }
 
-  update(position:Point,maxActive=3):WorldSnapshot{
+  // Streaming states: the nearest `maxActive` chunks inside their radius are
+  // active; the next `maxQueued` are queued (resident, awaiting promotion);
+  // the rest are dormant. A chunk that carries persistent story content is
+  // never evicted to dormant once streamed in — it demotes to queued so
+  // named characters and story objects cannot pop out when the player
+  // walks away. Promotion is activate(): today that is synchronous (the
+  // procedural scene is already resident), which is the stand-in for async
+  // load completion when chunk-backed rendering lands.
+  update(position:Point,maxActive=MAX_ACTIVE_CHUNKS,maxQueued=MAX_QUEUED_CHUNKS):WorldSnapshot{
+    maxActive=Math.max(0,Math.floor(maxActive))
+    maxQueued=Math.max(0,Math.floor(maxQueued))
     this.evicted=[]
     const candidates=this.chunks.map(chunk=>({chunk,distance:chunkDistance(position,chunk)}))
       .filter(({chunk,distance})=>distance<=chunk.streamingRadius)
       .sort((a,b)=>a.distance-b.distance||b.chunk.priority-a.chunk.priority)
     const active=new Set(candidates.slice(0,maxActive).map(({chunk})=>chunk.id))
+    const queued=new Set(candidates.slice(maxActive,maxActive+maxQueued).map(({chunk})=>chunk.id))
     for(const chunk of this.chunks){
-      if(active.has(chunk.id)){
-        chunk.state='active'
-      }else if(chunk.state!== 'dormant'){
+      const retained=chunk.persistent.length>0&&chunk.state!=='dormant'
+      const next=active.has(chunk.id)?'active':queued.has(chunk.id)||retained?'queued':'dormant'
+      if(next==='dormant'&&chunk.state!=='dormant'){
         this.evicted.push(chunk.id)
-        chunk.state='dormant'
       }
+      chunk.state=next
     }
     return {
       active:this.chunks.filter(chunk=>chunk.state==='active').map(chunk=>chunk.id),
@@ -156,9 +170,30 @@ export class WorldManager{
 
   activate(id:string){
     const chunk=this.chunks.find(item=>item.id===id)
-    if(!chunk||chunk.state==='dormant')return false
+    if(!chunk||chunk.state!=='queued')return false
     chunk.state='active'
     return true
+  }
+
+  // Bounded promotion for the game loop: fill free active slots from queued
+  // chunks inside their streaming radius, nearest first. Retained persistent
+  // chunks far from the player stay queued — promotion never resurrects a
+  // chunk the player has walked away from, and activate() refuses anything
+  // that is no longer queued (stale-load protection).
+  promote(position:Point,maxActive=MAX_ACTIVE_CHUNKS){
+    maxActive=Math.max(0,Math.floor(maxActive))
+    let activeCount=0
+    for(const chunk of this.chunks)if(chunk.state==='active')activeCount++
+    if(activeCount>=maxActive)return
+    const pending=this.chunks
+      .filter(chunk=>chunk.state==='queued')
+      .map(chunk=>({chunk,distance:chunkDistance(position,chunk)}))
+      .filter(({chunk,distance})=>distance<=chunk.streamingRadius)
+      .sort((a,b)=>a.distance-b.distance||b.chunk.priority-a.chunk.priority)
+    for(const {chunk} of pending){
+      if(activeCount>=maxActive)break
+      if(this.activate(chunk.id))activeCount++
+    }
   }
 
   at(position:Point){
