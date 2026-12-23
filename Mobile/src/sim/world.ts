@@ -51,7 +51,6 @@ const lanternBudget=(npcs:number,geometryBytes:number):ChunkBudget=>({
   audio:8
 })
 
-// The side annexes reach past the main quay; take their extents from the layout.
 const annexChunk=(id:string,index:0|1,priority:number):WorldChunk=>{
   const area=annexes[index]
   return {
@@ -109,21 +108,45 @@ export const lanternRowChunks:WorldChunk[]=[
   annexChunk('lantern-ward',1,70)
 ]
 
+const knownDistricts:DistrictId[]=[
+  'lantern-row','meridian-quarter','drowned-tier','ashen-docks','glass-heights','ward-nine','undercurrent'
+]
+const knownLayers:WorldLayer[]=['ground','elevated','underground']
+const knownStates:ChunkState[]=['dormant','queued','active']
+const nonNegativeInteger=(value:unknown):value is number=>
+  typeof value==='number'&&Number.isSafeInteger(value)&&value>=0
+const validBounds=(bounds:unknown):bounds is WorldBounds=>{
+  if(!bounds||typeof bounds!=='object')return false
+  const b=bounds as WorldBounds
+  return [b.west,b.east,b.south,b.north].every(Number.isFinite)&&
+    b.west<b.east&&b.south<b.north
+}
+
 export function chunkDistance(position:Point,chunk:WorldChunk){
-  const x=position.x
-  const z=position.z
-  const dx=x<chunk.bounds.west?chunk.bounds.west-x:x>chunk.bounds.east?x-chunk.bounds.east:0
-  const dz=z<chunk.bounds.south?chunk.bounds.south-z:z>chunk.bounds.north?z-chunk.bounds.north:0
+  const dx=position.x<chunk.bounds.west?chunk.bounds.west-position.x:
+    position.x>chunk.bounds.east?position.x-chunk.bounds.east:0
+  const dz=position.z<chunk.bounds.south?chunk.bounds.south-position.z:
+    position.z>chunk.bounds.north?position.z-chunk.bounds.north:0
   return Math.hypot(dx,dz)
 }
 
-export function validateChunk(chunk:WorldChunk){
-  if(!chunk.id||!chunk.navGrid||!chunk.collisionSet)return false
-  if(chunk.bounds.west>=chunk.bounds.east||chunk.bounds.south>=chunk.bounds.north)return false
-  if(chunk.streamingRadius<=0||chunk.priority<0)return false
-  if(chunk.memory.geometryBytes<0||chunk.memory.textureBytes<0||chunk.memory.npcs<0||
-    chunk.memory.enemies<0||chunk.memory.audio<0)return false
-  return true
+/** Validate external or authored chunk metadata before it enters the registry. */
+export function validateChunk(value:unknown):value is WorldChunk{
+  if(!value||typeof value!=='object')return false
+  const chunk=value as WorldChunk
+  if(typeof chunk.id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(chunk.id))return false
+  if(!knownDistricts.includes(chunk.district)||!knownLayers.includes(chunk.layer)||
+    !knownStates.includes(chunk.state))return false
+  if(!validBounds(chunk.bounds)||!Number.isFinite(chunk.priority)||chunk.priority<0)return false
+  if(!Number.isFinite(chunk.streamingRadius)||chunk.streamingRadius<=0)return false
+  if(!chunk.navGrid||typeof chunk.navGrid!=='string'||!chunk.collisionSet||typeof chunk.collisionSet!=='string')return false
+  if(!Array.isArray(chunk.persistent)||chunk.persistent.length>128||
+    !chunk.persistent.every(id=>typeof id==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id))||
+    new Set(chunk.persistent).size!==chunk.persistent.length)return false
+  const memory=chunk.memory
+  if(!memory||typeof memory!=='object')return false
+  return nonNegativeInteger(memory.geometryBytes)&&nonNegativeInteger(memory.textureBytes)&&
+    nonNegativeInteger(memory.npcs)&&nonNegativeInteger(memory.enemies)&&nonNegativeInteger(memory.audio)
 }
 
 export class WorldManager{
@@ -131,18 +154,16 @@ export class WorldManager{
   private evicted:string[]=[]
 
   constructor(chunks:WorldChunk[]=lanternRowChunks){
+    const ids=new Set<string>()
+    for(const chunk of chunks){
+      if(!validateChunk(chunk))throw new TypeError('Invalid world chunk metadata')
+      if(ids.has(chunk.id))throw new TypeError('Duplicate world chunk id: '+chunk.id)
+      ids.add(chunk.id)
+    }
     this.chunks=chunks.map(chunk=>({...chunk,bounds:{...chunk.bounds},memory:{...chunk.memory},
       persistent:[...chunk.persistent],state:'dormant'}))
   }
 
-  // Streaming states: the nearest `maxActive` chunks inside their radius are
-  // active; the next `maxQueued` are queued (resident, awaiting promotion);
-  // the rest are dormant. A chunk that carries persistent story content is
-  // never evicted to dormant once streamed in — it demotes to queued so
-  // named characters and story objects cannot pop out when the player
-  // walks away. Promotion is activate(): today that is synchronous (the
-  // procedural scene is already resident), which is the stand-in for async
-  // load completion when chunk-backed rendering lands.
   update(position:Point,maxActive=MAX_ACTIVE_CHUNKS,maxQueued=MAX_QUEUED_CHUNKS):WorldSnapshot{
     maxActive=Math.max(0,Math.floor(maxActive))
     maxQueued=Math.max(0,Math.floor(maxQueued))
@@ -155,9 +176,7 @@ export class WorldManager{
     for(const chunk of this.chunks){
       const retained=chunk.persistent.length>0&&chunk.state!=='dormant'
       const next=active.has(chunk.id)?'active':queued.has(chunk.id)||retained?'queued':'dormant'
-      if(next==='dormant'&&chunk.state!=='dormant'){
-        this.evicted.push(chunk.id)
-      }
+      if(next==='dormant'&&chunk.state!=='dormant')this.evicted.push(chunk.id)
       chunk.state=next
     }
     return {
@@ -175,11 +194,6 @@ export class WorldManager{
     return true
   }
 
-  // Bounded promotion for the game loop: fill free active slots from queued
-  // chunks inside their streaming radius, nearest first. Retained persistent
-  // chunks far from the player stay queued — promotion never resurrects a
-  // chunk the player has walked away from, and activate() refuses anything
-  // that is no longer queued (stale-load protection).
   promote(position:Point,maxActive=MAX_ACTIVE_CHUNKS){
     maxActive=Math.max(0,Math.floor(maxActive))
     let activeCount=0
