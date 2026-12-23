@@ -20,9 +20,6 @@ function withRandom<T>(stream:()=>number,build:()=>T):T{
   rnd=stream
   try{return build()}finally{rnd=previous}
 }
-function withSeed<T>(seed:number,build:()=>T):T{
-  return withRandom(random(seed),build)
-}
 // Each staged step borrows the seeded stream only while it advances. Other
 // rendering work can keep using the normal random stream between frames.
 function* seededSteps<T>(seed:number,create:()=>Generator<void,T,void>):Generator<void,T,void>{
@@ -897,9 +894,6 @@ function* dockSteps(s:Section):Generator<void,void,void>{
     b.wire([-6.46,9.21,138+j*5],[6.46,8.46,138+j*9],1.5,.021,black)
     yield
   }
-}
-function dock(s:Section){
-  drain(dockSteps(s))
 }
 
 
