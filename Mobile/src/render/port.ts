@@ -10,8 +10,16 @@ import {brothStand,canopy,triage,wardWindows} from './fittings.ts'
 
 const side=Math.PI/2,redPaint='#ae3832',rust='#89422d',dark='#0b1520'
 const beams='#53616e', slate='#203143'
-const rnd=random(16)
+let rnd=random(16)
 const pick=<T>(list:T[])=>list[Math.floor(rnd()*list.length)]
+
+// Run deferred procedural work with an isolated deterministic stream. The
+// previous stream is restored even if a builder throws or yields control.
+function withSeed<T>(seed:number,build:()=>T):T{
+  const previous=rnd
+  rnd=random(seed)
+  try{return build()}finally{rnd=previous}
+}
 
 // A pool for every signal and one for the caches. Each type submits one
 // instanced solid and one light batch, independent of the number left.
@@ -74,7 +82,7 @@ class Section {
   windows=new Batch()
   constructor(){this.hull.trimThreshold=.16}
 }
-export type SectionMesh={group:T.Group; chunkId:string; start:number; end:number; bounds:T.Box3}
+export type SectionMesh={group?:T.Group; build?:()=>T.Group; chunkId:string; start:number; end:number; bounds:T.Box3}
 export class Port{
   sections:SectionMesh[]=[]
   gates:T.Group[]=[]
@@ -122,19 +130,27 @@ export class Port{
     if(s.windows.p.length)result.add(s.windows.mesh(this.glass))
     return result
   }
-  // Only active district groups are attached to the scene. Disposing geometry
-  // releases renderer-owned GPU buffers; CPU geometry and shared materials stay
-  // reusable so a revisited chunk can mount again without rebuilding the city.
+  // Only active district groups are attached to the scene. The Dock Span is
+  // also CPU-lazy: its authored geometry is built on first activation, then
+  // dropped on eviction so the factory can recreate it on a later visit.
   syncChunks(scene:T.Scene,active:ReadonlySet<string>){
     for(const section of this.sections){
       const wanted=section.chunkId==='global'||active.has(section.chunkId)
       if(wanted){
-        if(section.group.parent!==scene)scene.add(section.group)
-      }else if(section.group.parent===scene){
-        scene.remove(section.group)
+        if(!section.group&&section.build){
+          section.group=section.build()
+          section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
+        }
+        if(section.group&&section.group.parent!==scene)scene.add(section.group)
+      }else if(section.group){
+        if(section.group.parent===scene)scene.remove(section.group)
         section.group.traverse(object=>{
           if(object instanceof T.Mesh||object instanceof T.Points)object.geometry.dispose()
         })
+        // A lazy factory owns no generated geometry. Dropping the only
+        // production reference lets both the Group and CPU typed arrays be
+        // reclaimed; the deterministic factory remains for a future visit.
+        if(section.build)section.group=undefined
       }
     }
   }
@@ -160,6 +176,23 @@ export class Port{
       [124,156,'lantern-dock']
     ] as const
     for(const [from,to,chunkId] of ranges){
+      if(chunkId==='lantern-dock'){
+        // The freight span is deliberately built on demand. Its seeded factory
+        // makes the same geometry every time it is visited without consuming
+        // the random stream used by the rest of the authored city.
+        const bounds=new T.Box3(new T.Vector3(-20,-2,-160),new T.Vector3(20,20,-120))
+        this.sections.push({
+          chunkId,start:from,end:to,bounds,
+          build:()=>withSeed(124156,()=>{
+            const s=new Section()
+            quay(s,from,to)
+            for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7)prop(s,o)
+            dock(s)
+            return this.group(s)
+          })
+        })
+        continue
+      }
       const s=new Section()
       quay(s,from,to)
       for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7)prop(s,o)
@@ -168,7 +201,6 @@ export class Port{
       if(from===36)market(s)
       if(from===64)clinic(s)
       if(from===96)garden(s)
-      if(from===124)dock(s)
       add(s,from,to,chunkId)
     }
     for(const [index,a] of annexes.entries()){
