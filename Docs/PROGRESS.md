@@ -1,12 +1,4 @@
-# Progress
 
-## 23 December 2026 · Smarter AI and free talk
-
-**Done.** Squad cover, flanking, spread searches and body discovery. Residents flee and duck from gunfire. Optional character chat through Workers AI, approved by the owner as the one exception to the no-backend rule.
-
-**Not verified.** `Mobile/site` has not been rebuilt. Type checking, the three.js tests, the in-game view, a real Workers AI reply and both phones are still unchecked.
-
-**Next.** `npm ci && npm test && npm run stage` in Mobile/, deploy, run `tests/verify_release.py` against the live Worker, then try the chat and a two-guard fight on a phone.
 
 ## 20 December 2026 · Mobile production upgrade
 
