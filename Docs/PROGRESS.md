@@ -406,10 +406,21 @@ Use native editor scripting for the first connection. Leave the engine associati
 
 **Implemented.** Garden Span is no longer constructed during Port startup. It begins only when `lantern-garden` is active. Its builder yields after deterministic construction groups; the completed section mounts only after the generator finishes. The same per-frame budget is shared fairly with Dock Span, so an adjacent active section cannot monopolize all available build steps. Leaving Garden during construction releases its unfinished generator; evicting a completed section disposes its owned GPU geometry and releases the generated Group reference.
 
-**Validation.** GitHub Actions is pending for this branch. The preceding Dock Span release run completed successfully, including 137 Node tests, TypeScript/build, endurance, Chromium and WebKit browser suites, offline recovery and installed-v1 upgrade checks. No result is claimed yet for the Garden Span changes.
+**Validation.** Full manual GitHub Actions release run `51463199093` completed successfully on staged commit `99e71f52b41f026bab7c41d73ff3b07c0df08093`. It passed 138 Node tests, TypeScript/build and checked-in site reproduction, all three campaign endings, publication-boundary checks, Chromium and WebKit mobile/browser suites, interruption and storage recovery, offline reloads, and installed-v1 upgrade/offline resume.
 
 **Performance limits.** Four steps per rendered frame is an operation-count bound, not a millisecond deadline. Some individual steps include a group of authored operations (for example one planter and its plants). No physical-device frame-time, heap or garbage-collection measurement is available.
 
 **Known limitations.** Garden and Dock are the only CPU-staged chunks. Remaining Lantern Row sections still construct synchronously at startup. There is no worker, remote district bundle, complete CPU-memory budget or additional playable district yet.
 
-**Next.** Run the full mobile release suite and review any browser or lifecycle regressions before staging another chunk. Do not expand to Drowned Tier until this two-chunk neighboring lifecycle is stable.
+**Next.** Refine the Garden builder's individual work units before converting another adjacent chunk. Keep device frame-time and heap profiling as an explicit validation gap.
+
+
+## 24 December 2026 · Open-world Phase 3.1 · granular Garden build work units
+
+**Objective.** Reduce the largest synchronous bursts inside Garden's staged generator without changing its authored geometry, seed stream, offline assets or world/chunk identity.
+
+**Implementation.** Split the Garden quay rails and spans, crate props, plant clusters, canopy clusters, lamps, banners and wires into smaller deterministic generator yields. Garden's yield work is capped at four Batch geometry writes, while the existing four-step scheduler and round-robin sharing between Garden and Dock remain unchanged. The synchronous helpers used by older sections drain the same generators, preserving their output order.
+
+**Validation.** Added a renderer test that instruments Batch writes and rejects any Garden yield above four writes, while the existing geometry test continues to compare deterministic position arrays against the synchronous audit build. Full CI is pending for this follow-up. No physical-device frame-time or heap result is claimed.
+
+**Limits.** The four-write yield cap is still an operation-count limit, not a millisecond deadline. Final Group/BufferGeometry packaging remains a synchronous completion step. Dock's existing build steps and other startup-built sections are not re-budgeted by this change.

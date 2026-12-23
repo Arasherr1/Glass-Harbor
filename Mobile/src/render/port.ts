@@ -3,10 +3,11 @@ import * as T from 'three'
 import {base, blocks, floor, width, sites, echoes, caches, annexes, aisle} from '../sim/layout.ts'
 import type {Block, SiteKey, Annex, Ending} from '../sim/layout.ts'
 import { Batch, metal, iron, black, brass, linen, gold, ice, pink, white, red, mint, random, canvas, texture } from './kit.ts'
+import type {V} from './kit.ts'
 import {neonAtlas,emblemAtlas,highRise,sign,emblem} from './graphics.ts'
 import {label} from './labels.ts'
 import type {Visibility} from './visibility.ts'
-import {brothStand,canopy,triage,wardWindows} from './fittings.ts'
+import {brothStand,canopy,canopySteps,triage,wardWindows} from './fittings.ts'
 
 const side=Math.PI/2,redPaint='#ae3832',rust='#89422d',dark='#0b1520'
 const beams='#53616e', slate='#203143'
@@ -34,6 +35,29 @@ function drain<T>(steps:Generator<void,T,void>):T{
   let step=steps.next()
   while(!step.done)step=steps.next()
   return step.value
+}
+// Garden's wire helper yields between small batches of geometry writes.
+// A lit segment contains one span and up to three lantern primitives.
+function* wireSteps(b:Batch,from:V,to:V,sag:number,r:number,col:string,lanterns=0):Generator<void,void,void>{
+  const count=lanterns||10
+  let prev=from,grouped=0
+  for(let i=1;i<=count;i++){
+    const t=i/count
+    const p:V=[from[0]*(1-t)+to[0]*t,from[1]*(1-t)+to[1]*t-4*sag*t*(1-t),from[2]*(1-t)+to[2]*t]
+    b.span(prev,p,r,col,true)
+    if(lanterns&&i<count){
+      b.box(p[0],p[1]-.052,p[2],.055,.11,.055,black)
+      b.ball(p[0],p[1]-.15,p[2],.107,.14,.107,white)
+      b.glow(p[0],p[1]-.145,p[2],1.1,'#ff852e',.69)
+    }
+    prev=p
+    if(lanterns){
+      yield
+    }else if(++grouped===4||i===count){
+      grouped=0
+      yield
+    }
+  }
 }
 
 // A pool for every signal and one for the caches. Each type submits one
@@ -246,10 +270,10 @@ export class Port{
         const create=()=>seededSteps(seed,()=>{
           const s=new Section()
           return (function*(){
-            yield* quaySteps(s,from,to)
+            yield* quaySteps(s,from,to,!dockChunk)
             for(const o of blocks)if(o.z>=from&&o.z<to&&Math.abs(o.x)<7){
-              prop(s,o)
-              yield
+              if(!dockChunk&&o.kind==='crate')yield* crateSteps(s,o)
+              else{prop(s,o);yield}
             }
             if(dockChunk)yield* dockSteps(s)
             else yield* gardenSteps(s)
@@ -399,12 +423,16 @@ function crane(b:Batch,x:number,z:number,h:number){
   b.glow(x+dir*8,h+7.82,z,1.4,'#ff2234')
 }
 
-function rail(b:Batch,x:number,y:number,z:number){
+function* railSteps(b:Batch,x:number,y:number,z:number):Generator<void,void,void>{
   b.box(x,y+.45,z,.11,1.02,.11,beams)
   b.box(x,y+.15,z,.19,.3,.17,iron)
   b.box(x,y+.76,z,.127,.095,.117,brass)
+  yield
 }
-function* quaySteps(s:Section,start:number,end:number):Generator<void,void,void>{
+function rail(b:Batch,x:number,y:number,z:number){
+  drain(railSteps(b,x,y,z))
+}
+function* quaySteps(s:Section,start:number,end:number,granular=false):Generator<void,void,void>{
   const b=s.hull
   for(const dir of [-1,1]){
     const edge=(z:number)=>dir*(width(z)+.02)
@@ -416,47 +444,72 @@ function* quaySteps(s:Section,start:number,end:number):Generator<void,void,void>
         next=join.entry-aisle
       }
       const y=floor(edge(z),z),y1=floor(edge(next),next)
-      rail(b,edge(z),y,z)
+      if(granular)yield* railSteps(b,edge(z),y,z)
+      else rail(b,edge(z),y,z)
       for(const h of [.08,.53,.91]){
         b.span([edge(z),y+h,z],[edge(next),y1+h,next],h===.08?.1:.044,h===.91?beams:iron,true)
+        if(granular)yield
       }
       if(z%2===0){
         b.box(edge(z),y+.99,z,.17,.078,.17,z>=75&&z<=96?mint:gold)
+        if(granular)yield
         b.glow(edge(z),y+1.03,z,.78,z>=75&&z<=96?'#12ffa2':'#ff8430',.85)
+        if(granular)yield
       }
-      if(z%3===0)b.box(edge(z),y-1.9,z,.38,3.8,.38,iron)
+      if(z%3===0){
+        b.box(edge(z),y-1.9,z,.38,3.8,.38,iron)
+        if(granular)yield
+      }
       z=next
-      yield
+      if(!granular)yield
     }
     if(start===-4){
       b.box(0,.83,-3.82,13.46,.13,.12,brass)
+      if(granular)yield
       b.box(0,.32,-3.82,13.5,.63,.18,iron)
-      for(let i=-6;i<=6;i+=2)rail(b,i,0,-3.82)
-      yield
+      if(granular)yield
+      for(let i=-6;i<=6;i+=2){
+        if(granular)yield* railSteps(b,i,0,-3.82)
+        else rail(b,i,0,-3.82)
+      }
+      if(!granular)yield
     }
     for(let z=start+2;z<end;z+=8){
       if(start===96||start===64)continue
       if(dir>0&&z<74 || (z>=36&&z<=61))continue
       const x=edge(z)-dir*.12
       const y=base(z)
-      b.post(x,y+1.62,z,.081,3.24,iron)
-      b.post(x,y+.41,z,.15,.82,beams)
-      b.post(x,y+3.18,z,.13,.19,brass)
-      b.span([x,y+3.12,z],[x-dir*.57,y+3.12,z],.055,iron,true)
-      lamp(b,x-dir*.57,y+2.85,z)
-      yield
+      if(granular){
+        b.post(x,y+1.62,z,.081,3.24,iron);yield
+        b.post(x,y+.41,z,.15,.82,beams);yield
+        b.post(x,y+3.18,z,.13,.19,brass);yield
+        b.span([x,y+3.12,z],[x-dir*.57,y+3.12,z],.055,iron,true);yield
+        yield* lampSteps(b,x-dir*.57,y+2.85,z)
+      }else{
+        b.post(x,y+1.62,z,.081,3.24,iron)
+        b.post(x,y+.41,z,.15,.82,beams)
+        b.post(x,y+3.18,z,.13,.19,brass)
+        b.span([x,y+3.12,z],[x-dir*.57,y+3.12,z],.055,iron,true)
+        lamp(b,x-dir*.57,y+2.85,z)
+        yield
+      }
     }
   }
 }
 function quay(s:Section,start:number,end:number){
   drain(quaySteps(s,start,end))
 }
-function lamp(b:Batch,x:number,y:number,z:number,c=gold){
+function* lampSteps(b:Batch,x:number,y:number,z:number,c=gold):Generator<void,void,void>{
   b.post(x,y+.13,z,.17,.075,black,true)
   b.post(x,y,z,.119,.26,c)
   b.post(x,y-.136,z,.135,.055,iron)
   b.glow(x,y,z,1.69,c===gold?'#ff7632':'#ff2874',.88)
+  yield
   b.glow(x,y,z-.118,.53,c===gold?'#ffbe4c':'#ff3286',.67)
+  yield
+}
+function lamp(b:Batch,x:number,y:number,z:number,c=gold){
+  drain(lampSteps(b,x,y,z,c))
 }
 function bridge(b:Batch,z:number,y:number){
   b.box(0,y,z,22,.45,2.8,black)
@@ -480,14 +533,20 @@ function bridge(b:Batch,z:number,y:number){
 }
 
 
-function banner(b:Batch,x:number,y:number,z:number,w:number,h:number,color:string){
+function* bannerSteps(b:Batch,x:number,y:number,z:number,w:number,h:number,color:string):Generator<void,void,void>{
   b.box(x,y,z,w,h,.031,color)
+  yield
   for(let i=0;i<2;i++){
     const j=y-h*.18-i*.135
     b.span([x-w*.46,j,z-.03],[x,j+.145,z-.03],.034,linen,true)
     b.span([x+w*.46,j,z-.03],[x,j+.145,z-.03],.034,linen,true)
+    yield
   }
   b.box(x,y+h/2,z,w+.28,.084,.087,black)
+  yield
+}
+function banner(b:Batch,x:number,y:number,z:number,w:number,h:number,color:string){
+  drain(bannerSteps(b,x,y,z,w,h,color))
 }
 function lantern(s:Section){
   const b=s.hull
@@ -648,6 +707,34 @@ function barricade(s:Section,x:number,z:number,w:number,y:number,water=false){
 }
 
 
+function* crateSteps(s:Section,o:Block):Generator<void,void,void>{
+  const {x,z,w,h,d,kind}=o
+  const b=s.hull,y=floor(x,z),mid=y+h/2,face=z-d/2
+  const c=pick([rust,beams,'#354859','#516362',metal])
+  b.box(x,mid,z,w-.07,h-.08,d-.07,c);yield
+  for(const j of [-1,1]){
+    b.box(x,mid+j*(h/2-.083),z,w,.16,d,iron);yield
+    b.box(x+j*(w/2-.08),mid,z,.128,h-.08,d,metal);yield
+    b.box(x,mid+j*(h/2-.18),z,w-.32,.04,d-.04,black);yield
+    b.box(x+j*(w*.25),mid,z,.056,h+.012,d+.012,black);yield
+    b.box(x,mid+.03,z+j*(d/2-.012),w*.36,h*.31,.052,black);yield
+    const cargo=kind==='planter'?'seed':z>=74&&z<96||x< -13&&z>48?'cold':'freight'
+    const idWidth=Math.min(w*.35,h*.58)
+    label(s.letters,cargo,x,mid+.03,z+j*(d/2+.02),idWidth,idWidth*.5,j>0?Math.PI:0);yield
+    b.box(x+j*w*.25,mid+h*.37,face-.014,.116,.072,.027,brass);yield
+    b.box(x+j*w*.25,mid-h*.36,face-.014,.116,.046,.027,metal);yield
+    if(w>1.5){
+      b.box(x+j*(w/2-.08),mid,face-.014,.083,h*.34,.037,cargo==='cold'?mint:brass);yield
+      b.box(x+j*(w/2-.08),mid+h*.264,face-.014,.081,h*.048,.037,black);yield
+    }
+  }
+  b.box(x-w*.27,mid+h*.27,face,.18,.043,.017,gold);yield
+  if(kind==='crate'&&d>=1.2)for(const j of [-1,1]){
+    const width=Math.min(h*.83,d*.67)
+    b.box(x+j*(w/2-.004),mid,z,.041,width*.5,width,iron);yield
+    label(s.letters,z>70&&z<95?'cold':'freight',x+j*(w/2+.02),mid,z,width*.9,width*.44,j*side);yield
+  }
+}
 function prop(s:Section,o:Block){
   const {x,z,w,h,d,kind}=o
   const b=s.hull, y=floor(x,z),mid=y+h/2
@@ -785,11 +872,15 @@ function sealed(b:Batch,x:number,y:number,z:number){
   b.box(x,y,z-.385,.18,.086,.046,ice)
   b.glow(x,y+.17,z-.28,2.35,'#ff5c16',.5)
 }
-function plants(b:Batch,x:number,y:number,z:number,w:number,d:number){
+function* plantsSteps(b:Batch,x:number,y:number,z:number,w:number,d:number):Generator<void,void,void>{
   for(let i=0;i<20;i++){
     const h=.21+rnd()*.59
     b.ball(x+w*(rnd()-.5),y+h*.3,z+d*(rnd()-.5),.36+rnd()*.54,h,.49,pick(['#217a60','#29746b','#426b52','#599543','#284838']))
+    if(i%4===3)yield
   }
+}
+function plants(b:Batch,x:number,y:number,z:number,w:number,d:number){
+  drain(plantsSteps(b,x,y,z,w,d))
 }
 function market(s:Section){
   const b=s.hull
@@ -857,27 +948,25 @@ function* gardenSteps(s:Section):Generator<void,void,void>{
     const y=base(z)
     for(const j of [-1,1]){
       const x=j*width(z)
-      b.box(x,y+2.38,z,.19,4.8,.23,beams)
-      b.box(x,y+1.03,z,.26,1.86,.28,iron)
-      b.box(x,y+.93,z,.33,.15,.33,gold)
-      b.span([x,y+2.96,z],[j*2.05,y+4.62,z],.093,metal,true)
-      b.span([x,y-1.27,z],[j*1.32,y-.14,z],.18,metal,true)
-      lamp(b,j*(width(z)-.2),y+2.54,z)
-      banner(b,j*(width(z)+.46),y+3.58,z,.76,1.93,redPaint)
+      b.box(x,y+2.38,z,.19,4.8,.23,beams);yield
+      b.box(x,y+1.03,z,.26,1.86,.28,iron);yield
+      b.box(x,y+.93,z,.33,.15,.33,gold);yield
+      b.span([x,y+2.96,z],[j*2.05,y+4.62,z],.093,metal,true);yield
+      b.span([x,y-1.27,z],[j*1.32,y-.14,z],.18,metal,true);yield
+      yield* lampSteps(b,j*(width(z)-.2),y+2.54,z)
+      yield* bannerSteps(b,j*(width(z)+.46),z,.76,1.93,redPaint)
       if(z>99&&z<123&&!(j>0&&Math.abs(z-111.5)<5)){
-        b.box(x+j*.55,y+.25,z,1.08,.47,4.52,metal)
-        plants(b,x+j*.53,y+.56,z,1.12,4.51)
+        b.box(x+j*.55,y+.25,z,1.08,.47,4.52,metal);yield
+        yield* plantsSteps(b,x+j*.53,y+.56,z,1.12,4.51)
         if(j<0||z===104||z===122){
-          canopy(b,x+j*.84,y+.49,z+.91,2.63+(z%5)*.23,z%4===0)
-          b.glow(x+j*.59,y+1.23,z+.91,2.5,'#67ffad',.29)
+          yield* canopySteps(b,x+j*.84,y+.49,z+.91,2.63+(z%5)*.23,z%4===0)
+          b.glow(x+j*.59,y+1.23,z+.91,2.5,'#67ffad',.29);yield
         }
       }
-      if(z>98)b.wire([j*width(z-6),base(z-6)+4.73,z-6],[x,y+4.68,z],.56,.025,iron)
-      yield
+      if(z>98)yield* wireSteps(b,[j*width(z-6),base(z-6)+4.73,z-6],[x,y+4.68,z],.56,.025,iron)
     }
-    b.box(0,y+4.66,z,width(z)*2+.4,.13,.26,beams)
-    b.wire([-width(z),y+4.52,z],[width(z),y+4.52,z],.82,.016,iron,12)
-    yield
+    b.box(0,y+4.66,z,width(z)*2+.4,.13,.26,beams);yield
+    yield* wireSteps(b,[-width(z),y+4.52,z],[width(z),y+4.52,z],.82,.016,iron,12)
   }
 }
 function* dockSteps(s:Section):Generator<void,void,void>{

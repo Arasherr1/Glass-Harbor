@@ -87,18 +87,25 @@ export function brothStand(b:Batch,ink:Batch){
 }
 
 // Separate random sequence keeps city sequencing independent of the canopy.
-export function canopy(b:Batch,x:number,y:number,z:number,h:number,blossom:boolean){
+export function* canopySteps(b:Batch,x:number,y:number,z:number,h:number,blossom:boolean):Generator<void,void,void>{
   const rnd=random(Math.round(z*1000+x*143))
   const wood='#583637',lean=.14*Math.sign(x)
   const trunk=x+lean
   b.span([x,y,z],[trunk,y+h*.71,z+.1],.086,wood)
+  yield
   for(let arm=0;arm<3;arm++){
     const angle=arm*2.09+z,dx=Math.cos(angle),dz=Math.sin(angle)
     const xx=trunk+dx*.54,zz=z+dz*.68,yy=y+h*(.84+rnd()*.24)
     b.span([trunk,y+h*.57,z+.07],[xx,yy,zz],.049,wood,true)
+    yield
     for(let i=0;i<4;i++){
       const ball=blossom?['#642448','#ad305d','#cc4573','#ed828a']:['#164453','#117568','#228955','#7baa49']
       b.ball(xx+(rnd()-.5)*1.23,yy+i*.136,zz+(rnd()-.5)*.92,1.15+rnd()*.53,.58+rnd()*.53,1.21+rnd()*.55,ball[i])
+      if(i%2===1)yield
     }
   }
+}
+export function canopy(b:Batch,x:number,y:number,z:number,h:number,blossom:boolean){
+  const steps=canopySteps(b,x,y,z,h,blossom)
+  while(!steps.next().done){}
 }
