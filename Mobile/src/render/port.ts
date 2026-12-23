@@ -164,15 +164,17 @@ export class Port{
     for(const section of this.sections){
       const wanted=section.chunkId==='global'||active.has(section.chunkId)
       if(wanted){
-        if(!section.group&&section.buildSteps&&budget>0){
-          section.pending??=section.buildSteps()
-          while(!section.group&&section.pending&&budget>0){
-            const step=section.pending.next()
-            budget--
-            if(step.done){
-              section.group=step.value
-              section.pending=undefined
-              section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
+        if(!section.group&&section.buildSteps){
+          if(budget>0){
+            section.pending??=section.buildSteps()
+            while(!section.group&&section.pending&&budget>0){
+              const step=section.pending.next()
+              budget--
+              if(step.done){
+                section.group=step.value
+                section.pending=undefined
+                section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
+              }
             }
           }
         }else if(!section.group&&section.build){
