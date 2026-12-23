@@ -1,5 +1,6 @@
 import {
-  WORLD_ID, isPlayableDistrict, parseWorldSessionRequest, sameOrigin
+  WORLD_ID, MAX_WORLD_SESSION_BODY, isPlayableDistrict,
+  parseWorldSessionRequest, sameOrigin
 } from './world-protocol.mjs';
 
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
@@ -9,6 +10,35 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), {
   }
 });
 
+async function readBoundedText(request, limit) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const joined = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(joined); }
+  catch { return null; }
+}
+
 export async function routeWorldRequest(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/world/')) return null;
@@ -17,16 +47,18 @@ export async function routeWorldRequest(request, env) {
 
   if (url.pathname === '/api/world/session') {
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
+    if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
+      return json({ error: 'content_type' }, 415);
+    }
+    if (!env.WORLD_SESSION_LIMIT) return json({ error: 'rate_limit_unavailable' }, 503);
     const buffered = request.clone();
-    let raw;
-    try { raw = await request.text(); } catch { return json({ error: 'request' }, 400); }
+    const raw = await readBoundedText(request, MAX_WORLD_SESSION_BODY);
+    if (raw === null) return json({ error: 'size_or_encoding' }, 413);
     const parsed = parseWorldSessionRequest(raw);
     if (!parsed) return json({ error: 'request' }, 400);
-    if (env.WORLD_SESSION_LIMIT) {
-      const key = request.headers.get('CF-Connecting-IP') ?? 'anonymous';
-      const result = await env.WORLD_SESSION_LIMIT.limit({ key });
-      if (!result.success) return json({ error: 'rate_limited' }, 429);
-    }
+    const key = request.headers.get('CF-Connecting-IP') ?? 'anonymous';
+    const result = await env.WORLD_SESSION_LIMIT.limit({ key });
+    if (!result.success) return json({ error: 'rate_limited' }, 429);
     const id = env.CITIZEN_DISTRICTS.idFromName(WORLD_ID + ':' + parsed.districtId);
     return env.CITIZEN_DISTRICTS.get(id).fetch(buffered);
   }
