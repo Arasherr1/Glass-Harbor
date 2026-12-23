@@ -161,24 +161,17 @@ export class Port{
   // render frame. Incomplete groups stay detached and can be abandoned safely.
   syncChunks(scene:T.Scene,active:ReadonlySet<string>,stepsPerFrame=4){
     let budget=Math.max(0,Math.floor(stepsPerFrame))
+    const staged:SectionMesh[]=[]
     for(const section of this.sections){
       const wanted=section.chunkId==='global'||active.has(section.chunkId)
       if(wanted){
         if(!section.group&&section.buildSteps){
+          // Do not allocate a builder when this frame has no construction budget.
           if(budget>0){
             section.pending??=section.buildSteps()
-            while(!section.group&&section.pending&&budget>0){
-              const step=section.pending.next()
-              budget--
-              if(step.done){
-                section.group=step.value
-                section.pending=undefined
-                section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
-              }
-            }
+            if(section.pending)staged.push(section)
           }
         }else if(!section.group&&section.build){
-          // Backwards-compatible synchronous path for sections without staged builders.
           section.group=section.build()
           section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
         }
@@ -196,6 +189,27 @@ export class Port{
           if(section.buildSteps)section.group=undefined
         }
       }
+    }
+
+    // Share the frame budget round-robin so a second nearby chunk cannot be
+    // starved behind the first section in registry order.
+    while(budget>0&&staged.length){
+      let progressed=false
+      for(const section of staged){
+        if(budget<=0)break
+        const pending=section.pending
+        if(!pending)continue
+        const step=pending.next()
+        budget--
+        progressed=true
+        if(step.done){
+          section.group=step.value
+          section.pending=undefined
+          section.bounds=new T.Box3().setFromObject(section.group).expandByScalar(3)
+          if(section.group.parent!==scene)scene.add(section.group)
+        }
+      }
+      if(!progressed)break
     }
   }
   constructor(scene:T.Scene,halo:T.ShaderMaterial,noise:T.Texture,haze:T.Color){
@@ -220,12 +234,16 @@ export class Port{
       [124,156,'lantern-dock']
     ] as const
     for(const [from,to,chunkId] of ranges){
-      if(chunkId==='lantern-dock'){
-        // Build the freight span incrementally. The same deterministic step
-        // stream powers both the runtime builder and the synchronous budget audit.
-        const bounds=new T.Box3(new T.Vector3(-20,-2,-160),new T.Vector3(20,20,-120))
+      if(chunkId==='lantern-dock'||chunkId==='lantern-garden'){
+        // Keep the two adjacent waterfront sections CPU-lazy. Each has its
+        // own random stream, so frame interleaving cannot change authored art.
+        const dockChunk=chunkId==='lantern-dock'
+        const seed=dockChunk?124156:124097
+        const bounds=dockChunk
+          ?new T.Box3(new T.Vector3(-20,-2,-160),new T.Vector3(20,20,-120))
+          :new T.Box3(new T.Vector3(-24,-3,-128),new T.Vector3(48,20,-94))
         const makeGroup=(s:Section)=>this.group(s)
-        const create=()=>seededSteps(124156,()=>{
+        const create=()=>seededSteps(seed,()=>{
           const s=new Section()
           return (function*(){
             yield* quaySteps(s,from,to)
@@ -233,7 +251,8 @@ export class Port{
               prop(s,o)
               yield
             }
-            yield* dockSteps(s)
+            if(dockChunk)yield* dockSteps(s)
+            else yield* gardenSteps(s)
             return makeGroup(s)
           })()
         })
@@ -251,7 +270,6 @@ export class Port{
       if(from===19)clock(s)
       if(from===36)market(s)
       if(from===64)clinic(s)
-      if(from===96)garden(s)
       add(s,from,to,chunkId)
     }
     for(const [index,a] of annexes.entries()){
@@ -833,7 +851,7 @@ function clinic(s:Section){
   b.box(0,4,95.76,13.75,.24,.29,metal)
   b.box(0,3.86,95.78,13.75,.035,.16,white)
 }
-function garden(s:Section){
+function* gardenSteps(s:Section):Generator<void,void,void>{
   const b=s.hull
   for(let z=98;z<125;z+=6){
     const y=base(z)
@@ -855,9 +873,11 @@ function garden(s:Section){
         }
       }
       if(z>98)b.wire([j*width(z-6),base(z-6)+4.73,z-6],[x,y+4.68,z],.56,.025,iron)
+      yield
     }
     b.box(0,y+4.66,z,width(z)*2+.4,.13,.26,beams)
     b.wire([-width(z),y+4.52,z],[width(z),y+4.52,z],.82,.016,iron,12)
+    yield
   }
 }
 function* dockSteps(s:Section):Generator<void,void,void>{
