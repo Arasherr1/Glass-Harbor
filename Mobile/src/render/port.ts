@@ -954,7 +954,7 @@ function* gardenSteps(s:Section):Generator<void,void,void>{
       b.span([x,y+2.96,z],[j*2.05,y+4.62,z],.093,metal,true);yield
       b.span([x,y-1.27,z],[j*1.32,y-.14,z],.18,metal,true);yield
       yield* lampSteps(b,j*(width(z)-.2),y+2.54,z)
-      yield* bannerSteps(b,j*(width(z)+.46),z,.76,1.93,redPaint)
+      yield* bannerSteps(b,j*(width(z)+.46),y+3.58,z,.76,1.93,redPaint)
       if(z>99&&z<123&&!(j>0&&Math.abs(z-111.5)<5)){
         b.box(x+j*.55,y+.25,z,1.08,.47,4.52,metal);yield
         yield* plantsSteps(b,x+j*.53,y+.56,z,1.12,4.51)
