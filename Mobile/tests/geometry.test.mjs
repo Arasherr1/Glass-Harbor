@@ -132,3 +132,91 @@ test('Dock Span builds in bounded frame steps, cancels on eviction and is determ
   assert.deepEqual(capture(second),firstData,'revisit reproduces identical authored geometry')
   assert.equal(second.parent,scene)
 })
+
+
+test('Garden Span builds across frames, shares the budget fairly and reconstructs deterministically',t=>{
+  const previous=globalThis.document
+  globalThis.document={createElement(name){
+    assert.equal(name,'canvas')
+    const canvas={}
+    const ctx={canvas,createRadialGradient(){return {addColorStop(){}}}}
+    const paint=new Proxy(ctx,{get:(o,k)=>o[k]??(()=>{})})
+    canvas.getContext=()=>paint
+    return canvas
+  }}
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+
+  const scene=new T.Scene(),port=new Port(scene,haloMaterial(),new T.Texture(),new T.Color())
+  const garden=port.sections.find(section=>section.chunkId==='lantern-garden')
+  const dock=port.sections.find(section=>section.chunkId==='lantern-dock')
+  assert.ok(garden?.build,'Garden Span has a synchronous audit factory')
+  assert.ok(garden?.buildSteps,'Garden Span has a staged runtime factory')
+  assert.equal(garden.group,undefined,'Garden Span is not built at Port startup')
+
+  port.syncChunks(scene,new Set(['lantern-market']),0)
+  assert.equal(garden.pending,undefined,'zero budget does not start Garden Span')
+  port.syncChunks(scene,new Set(['lantern-market']),1)
+  assert.equal(garden.pending,undefined,'unrelated active chunks do not build Garden Span')
+
+  // The audit path drains the same seeded builder synchronously. This is the
+  // reference for byte-identical output from frame-by-frame construction.
+  const reference=garden.build()
+  const capture=group=>group.children.filter(obj=>obj.geometry).map(obj=>
+    [...obj.geometry.attributes.position.array]
+  )
+  const expected=capture(reference)
+  assert.ok(expected.length>0)
+
+  // Activate both adjacent chunks. Each receives one step from this frame's
+  // two-step budget instead of the earlier section consuming both steps.
+  const active=new Set(['lantern-garden','lantern-dock'])
+  port.syncChunks(scene,active,2)
+  assert.ok(garden.pending&&dock.pending,'both adjacent builders start')
+  assert.equal(garden.group,undefined,'Garden stays off-scene while incomplete')
+  assert.equal(dock.group,undefined,'Dock stays off-scene while incomplete')
+  const advanced={garden:0,dock:0}
+  for(const [section,key] of [[garden,'garden'],[dock,'dock']]){
+    const iterator=section.pending
+    const next=iterator.next.bind(iterator)
+    iterator.next=(...args)=>{advanced[key]++;return next(...args)}
+  }
+  port.syncChunks(scene,active,2)
+  assert.equal(advanced.garden,1,'Garden receives one construction step')
+  assert.equal(advanced.dock,1,'Dock receives one construction step')
+
+  // Leaving Garden while it is incomplete cancels its generator without
+  // interrupting the adjacent Dock build.
+  port.syncChunks(scene,new Set(['lantern-dock']),2)
+  assert.equal(garden.pending,undefined,'leaving cancels the partial Garden build')
+  assert.equal(garden.group,undefined,'cancelled Garden never mounts a partial Group')
+  assert.ok(dock.pending||dock.group,'the adjacent Dock build continues')
+
+  // Re-enter and let both active chunks make bounded progress until Garden
+  // completes. One shared budget is spent round-robin across both builders.
+  let frames=0
+  while(!garden.group&&frames<100){
+    port.syncChunks(scene,active,4)
+    frames++
+  }
+  assert.ok(garden.group,'Garden completes within the bounded frame-step limit')
+  assert.ok(frames>1,'Garden construction spans multiple frames')
+  assert.equal(garden.group.parent,scene,'only the completed Garden Group is mounted')
+  assert.deepEqual(capture(garden.group),expected,'staged geometry matches its deterministic audit build')
+
+  let disposed=0
+  garden.group.traverse(obj=>{
+    if(obj instanceof T.Mesh||obj instanceof T.Points)obj.geometry.addEventListener('dispose',()=>disposed++)
+  })
+  port.syncChunks(scene,new Set(['lantern-dock']),4)
+  assert.ok(disposed>0,'Garden eviction disposes its generated GPU geometry')
+  assert.equal(garden.group,undefined,'Garden eviction releases its generated Group')
+  assert.ok(garden.buildSteps,'Garden factory remains available after eviction')
+
+  let revisitFrames=0
+  while(!garden.group&&revisitFrames<100){
+    port.syncChunks(scene,new Set(['lantern-garden']),4)
+    revisitFrames++
+  }
+  assert.ok(garden.group&&garden.group.parent===scene,'Garden remounts after deterministic reconstruction')
+  assert.deepEqual(capture(garden.group),expected,'Garden revisit reproduces identical position arrays')
+})
