@@ -1,6 +1,6 @@
 # Glass Harbor — Server-Authoritative Citizen AI Architecture
 
-**Status:** Phase 0 audit and Phase 1 backend foundation complete; Phase 2 citizen migration is implemented on the feature branch but awaits full project and Worker-preview verification. Model-assisted cognition and full social/player interactions remain incomplete.  
+**Status:** Current `main` contains a server-hosted 40-citizen simulation, a bounded event-driven Workers AI cognition layer, versioned WebSocket sessions, and a first server-authoritative resident-interaction path. This branch hardens resident privacy, request validation, history retention and abuse limits. Free-text resident dialogue, additional playable districts, independent per-player world simulation and physical-device acceptance remain incomplete.  
 **Owner requirement:** Server-Authoritative Human AI City, Master Development Prompt v2.0.  
 **Active client:** `Mobile/` (TypeScript, Three.js, WebGL 2, landscape mobile PWA).  
 **Backend:** existing Cloudflare Worker `glass-harbor`.
@@ -225,23 +225,34 @@ A release candidate must include evidence for all of the following:
 - Existing campaign saves, v1 import/export, PWA installation and offline asset cache remain compatible.
 - Mobile browser tests verify frozen disconnect presentation, successful snapshot resync, 30 FPS rendering budgets and bounded memory. Physical phone tests are reported separately.
 
-## 10. Phase 1–2 implementation record
+## 10. Implemented runtime baseline and Phase 4 hardening
 
-The feature branch includes `worker/world-protocol.mjs`, `worker/citizen-district.mjs`, `worker/world-router.mjs`, a routed Worker entry point, a SQLite Durable Object binding/migration and a distinct session rate-limit binding.
+### Phases 1–2 — server-authoritative population and transport
 
-Implemented foundation:
-- One named SQLite-backed Durable Object shard for the currently playable `lantern-row` district.
-- Tables for versioned citizen agent records, relationships, bounded memories, world events, reasoning jobs, district metadata and revocable session tickets.
-- Same-origin session issuance with a random opaque ticket stored only as a SHA-256 hash. The browser credential is returned through a Secure, HttpOnly, SameSite=Strict cookie with a 12-hour expiry.
-- Versioned WebSocket upgrade using `glass-harbor.world.v1`, Hibernation API acceptance, per-socket serialized sequence/rate metadata, and explicit empty snapshot/status messages.
-- Strict protocol parsing currently admits only heartbeat and status requests. Client attempts to set NPC state, goals, memories, relationships or interactions are rejected. Every inbound frame—including malformed, binary and replayed messages—consumes the same per-session budget; the socket closes after the bounded window is exceeded.
-- Per-IP session issuance limit (20/minute) and per-session message window (40 messages/10 seconds).
-- Session revocation and reconnect using the same durable session ticket.
-- Honest status is explicit: `npcSimulation: not-enabled`, `authorityReady: false`, with no citizens in the Phase 1 snapshot. This is transport/storage foundation, not a running AI population.
+- A SQLite-backed `CitizenDistrict` Durable Object owns the currently playable `lantern-row` district and the 40 original named citizens as stable citizen/agent records.
+- Server-hosted utility AI advances resident needs, schedules, movement, relationships and world perceptions. The client receives versioned snapshots/deltas and interpolates for rendering; it does not simulate resident decisions locally.
+- Browser sessions use a versioned WebSocket protocol, same-origin request checks, Secure/HttpOnly/SameSite cookies, server-side ticket hashes, replay detection, rate limits and reconnect handling.
+- Existing campaign saves and offline assets remain separate from the online-required citizen simulation.
 
-Tests were added for playable-district gating, session body validation, cookie parsing/flags, protocol version and strict message schemas, hostile NPC-write rejection, frame-size bounds, origin validation and message-budget rollover.
+### Phase 3 — event-triggered cognition
 
-Phase 2 now seeds the 40 citizens into separate `citizens` / `agentId` records, restores their memories and relationships, runs the existing utility behavior engine on the server, persists records with SQLite `transactionSync`, and streams full snapshots/deltas through the Durable Object. The client has a reconnecting WebSocket and a read-only crowd snapshot renderer. Not yet implemented: Workers AI cognitive reasoning scheduler, broad player conversations and interaction consequences, full event perception (gunfire, drone threat, public events), AI usage metrics, visual diversity upgrades, and end-to-end Worker/browser/device verification. Do not describe any citizen as server-authoritative until those arrive in Phase 2 and acceptance tests pass.
+- The persistent reasoning queue admits bounded witnessed events for limited model appraisal.
+- Workers AI can return only a constrained temporary focus bias, confidence, emotion label and reflection. Server utility AI remains authoritative for all actions and movement.
+- Reasoning budgets, retry limits, and strict output validation bound model usage and reject malformed or out-of-policy proposals.
+
+### Phase 4 — current-main resident interaction baseline
+
+- The Worker issues an anonymous 90-day player identity cookie and links the short-lived world session to that identity. The Durable Object stores only the ticket hash.
+- The WebSocket accepts five enumerated resident intents: greet, local information, work information, thanks, and challenge. Arbitrary player-supplied reply text, trust, memory and state writes remain disallowed.
+- The existing Use control sends a greeting to a nearby resident if no campaign device/story interaction has priority. The server returns an authored, personality-sensitive line for display in the existing HUD.
+- The current implementation already persists player-to-resident trust/rapport and interaction records. The hardening branch additionally makes these records explicitly private: it does not write private dialogue into the shared citizen memory or public event stream.
+- The Durable Object enforces a fresh validated heartbeat position (maximum age 2.5 seconds) and a server-measured proximity of 2.8 world units. Fleeing or highly frightened residents decline conversation.
+- Per-player cooldowns, a 100-interaction UTC-day cap and 90-day interaction-history retention bound abuse and storage growth. UUID interaction IDs make accepted requests idempotent.
+- Private conversations do not modify shared citizen revision, global event sequence, city memory or world revision. Different anonymous browser identities therefore maintain independent trust values for the same resident.
+
+**Known limits.** Only the greeting intent is exposed by the current Use UI; the other four topics are protocol/runtime capabilities, not a finished conversation-choice UI. Responses are authored deterministic lines, not free-text Workers AI dialogue. Player identity is anonymous and browser-cookie based, not account-backed. The district simulation is still one shared shard, and only Lantern Row is playable.
+
+**Validation status.** The hardening branch includes tests for per-player isolation, no shared citizen-memory mutation, replay/idempotency, proximity, resident fear, cooldowns, expired identities, daily caps, interaction retention and cookie forwarding. Full CI and Cloudflare preview validation are pending; no production deployment is implied.
 
 ## 11. Cloudflare references and operational caveats
 
