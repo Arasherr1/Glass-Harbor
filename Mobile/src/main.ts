@@ -88,6 +88,8 @@ citizenWorld.onInteraction(result=>{
       cooldown:'Give them a moment before speaking again.',
       player_identity:'Your resident profile needs to reconnect.',
       interaction_replay:'That interaction could not be verified.'
+      player_presence_stale:'The harbor is still locating you. Try again shortly.',
+      daily_limit:'You have reached today’s resident conversation limit.'
     };
     game.note('Halo',messages[result.code??'']??'The resident could not hear you.',2.4);
     return;
