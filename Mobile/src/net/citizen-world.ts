@@ -258,6 +258,7 @@ export class CitizenWorldClient {
     if(!this.active||generation!==this.generation||this.reconnectTimer)return;
     if(newSession)this.sessionId=null;
     const attempt=this.reconnectAttempt++;
+    if(attempt>=4)this.sessionId=null;
     const base=Math.min(MAX_RECONNECT_MS,500*Math.pow(2,Math.min(attempt,5)));
     const delay=Math.round(base*(.75+Math.random()*.5));
     this.reconnectTimer=window.setTimeout(()=>{
