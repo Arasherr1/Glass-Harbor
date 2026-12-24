@@ -104,6 +104,7 @@ citizenWorld.onInteraction(result=>{
   residentReply=result.line??'Hello.';
   residentTrust=result.trust??residentTrust;
   residentRapport=result.rapport??residentRapport;
+  residentRelationshipKnown=finite(result.trust)&&finite(result.rapport);
   residentError='';
   if(current==='resident')refresh()
   else game.note(result.name??'Resident',result.line??'Hello.',4.5);
@@ -115,7 +116,7 @@ const vault=new Saves(toast)
 const slots=vault.slots
 let talkWith:Persona='lull'
 let residentTarget:CitizenSnapshot|null=null
-let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRequest=0,residentInteractionId:string|null=null
+let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRelationshipKnown=false,residentRequest=0,residentInteractionId:string|null=null
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
@@ -126,7 +127,7 @@ let interruptedDuringLoad=false
 const history:Panel[]=[]
 const residentState=()=>residentTarget?({
   citizenId:residentTarget.citizenId,name:residentTarget.name,reply:residentReply,
-  trust:residentTrust,rapport:residentRapport,pending:residentPending,error:residentError
+  trust:residentTrust,rapport:residentRapport,pending:residentPending,known:residentRelationshipKnown,error:residentError
 }):null
 const live=()=>!blocked&&!busy&&current==='play'&&!document.hidden
 const input=new InputDeck(hud.touch,()=>game,live,action)
@@ -375,7 +376,7 @@ function action(id:string){
     const target=citizenWorld.nearestCitizen(game.s.x,game.s.z,2.8)
     if(!target){game.note('Halo','No resident is close enough to talk.',2);return}
     residentTarget=target;residentReply='';residentError='';residentPending=false
-    residentRequest++;residentInteractionId=null;residentTrust=0;residentRapport=0
+    residentRequest++;residentInteractionId=null;residentTrust=0;residentRapport=0;residentRelationshipKnown=false
     show('resident');return
   }
   if(id.startsWith('resident-topic-')){
