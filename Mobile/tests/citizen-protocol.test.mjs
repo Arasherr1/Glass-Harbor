@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_WEBSOCKET_PROTOCOL,
   isPlayableDistrict, makeWorldSessionCookie, parseWorldClientMessage,
-  parseWorldSessionCookie, parseWorldSessionRequest, sameOrigin
+  parseWorldSessionCookie, parseWorldSessionRequest, sameOrigin,
+  PLAYER_IDENTITY_COOKIE, makePlayerIdentityCookie, parsePlayerIdentityCookie
 } from '../../worker/world-protocol.mjs';
 
 const sessionId = 'a3b27b8d-7d3f-4e0d-9f92-8f3b2464a9c0';
