@@ -13,8 +13,10 @@ import {story} from './story.ts'
 import {chatBody} from './talk.ts'
 import {personas,talk} from '../sim/talk.ts'
 import type {Persona} from '../sim/talk.ts'
+import {residentPanel} from './resident.ts'
+import type {ResidentPanelState} from './resident.ts'
 
-export type Panel='title'|'pause'|'equipment'|'guide'|'settings'|'keys'|'confirm'|'story'|'failed'|'loading'|'play'|'credits'|'journal'|'map'|'saves'|'performance'|'chat'
+export type Panel='title'|'pause'|'equipment'|'guide'|'settings'|'keys'|'confirm'|'story'|'failed'|'loading'|'play'|'credits'|'journal'|'map'|'saves'|'performance'|'chat'|'resident'
 export const round=(action:string,label:string,symbol:Icon)=>`<button class="round" data-act="${action}" aria-label="${label}" title="${label}">${icon(symbol)}</button>`
 const primary=(key:string,label:string,symbol:Icon='play2')=>`<button class="primary" data-act="${key}">${label}${icon(symbol)}</button>`
 const second=(key:string,label:string,symbol:Icon,disabled=false)=>`<button class="second" data-act="${key}" ${disabled?'disabled':''}>${icon(symbol)}${label}</button>`
@@ -81,7 +83,7 @@ export function gate(kind:'expand'|'rotate'){
    ${document.fullscreenEnabled&&!document.fullscreenElement?primary('full','Fullscreen','full'):''}</div></div>`
 }
 export type Confirmation={title:string;body:string;confirm:string;label:string}
-export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confirm:Confirmation,armed:string,reason:string,status:string[]=[],who:Persona='lull'){
+export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confirm:Confirmation,armed:string,reason:string,status:string[]=[],who:Persona='lull',resident:ResidentPanelState|null=null){
   const o=g.opts
   if(name==='play')return ''
   if(name==='story')return story(g)
@@ -93,6 +95,7 @@ export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confi
   const page=(title:string,subtitle:string,body:string,mode='')=>`<div class="page ${mode}">${header(title,subtitle)}<div class="scroll bodycopy">${body}</div></div>`
   switch(name){
     case 'chat':return page(personas[who],'Open line',chatBody(who,talk(g.s,who)))
+    case 'resident':return page(resident?.name??'Resident','Lantern Row / Conversation',residentPanel(resident??{citizenId:'',name:'Resident',reply:'',trust:0,rapport:0,pending:false}))
     case 'equipment':return page('Equipment','Gear   /   Halo',equipment(g))
     case 'map':return page('District map','Halcyon Reach',map(g),'map-page')
     case 'journal':return page('Journal','Rook   /   Personal',journal(g))

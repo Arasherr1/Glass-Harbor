@@ -74,9 +74,7 @@ export class InputDeck{
     if(g.nearby){g.use();return;}
     const resident=citizenWorld.nearestCitizen(g.s.x,g.s.z,2.8);
     if(resident){
-      if(!citizenWorld.requestResidentInteraction(resident.citizenId,'greet')){
-        g.note('Halo','The citizen network is reconnecting. Try again shortly.',2);
-      }
+      this.select('resident')
       return;
     }
     g.use();
