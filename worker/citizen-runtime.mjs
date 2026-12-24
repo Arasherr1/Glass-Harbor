@@ -334,8 +334,13 @@ export class CitizenRuntime {
     const memories = citizen.memory.slice(-5).map(memory => ({
       kind:memory.kind,
       strength:Number(clamp(memory.strength,0,1).toFixed(2)),
-      person:memory.who>=0?names[memory.who]??'Unknown':''
+      person:memory.who>=0?names[memory.who]??'Unknown':memory.who===-2?'Player':''
     }));
+    const playerRelation = typeof event.playerId === 'string'
+      ? this.sql.exec(
+          'SELECT trust,rapport,interactions FROM player_relationships WHERE player_id = ? AND citizen_id = ? LIMIT 1',
+          event.playerId,citizenId(citizenNumber)
+        ).toArray()[0] : null;
     return {
       citizen:{name:citizen.name},
       personality:{
@@ -392,7 +397,7 @@ export class CitizenRuntime {
   residentInteraction(playerId, targetCitizenId, topic, interactionId, playerX, playerZ, now = Date.now()) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const citizenMatch = typeof targetCitizenId === 'string'
-      ? /^citizen_(00[1-9]|0[1-3]\\d|040)$/.exec(targetCitizenId) : null;
+      ? /^citizen_(00[1-9]|0[1-3]\d|040)$/.exec(targetCitizenId) : null;
     const topics = ['greet','ask_local','ask_work','thanks','challenge'];
     if (!uuid.test(playerId ?? '') || !uuid.test(interactionId ?? '') ||
         !citizenMatch || !topics.includes(topic) ||
@@ -522,7 +527,7 @@ export class CitizenRuntime {
            VALUES(?,?,'chat',?,?,?,NULL)`,
           eventId,nextSequence,JSON.stringify({
             kind:'chat',at:event.at,x:event.x,z:event.z,radius:event.radius,
-            participants:event.participants
+            participants:event.participants,playerId
           }),now,now+24*60*60*1000
         );
         this.sql.exec(
