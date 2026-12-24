@@ -53,24 +53,26 @@ const INTERPOLATION_MS = 1000;
 const MAX_RECONNECT_MS = 15_000;
 const clamp = (n:number,min=0,max=1) => Math.min(max,Math.max(min,n));
 const finite = (n:unknown):n is number => typeof n === 'number' && Number.isFinite(n);
+const integer = (n:unknown):n is number => typeof n === 'number' && Number.isInteger(n);
+const safeInteger = (n:unknown):n is number => typeof n === 'number' && Number.isSafeInteger(n);
 
 function cleanCitizen(value: unknown): CitizenSnapshot|null {
   if (!value || typeof value !== 'object') return null;
   const c = value as Record<string, unknown>;
   if (typeof c.citizenId !== 'string' || !/^citizen_\d{3}$/.test(c.citizenId) ||
       typeof c.agentId !== 'string' || !/^agent_\d{3}$/.test(c.agentId) ||
-      !Number.isInteger(c.id) || (c.id as number)<0 || (c.id as number)>=40 ||
+      !integer(c.id) || c.id<0 || c.id>=40 ||
       typeof c.name !== 'string' || c.name.length>32 ||
       !finite(c.x) || !finite(c.z) || c.x< -45 || c.x>45 || c.z< -6 || c.z>160 ||
       !finite(c.yaw) || !finite(c.phase) || !finite(c.walk) || !finite(c.speed) ||
       !finite(c.scale) || !finite(c.cower) ||
       typeof c.activity!=='string' || typeof c.goal!=='string' ||
       typeof c.doing!=='boolean' || typeof c.vendor!=='boolean' ||
-      !Number.isInteger(c.job) || !Number.isInteger(c.home) || !Number.isInteger(c.place) ||
+      !integer(c.job) || !integer(c.home) || !integer(c.place) ||
       !c.traits || typeof c.traits!=='object' || !c.needs || typeof c.needs!=='object' ||
       !finite(c.trust) || !finite(c.wary) || !Array.isArray(c.friends) ||
-      !finite(c.afraidUntil) || !Number.isSafeInteger(c.appearanceSeed) ||
-      !Number.isSafeInteger(c.revision)) return null;
+      !finite(c.afraidUntil) || !safeInteger(c.appearanceSeed) || c.appearanceSeed<0 ||
+      !safeInteger(c.revision) || c.revision<0) return null;
   const alarm = c.alarm===null ? null :
     c.alarm && typeof c.alarm==='object' &&
     finite((c.alarm as Record<string,unknown>).x) &&
@@ -88,7 +90,7 @@ function cleanCitizen(value: unknown): CitizenSnapshot|null {
     needs[key]=value;
   }
   const friends=(c.friends as unknown[]).filter(
-    (id):id is number=>Number.isInteger(id)&&Number(id)>=0&&Number(id)<40
+    (id):id is number=>integer(id)&&id>=0&&id<40
   );
   return {
     citizenId:c.citizenId,agentId:c.agentId,id:c.id as number,name:c.name,
@@ -108,7 +110,12 @@ function cleanPopulation(value:unknown):CitizenSnapshot[]|null{
   const citizens=out as CitizenSnapshot[];
   const ids=new Set(citizens.map(c=>c.id));
   const names=new Set(citizens.map(c=>c.citizenId));
-  return ids.size===40&&names.size===40?citizens.sort((a,b)=>a.id-b.id):null;
+  const agents=new Set(citizens.map(c=>c.agentId));
+  const identityMatches=citizens.every(c=>
+    c.citizenId==='citizen_'+String(c.id+1).padStart(3,'0') &&
+    c.agentId==='agent_'+String(c.id+1).padStart(3,'0'));
+  return ids.size===40&&names.size===40&&agents.size===40&&identityMatches
+    ?citizens.sort((a,b)=>a.id-b.id):null;
 }
 const angleLerp=(a:number,b:number,t:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 
@@ -131,6 +138,7 @@ export class CitizenWorldClient {
   private to:CitizenSnapshot[]=[];
   private sampled:CitizenSnapshot[]=[];
   private receivedAt=0;
+  private lastHeartbeatAckAt=0;
   private readonly onOnline=()=>{if(this.active&&!this.socket)this.scheduleReconnect(this.generation)};
   private readonly onOffline=()=>{if(this.active)this.setState('reconnecting')};
 
@@ -228,10 +236,17 @@ export class CitizenWorldClient {
     socket.onopen=()=>{
       if(generation!==this.generation||!this.active){socket.close(1000,'Stale connection');return;}
       this.reconnectAttempt=0;
+      this.lastHeartbeatAckAt=performance.now();
       this.setState('connected');
       this.sendHeartbeat();
       if(this.heartbeatTimer)window.clearInterval(this.heartbeatTimer);
-      this.heartbeatTimer=window.setInterval(()=>this.sendHeartbeat(),HEARTBEAT_MS);
+      this.heartbeatTimer=window.setInterval(()=>{
+        if(performance.now()-this.lastHeartbeatAckAt>5_000){
+          try{socket.close(4009,'Heartbeat timeout')}catch{}
+          return;
+        }
+        this.sendHeartbeat();
+      },HEARTBEAT_MS);
     };
     socket.onmessage=event=>{
       if(generation!==this.generation||typeof event.data!=='string')return;
@@ -291,7 +306,10 @@ export class CitizenWorldClient {
       if(this.authorityReady)this.setState('connected');
       return;
     }
-    if(message.type==='HEARTBEAT_ACK')return;
+    if(message.type==='HEARTBEAT_ACK'){
+      this.lastHeartbeatAckAt=performance.now();
+      return;
+    }
     if(message.type==='ERROR'){
       if(message.code==='session'){this.sessionId=null;this.socket?.close(4000,'Session expired')}
       return;
