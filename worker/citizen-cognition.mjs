@@ -66,11 +66,10 @@ export function parseCognitionToolResponse(response) {
     : Array.isArray(response?.choices?.[0]?.message?.tool_calls)
       ? response.choices[0].message.tool_calls
       : [];
-  const call = calls.find(item =>
-    item?.name === COGNITION_TOOL_NAME ||
-    item?.function?.name === COGNITION_TOOL_NAME
-  );
-  if (!call) return null;
+  if (calls.length !== 1) return null;
+  const call = calls[0];
+  if (call?.name !== COGNITION_TOOL_NAME &&
+      call?.function?.name !== COGNITION_TOOL_NAME) return null;
   const args = parseArguments(call.arguments ?? call.function?.arguments);
   return validateCognition(args);
 }
