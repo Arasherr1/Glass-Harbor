@@ -160,7 +160,8 @@ export class CitizenDistrict extends DurableObject {
     const [client, server] = Object.values(pair);
     server.serializeAttachment({
       version: 1, sessionId, districtId, lastClientSeq: 0,
-      windowStartedAt: Date.now(), windowCount: 0, invalidMessages: 0
+      windowStartedAt: Date.now(), windowCount: 0, invalidMessages: 0,
+      lastPlayerX: null, lastPlayerZ: null, lastPlayerAt: 0
     });
     this.ctx.acceptWebSocket(server, ['district', 'session:' + sessionId]);
     this.sql.exec('UPDATE sessions SET last_seen_at = ? WHERE session_id = ?', Date.now(), sessionId);
@@ -226,10 +227,22 @@ export class CitizenDistrict extends DurableObject {
     socket.serializeAttachment(attachment);
     this.sql.exec('UPDATE sessions SET last_seen_at = ? WHERE session_id = ?', now, attachment.sessionId);
     if (parsed.type === 'HEARTBEAT') {
-      if (Object.prototype.hasOwnProperty.call(parsed, 'x') &&
-          !this.citizens.setPlayerPresence(parsed, now)) {
-        this.sendError(socket, 'player_presence');
-        return;
+      if (Object.prototype.hasOwnProperty.call(parsed, 'x')) {
+        if (attachment.lastPlayerAt > 0) {
+          const elapsed = Math.max(0.05, Math.min(5, (now - attachment.lastPlayerAt) / 1000));
+          const distance = Math.hypot(parsed.x - attachment.lastPlayerX, parsed.z - attachment.lastPlayerZ);
+          if (distance > elapsed * 12 + 4) {
+            this.sendError(socket, 'player_presence');
+            return;
+          }
+        }
+        if (!this.citizens.setPlayerPresence(parsed, now)) {
+          this.sendError(socket, 'player_presence');
+          return;
+        }
+        attachment.lastPlayerX = parsed.x;
+        attachment.lastPlayerZ = parsed.z;
+        attachment.lastPlayerAt = now;
       }
       socket.send(JSON.stringify({
         type: 'HEARTBEAT_ACK', protocolVersion: WORLD_PROTOCOL_VERSION,
