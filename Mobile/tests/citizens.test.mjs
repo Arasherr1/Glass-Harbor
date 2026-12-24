@@ -295,26 +295,36 @@ test('Determinism: the same seed and game history give the same citizens',()=>{
   assert.equal(digest(a),digest(b))
 })
 
-test('Save compatibility: citizen simulation never changes the saved state, and old saves rebuild the same crowd',()=>{
+test('Campaign save compatibility is unchanged and offline crowd rendering never invents citizens',()=>{
   const g=new Game(marketState()),crowd=new Crowd()
-  for(let i=0;i<30*90;i++){g.tick(1/30,{side:0,forward:0,shooting:false,run:false,quiet:false});crowd.place(g,false)}
+  for(let i=0;i<30*90;i++){
+    g.tick(1/30,{side:0,forward:0,shooting:false,run:false,quiet:false})
+    crowd.place(g,false)
+  }
   const before=JSON.stringify(g.s)
   crowd.place(g,false)
   assert.equal(JSON.stringify(g.s),before)
+  assert.equal(crowd.people.length,0)
+  assert.equal(crowd.visible.length,0)
   const raw=JSON.parse(JSON.stringify(snapshot(g)))
   assert.ok(!('citizens' in raw.state))
   const slot=parseSlot(raw)
   assert.ok(slot&&validState(slot.state))
   const loaded=restore(slot,g.opts)
-  const a=new Crowd(),b=new Crowd()
-  a.place(loaded,false);b.place(restore(parseSlot(raw),g.opts),false)
-  assert.deepEqual(a.city.inspect(),b.city.inspect())
-  for(let i=0;i<30*20;i++){loaded.s.time+=1/30;a.place(loaded,false);b.place(loaded,false)}
-  assert.deepEqual(a.visible,b.visible)
-  // A save from before this change has no citizen data and still loads.
+  const first=new Crowd(),second=new Crowd()
+  first.place(loaded,false);second.place(restore(parseSlot(raw),g.opts),false)
+  assert.deepEqual(first.people,[])
+  assert.deepEqual(second.people,[])
+  for(let i=0;i<30*20;i++){
+    loaded.s.time+=1/30
+    first.place(loaded,false);second.place(loaded,false)
+  }
+  assert.deepEqual(first.visible,[])
+  assert.deepEqual(second.visible,[])
   const legacy=JSON.parse(JSON.stringify(snapshot(new Game(fresh()))))
   assert.ok(parseSlot(legacy))
 })
+
 
 test('Inspection exposes citizen state for tests',()=>{
   const city=new City()
@@ -326,13 +336,18 @@ test('Inspection exposes citizen state for tests',()=>{
   void share
 })
 
-test('A reused crowd rebuilds the same citizens after a reload as a fresh crowd does',()=>{
+test('A reused crowd stays empty after reload until a server snapshot arrives',()=>{
   const reused=new Crowd()
   const a=new Game(marketState())
-  for(let i=0;i<30*200;i++){a.s.time+=1/30;if(i===900)a.s.shots++;reused.place(a,false)}
+  for(let i=0;i<30*200;i++){
+    a.s.time+=1/30
+    if(i===900)a.s.shots++
+    reused.place(a,false)
+  }
   const loaded=new Game({...marketState(),time:150})
   reused.place(loaded,false)
   const freshCrowd=new Crowd()
   freshCrowd.place(new Game({...marketState(),time:150}),false)
-  assert.deepEqual(reused.city.inspect(),freshCrowd.city.inspect())
+  assert.deepEqual(reused.people,[])
+  assert.deepEqual(freshCrowd.people,[])
 })
