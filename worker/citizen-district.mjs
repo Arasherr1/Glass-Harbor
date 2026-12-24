@@ -340,10 +340,15 @@ export class CitizenDistrict extends DurableObject {
       // retries safe when this Durable Object hibernates or is reconstructed.
       this.ctx.waitUntil(this.processCognition(now));
     } else if (parsed.type === 'RESIDENT_INTERACTION') {
-      const result = this.citizens.residentInteraction(
-        attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
-        attachment.lastPlayerX,attachment.lastPlayerZ,now
-      );
+      const presenceFresh = attachment.lastPlayerAt > 0 &&
+        now >= attachment.lastPlayerAt && now - attachment.lastPlayerAt <= 2_500 &&
+        Number.isFinite(attachment.lastPlayerX) && Number.isFinite(attachment.lastPlayerZ);
+      const result = presenceFresh
+        ? this.citizens.residentInteraction(
+            attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
+            attachment.lastPlayerX,attachment.lastPlayerZ,now
+          )
+        : {ok:false,code:'player_presence_stale'};
       socket.send(JSON.stringify({
         type:'RESIDENT_INTERACTION_RESULT',protocolVersion:WORLD_PROTOCOL_VERSION,
         ...result
