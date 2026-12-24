@@ -392,7 +392,7 @@ export class CitizenRuntime {
   residentInteraction(playerId, targetCitizenId, topic, interactionId, playerX, playerZ, now = Date.now()) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const citizenMatch = typeof targetCitizenId === 'string'
-      ? /^citizen_(00[1-9]|0[1-3]\\d|040)$/.exec(targetCitizenId) : null;
+      ? /^citizen_(?:00[1-9]|0[1-3][0-9]|040)$/.exec(targetCitizenId) : null;
     const topics = ['greet','ask_local','ask_work','thanks','challenge'];
     if (!uuid.test(playerId ?? '') || !uuid.test(interactionId ?? '') ||
         !citizenMatch || !topics.includes(topic) ||
