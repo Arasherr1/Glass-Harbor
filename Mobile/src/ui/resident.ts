@@ -7,6 +7,7 @@ export type ResidentPanelState = {
   trust:number;
   rapport:number;
   pending:boolean;
+  known:boolean;
   error?:string;
 };
 
@@ -35,8 +36,10 @@ export function residentPanel(state:ResidentPanelState){
   return '<div class="settings resident-conversation">'+
     '<div class="resident-reply" role="status" aria-live="polite">'+
       '<strong>'+name+'</strong><p>'+line+'</p></div>'+
-    '<div class="resident-metrics"><span>Trust '+(trust>0?'+':'')+trust+'</span>'+
-      '<span>Rapport '+rapport+'%</span></div>'+
+    (state.known
+      ?'<div class="resident-metrics"><span>Trust '+(trust>0?'+':'')+trust+'</span>'+
+        '<span>Rapport '+rapport+'%</span></div>'
+      :'<div class="resident-metrics"><span>Trust &amp; rapport update after your first conversation.</span></div>')+
     (state.error?'<p class="chat-note">'+escape(state.error)+'</p>':'')+
     '<h3>What do you say?</h3>'+actions+
     '<p class="chat-note">Your relationship with this resident is private to this browser profile. Conversations do not change your campaign progress.</p>'+

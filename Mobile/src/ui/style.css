@@ -223,3 +223,17 @@ output,kbd{font:500 14px var(--tech);min-width:4ch;text-align:end;color:var(--mi
 #chat-log strong{color:var(--mint)}
 #chat-log .chat-user strong{color:var(--gold)}
 #chat-log .chat-system,#chat-log .chat-note{color:#9fc4be;font-size:.85em}
+
+
+/* GH-RESIDENT-001: compact conversation panel on portrait-safe mobile menus */
+.resident-conversation .resident-reply,
+.resident-conversation .resident-metrics,
+.resident-conversation h3,
+.resident-conversation .chat-note{grid-column:1/-1}
+.resident-reply{padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--gold);background:#09232bbd;border-radius:4px}
+.resident-reply>strong{display:block;color:var(--gold);font:700 1.05em var(--head);text-transform:uppercase;letter-spacing:.04em}
+.resident-reply p{margin-top:6px;color:var(--paper);line-height:1.4}
+.resident-metrics{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--mint);font:500 .84em var(--tech)}
+.resident-conversation .option{min-height:58px}
+.resident-conversation .option strong{font:500 .78em/1.2 var(--body);text-align:end}
+.resident-conversation .option:disabled{opacity:.55}

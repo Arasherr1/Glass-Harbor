@@ -182,17 +182,18 @@ export class CitizenWorldClient {
     return nearest;
   }
 
-  requestResidentInteraction(citizenId:string,topic:ResidentTopic='greet'){
+  requestResidentInteraction(citizenId:string,topic:ResidentTopic='greet'):string|null{
     const socket=this.socket;
     if(!this.authorityReady||!socket||socket.readyState!==WebSocket.OPEN||
        !/^citizen_(?:00[1-9]|0[1-3][0-9]|040)$/.test(citizenId)||
-       !['greet','ask_local','ask_work','thanks','challenge'].includes(topic))return false;
+       !['greet','ask_local','ask_work','thanks','challenge'].includes(topic))return null;
+    const interactionId=crypto.randomUUID();
     const message={
       type:'RESIDENT_INTERACTION',protocolVersion:PROTOCOL_VERSION,seq:++this.seq,
-      interactionId:crypto.randomUUID(),citizenId,topic
+      interactionId,citizenId,topic
     };
-    try{socket.send(JSON.stringify(message));return true}
-    catch{try{socket.close()}catch{};return false}
+    try{socket.send(JSON.stringify(message));return interactionId}
+    catch{try{socket.close()}catch{};return null}
   }
 
   connect(presenceProvider:()=>Presence){
