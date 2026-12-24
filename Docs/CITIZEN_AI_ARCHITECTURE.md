@@ -234,12 +234,12 @@ Implemented foundation:
 - Tables for versioned citizen agent records, relationships, bounded memories, world events, reasoning jobs, district metadata and revocable session tickets.
 - Same-origin session issuance with a random opaque ticket stored only as a SHA-256 hash. The browser credential is returned through a Secure, HttpOnly, SameSite=Strict cookie with a 12-hour expiry.
 - Versioned WebSocket upgrade using `glass-harbor.world.v1`, Hibernation API acceptance, per-socket serialized sequence/rate metadata, and explicit empty snapshot/status messages.
-- Strict protocol parsing currently admits only heartbeat and status requests. Client attempts to set NPC state, goals, memories, relationships or interactions are rejected.
+- Strict protocol parsing currently admits only heartbeat and status requests. Client attempts to set NPC state, goals, memories, relationships or interactions are rejected. Every inbound frame—including malformed, binary and replayed messages—consumes the same per-session budget; the socket closes after the bounded window is exceeded.
 - Per-IP session issuance limit (20/minute) and per-session message window (40 messages/10 seconds).
 - Session revocation and reconnect using the same durable session ticket.
 - Honest status is explicit: `npcSimulation: not-enabled`, `authorityReady: false`, with no citizens in the Phase 1 snapshot. This is transport/storage foundation, not a running AI population.
 
-Tests were added for playable-district gating, session body validation, cookie parsing/flags, protocol version and strict message schemas, hostile NPC-write rejection, frame-size bounds and origin validation.
+Tests were added for playable-district gating, session body validation, cookie parsing/flags, protocol version and strict message schemas, hostile NPC-write rejection, frame-size bounds, origin validation and message-budget rollover.
 
 Not yet implemented: seeding the existing 40 citizens into the `citizens` table; server-side behavior tick; memory/relationship writes; event perception; Workers AI reasoning queue execution; client WebSocket lifecycle and snapshot renderer; disconnect freeze UI; browser/Cloudflare integration tests. Do not describe any citizen as server-authoritative until those arrive in Phase 2 and acceptance tests pass.
 
