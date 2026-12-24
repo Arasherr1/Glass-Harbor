@@ -55,6 +55,14 @@ type Envelope = {
   authorityReady?: boolean;
   citizens?: unknown;
   code?: string;
+  interactionId?:unknown;
+  citizenId?:unknown;
+  ok?:unknown;
+  name?:unknown;
+  line?:unknown;
+  trust?:unknown;
+  rapport?:unknown;
+  replayed?:unknown;
 };
 
 const PROTOCOL_VERSION = 1;
