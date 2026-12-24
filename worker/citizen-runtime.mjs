@@ -1,7 +1,6 @@
 import { City, names } from '../Mobile/src/sim/citizens.ts';
 
 const SAVE_VERSION = 1;
-const MAX_MEMORY_RECORDS = 400;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const citizenId = id => 'citizen_' + String(id + 1).padStart(3, '0');
@@ -34,8 +33,8 @@ function makePlayerState(time, high) {
   // server context is only the environment contract consumed by City.follow().
   return {
     x: 0, z: 0, time, shots: 0, kills: 0, hp: 100, high,
-    job: true, lifted: true, intel: 'talk', cargo: false, power: false,
-    ending: null, heat: 0, complete: false, drones: []
+    job: true, lifted: true, intel: 'steal', cargo: true, power: false,
+    contact: 'solo', ending: 'deliver', heat: 0, complete: true, drones: []
   };
 }
 
@@ -86,9 +85,16 @@ export class CitizenRuntime {
         rngState: Number.isSafeInteger(meta.rngState) ? meta.rngState >>> 0 : (913 * 7 + 1) >>> 0
       };
       this.playerState = makePlayerState(restoredMeta.time, restoredMeta.high);
+      this.playerState.x = finite(meta.playerX) ? clamp(meta.playerX, -45, 45) : 0;
+      this.playerState.z = finite(meta.playerZ) ? clamp(meta.playerZ, -6, 160) : 0;
       this.city.resume(this.playerState, restoredMeta);
-      this.meta = { ...restoredMeta, version: SAVE_VERSION, lastWall: now,
-        worldRevision: Number.isSafeInteger(meta.worldRevision) ? meta.worldRevision : 0 };
+      this.meta = {
+        ...restoredMeta, version: SAVE_VERSION,
+        lastWall: finite(meta.lastWall) ? meta.lastWall : now,
+        worldRevision: Number.isSafeInteger(meta.worldRevision) ? meta.worldRevision : 0,
+        presenceAt: finite(meta.presenceAt) ? meta.presenceAt : 0,
+        playerX: this.playerState.x, playerZ: this.playerState.z
+      };
       this.loadAuxiliaryIndexes();
     } else {
       // First boot or a damaged/incomplete agent registry: rebuild the same
@@ -127,7 +133,12 @@ export class CitizenRuntime {
     for (const row of this.sql.exec(
       'SELECT memory_id, payload_json FROM memories'
     ).toArray()) {
-      this.memoryCache.set(row.memory_id, row.payload_json);
+      try {
+        const saved = JSON.parse(row.payload_json);
+        this.memoryCache.set(row.memory_id, JSON.stringify({
+          who: saved.who, x: saved.x, z: saved.z, simulationTime: saved.simulationTime
+        }));
+      } catch {}
     }
   }
 
@@ -146,6 +157,8 @@ export class CitizenRuntime {
     this.playerState.z = value.z;
     this.playerState.high = value.high;
     this.meta.presenceAt = now;
+    this.meta.playerX = value.x;
+    this.meta.playerZ = value.z;
     return true;
   }
 
@@ -164,7 +177,8 @@ export class CitizenRuntime {
       version: SAVE_VERSION,
       lastWall: now,
       worldRevision: (this.meta.worldRevision ?? 0) + 1,
-      presenceAt: this.meta.presenceAt ?? 0
+      presenceAt: this.meta.presenceAt ?? 0,
+      playerX: this.playerState.x, playerZ: this.playerState.z
     };
     this.persist(now, false);
     return true;
@@ -177,7 +191,8 @@ export class CitizenRuntime {
       ...city.runtimeState(), version: SAVE_VERSION,
       lastWall: this.meta?.lastWall ?? now,
       worldRevision: this.meta?.worldRevision ?? 0,
-      presenceAt: this.meta?.presenceAt ?? 0
+      presenceAt: this.meta?.presenceAt ?? 0,
+      playerX: this.playerState.x, playerZ: this.playerState.z
     };
     if (!this.storage || typeof this.storage.transactionSync !== 'function') {
       throw new Error('SQLite transaction API unavailable');
