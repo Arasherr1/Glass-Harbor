@@ -31,7 +31,8 @@ function fixture(now = 1_000_000) {
     );
     CREATE TABLE player_identities(
       player_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
-      expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0
+      expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0,
+      interaction_day TEXT, interactions_today INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE player_relationships(
       player_id TEXT NOT NULL, citizen_id TEXT NOT NULL, trust REAL NOT NULL DEFAULT 0,
