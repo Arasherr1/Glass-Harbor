@@ -42,7 +42,7 @@ function fixture(now = 1_000_000) {
     CREATE TABLE resident_interactions(
       interaction_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, citizen_id TEXT NOT NULL,
       topic TEXT NOT NULL, reply TEXT NOT NULL, trust_after REAL NOT NULL,
-      rapport_after REAL NOT NULL, created_at INTEGER NOT NULL
+      rapport_after REAL NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
     );
   `);
   const sql = {
