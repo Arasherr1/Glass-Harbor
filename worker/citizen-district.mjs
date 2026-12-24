@@ -137,7 +137,8 @@ export class CitizenDistrict extends DurableObject {
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(2, ?)', now);
-    this.sql.exec("INSERT INTO district_meta(meta_key, meta_value) VALUES(?, ?) ON CONFLICT(meta_key) DO UPDATE SET meta_value=excluded.meta_value", 'schema_version', '2');
+    this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(3, ?)', now);
+    this.sql.exec("INSERT INTO district_meta(meta_key, meta_value) VALUES(?, ?) ON CONFLICT(meta_key) DO UPDATE SET meta_value=excluded.meta_value", 'schema_version', '3');
   }
 
   async fetch(request) {
