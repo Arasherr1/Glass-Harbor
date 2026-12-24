@@ -287,6 +287,152 @@ export class CitizenDistrict extends DurableObject {
     }
   }
 
+  queueCognitionEvents(now) {
+    this.ctx.storage.transactionSync(() => {
+      const events = this.sql.exec(
+        "SELECT event_id, sequence, event_type, payload_json FROM world_events WHERE processed_at IS NULL ORDER BY sequence ASC LIMIT 16"
+      ).toArray();
+      for (const event of events) {
+        let payload;
+        try { payload = JSON.parse(event.payload_json); } catch { payload = null; }
+        const targets = payload ? this.citizens.cognitionWitnesses(payload) : [];
+        const priority = event.event_type === 'shot' ? 100
+          : event.event_type === 'clash' ? 80
+            : event.event_type === 'help' ? 60 : 20;
+        for (const number of targets.slice(0, 2)) {
+          const id = 'citizen_' + String(number + 1).padStart(3, '0');
+          const jobId = cognitionJobId(event.sequence, number);
+          this.sql.exec(
+            "INSERT OR IGNORE INTO reasoning_jobs(job_id,citizen_id,trigger_event_id,priority,status,due_at,attempts,context_hash,created_at) VALUES(?,?,?,?,'queued',?,0,?,?)",
+            jobId, id, event.event_id, priority, now, event.event_id + ':' + id, now
+          );
+        }
+        this.sql.exec(
+          "UPDATE world_events SET processed_at = ? WHERE event_id = ? AND processed_at IS NULL",
+          now, event.event_id
+        );
+      }
+    });
+  }
+
+  reserveCognitionBudget(now) {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const countKey = 'cognition_calls_' + day;
+    const lastKey = 'cognition_last_call_at';
+    return this.ctx.storage.transactionSync(() => {
+      const countRow = this.sql.exec(
+        'SELECT meta_value FROM district_meta WHERE meta_key = ? LIMIT 1', countKey
+      ).toArray()[0];
+      const lastRow = this.sql.exec(
+        'SELECT meta_value FROM district_meta WHERE meta_key = ? LIMIT 1', lastKey
+      ).toArray()[0];
+      const count = Math.max(0, Number(countRow?.meta_value ?? 0) || 0);
+      const last = Math.max(0, Number(lastRow?.meta_value ?? 0) || 0);
+      if (count >= COGNITION_DAILY_LIMIT) {
+        const tomorrow = Date.UTC(
+          new Date(now).getUTCFullYear(),
+          new Date(now).getUTCMonth(),
+          new Date(now).getUTCDate() + 1
+        );
+        return { ok: false, retryAt: tomorrow };
+      }
+      if (now - last < COGNITION_MIN_INTERVAL_MS) {
+        return { ok: false, retryAt: last + COGNITION_MIN_INTERVAL_MS };
+      }
+      this.sql.exec(
+        'INSERT OR REPLACE INTO district_meta(meta_key, meta_value) VALUES(?, ?)',
+        countKey, String(count + 1)
+      );
+      this.sql.exec(
+        'INSERT OR REPLACE INTO district_meta(meta_key, meta_value) VALUES(?, ?)',
+        lastKey, String(now)
+      );
+      return { ok: true, retryAt: now };
+    });
+  }
+
+  claimCognitionJob(now) {
+    return this.ctx.storage.transactionSync(() => {
+      const job = this.sql.exec(
+        "SELECT job_id,citizen_id,trigger_event_id,attempts FROM reasoning_jobs WHERE (status='queued' AND due_at<=?) OR (status='running' AND due_at<=?) ORDER BY priority DESC,due_at ASC,created_at ASC LIMIT 1",
+        now, now
+      ).toArray()[0];
+      if (!job) return null;
+      this.sql.exec(
+        "UPDATE reasoning_jobs SET status='running',due_at=?,attempts=attempts+1 WHERE job_id=?",
+        now + COGNITION_JOB_LEASE_MS, job.job_id
+      );
+      return { ...job, attempts: job.attempts + 1 };
+    });
+  }
+
+  updateCognitionJob(jobId, status, now, dueAt = now) {
+    this.sql.exec(
+      'UPDATE reasoning_jobs SET status = ?, due_at = ? WHERE job_id = ?',
+      status, dueAt, jobId
+    );
+  }
+
+  async processCognition(now = Date.now()) {
+    if (this.cognitionBusy || !this.env.AI) return;
+    this.cognitionBusy = true;
+    let job = null;
+    try {
+      this.queueCognitionEvents(now);
+      job = this.claimCognitionJob(now);
+      if (!job) return;
+      const budget = this.reserveCognitionBudget(now);
+      if (!budget.ok) {
+        this.updateCognitionJob(job.job_id, 'queued', now, budget.retryAt);
+        return;
+      }
+      const eventRow = this.sql.exec(
+        'SELECT event_id,payload_json FROM world_events WHERE event_id = ? LIMIT 1',
+        job.trigger_event_id
+      ).toArray()[0];
+      if (!eventRow) {
+        this.updateCognitionJob(job.job_id, 'failed', now);
+        return;
+      }
+      let event;
+      try { event = JSON.parse(eventRow.payload_json); } catch {}
+      const number = Number(job.citizen_id.slice(-3)) - 1;
+      const context = event ? this.citizens.cognitionContext(number, event) : null;
+      if (!context) {
+        this.updateCognitionJob(job.job_id, 'failed', now);
+        return;
+      }
+      const result = await this.env.AI.run(COGNITION_MODEL, {
+        messages: buildCognitionMessages(context),
+        tools: [COGNITION_TOOL],
+        tool_choice: 'required',
+        parallel_tool_calls: false,
+        max_completion_tokens: 160,
+        temperature: 0.2,
+        chat_template_kwargs: { enable_thinking: false }
+      });
+      const appraisal = parseCognitionToolResponse(result);
+      if (!appraisal) throw new Error('invalid_cognition_tool_output');
+      const completedAt = Date.now();
+      if (!this.citizens.applyCognition(number, appraisal, job.trigger_event_id, completedAt)) {
+        throw new Error('cognition_write_rejected');
+      }
+      this.updateCognitionJob(job.job_id, 'done', completedAt);
+    } catch (error) {
+      const failedAt = Date.now();
+      if (job) {
+        if (job.attempts >= COGNITION_MAX_ATTEMPTS) {
+          this.updateCognitionJob(job.job_id, 'failed', failedAt);
+        } else {
+          this.updateCognitionJob(job.job_id, 'queued', failedAt, failedAt + 5000);
+        }
+      }
+      console.error('citizen_cognition', String(error?.message ?? 'inference_error').slice(0, 80));
+    } finally {
+      this.cognitionBusy = false;
+    }
+  }
+
   sendError(socket, code) {
     try { socket.send(JSON.stringify({ type: 'ERROR', protocolVersion: WORLD_PROTOCOL_VERSION, code, authorityReady: false })); } catch {}
   }
