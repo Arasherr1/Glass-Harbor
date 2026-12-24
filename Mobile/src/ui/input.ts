@@ -3,6 +3,7 @@ import {MotionLook} from '../../../Web/Phone/motion.mjs'
 import spec from '../../.generated/touch.json'
 import {Game,emptyInput} from '../sim/game.ts'
 import {ammoTypes,gear} from '../sim/data.ts'
+import {citizenWorld} from '../net/citizen-world.ts'
 import type {Options} from '../sim/data.ts'
 import {bindings} from './guide.ts'
 import {Radial} from './radial.ts'
@@ -66,6 +67,20 @@ export class InputDeck{
     window.addEventListener('gamepaddisconnected',()=>{this.buttons=[];this.reset()})
   }
   touch:HTMLElement
+  private useTarget(){
+    const g=this.getGame();
+    // Campaign devices and story interactions retain priority. A nearby
+    // resident is the online fallback for the same physical Use control.
+    if(g.nearby){g.use();return;}
+    const resident=citizenWorld.nearestCitizen(g.s.x,g.s.z,2.8);
+    if(resident){
+      if(!citizenWorld.requestResidentInteraction(resident.citizenId,'greet')){
+        g.note('Halo','The citizen network is reconnecting. Try again shortly.',2);
+      }
+      return;
+    }
+    g.use();
+  }
   getGame:()=>Game
   live:()=>boolean
   select:(name:string)=>void
@@ -126,7 +141,7 @@ export class InputDeck{
       case 'interact':
         if(g.opts.holdUse){
           this.holding=on;this.hold=0
-        }else if(on)g.use()
+        }else if(on)this.useTarget()
         return
       case 'halo_scan':
         if(on){
@@ -361,7 +376,7 @@ export class InputDeck{
       const v=pad?.axes[k]??0,d=Math.max(.1,g.opts.deadZone)
       return Math.abs(v)<d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d)
     }
-    if(this.holding&&(this.hold+=dt)>=.38){this.holding=false;this.hold=0;g.use()}
+    if(this.holding&&(this.hold+=dt)>=.38){this.holding=false;this.hold=0;this.useTarget()}
     if(this.pad.deck==='scan'&&!g.scan)this.pad.tap('close')
     g.setLook((axis('ArrowRight','ArrowLeft')+analog(2))*dt*2.25,(axis('ArrowUp','ArrowDown')-analog(3))*dt*1.65)
     const out={...this.input,side:this.input.side+axis('right','left')+analog(0),forward:this.input.forward+axis('forward','backward')-analog(1)}
