@@ -95,7 +95,7 @@ export function panel(name:Panel,g:Game,slots:(Slot|null)[],inGame:boolean,confi
   const page=(title:string,subtitle:string,body:string,mode='')=>`<div class="page ${mode}">${header(title,subtitle)}<div class="scroll bodycopy">${body}</div></div>`
   switch(name){
     case 'chat':return page(personas[who],'Open line',chatBody(who,talk(g.s,who)))
-    case 'resident':return page(resident?.name??'Resident','Lantern Row / Conversation',residentPanel(resident??{citizenId:'',name:'Resident',reply:'',trust:0,rapport:0,pending:false}))
+    case 'resident':return page(resident?.name??'Resident','Lantern Row / Conversation',residentPanel(resident??{citizenId:'',name:'Resident',reply:'',trust:0,rapport:0,pending:false,known:false}))
     case 'equipment':return page('Equipment','Gear   /   Halo',equipment(g))
     case 'map':return page('District map','Halcyon Reach',map(g),'map-page')
     case 'journal':return page('Journal','Rook   /   Personal',journal(g))
