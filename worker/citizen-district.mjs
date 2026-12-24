@@ -64,7 +64,8 @@ export class CitizenDistrict extends DurableObject {
       CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
       CREATE TABLE IF NOT EXISTS player_identities(
         player_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0
+        expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0,
+        interaction_day TEXT, interactions_today INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS player_relationships(
         player_id TEXT NOT NULL, citizen_id TEXT NOT NULL, trust REAL NOT NULL DEFAULT 0,
@@ -75,7 +76,7 @@ export class CitizenDistrict extends DurableObject {
       CREATE TABLE IF NOT EXISTS resident_interactions(
         interaction_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, citizen_id TEXT NOT NULL,
         topic TEXT NOT NULL, reply TEXT NOT NULL, trust_after REAL NOT NULL,
-        rapport_after REAL NOT NULL, created_at INTEGER NOT NULL
+        rapport_after REAL NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS resident_interactions_player_time_idx
         ON resident_interactions(player_id,created_at DESC);
@@ -114,6 +115,13 @@ export class CitizenDistrict extends DurableObject {
     const sessionColumns = this.sql.exec('PRAGMA table_info(sessions)').toArray();
     if (!sessionColumns.some(column => column.name === 'player_id')) {
       this.sql.exec('ALTER TABLE sessions ADD COLUMN player_id TEXT');
+    }
+    const identityColumns = this.sql.exec('PRAGMA table_info(player_identities)').toArray();
+    if (!identityColumns.some(column => column.name === 'interaction_day')) {
+      this.sql.exec('ALTER TABLE player_identities ADD COLUMN interaction_day TEXT');
+    }
+    if (!identityColumns.some(column => column.name === 'interactions_today')) {
+      this.sql.exec('ALTER TABLE player_identities ADD COLUMN interactions_today INTEGER NOT NULL DEFAULT 0');
     }
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
@@ -183,6 +191,13 @@ export class CitizenDistrict extends DurableObject {
        VALUES(?,?,?,?,?,?,?,0,?)`,
       sessionId,tokenHash,WORLD_ID,districtId,now,expiresAt,now,identity.playerId
     );
+    // Expire anonymous player history and relationship state with its identity.
+    this.sql.exec('DELETE FROM resident_interactions WHERE expires_at <= ?',now);
+    this.sql.exec(
+      'DELETE FROM player_relationships WHERE player_id IN (SELECT player_id FROM player_identities WHERE expires_at <= ?)',
+      now
+    );
+    this.sql.exec('DELETE FROM player_identities WHERE expires_at <= ?',now);
     const status = this.citizens.status();
     const cookies = [makeWorldSessionCookie(sessionId,ticket,WORLD_SESSION_TTL_MS/1000)];
     if (identity.cookie) cookies.push(identity.cookie);
