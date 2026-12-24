@@ -3,6 +3,8 @@ export const WORLD_PROTOCOL_VERSION = 1;
 export const WORLD_WEBSOCKET_PROTOCOL = 'glass-harbor.world.v1';
 export const WORLD_SESSION_COOKIE = 'gh_world_session';
 export const WORLD_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+export const PLAYER_IDENTITY_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+export const PLAYER_IDENTITY_COOKIE = 'gh_player_identity';
 export const MAX_WORLD_SESSION_BODY = 1024;
 export const MAX_WORLD_MESSAGE_BYTES = 1024;
 export const MAX_WORLD_MESSAGES_PER_WINDOW = 40;
@@ -39,6 +41,27 @@ export function parseWorldSessionCookie(header) {
   }
   return null;
 }
+export function parsePlayerIdentityCookie(header) {
+  if (typeof header !== 'string' || header.length > 4096) return null;
+  for (const part of header.split(';')) {
+    const item = part.trim();
+    if (!item.startsWith(PLAYER_IDENTITY_COOKIE + '=')) continue;
+    const value = item.slice(PLAYER_IDENTITY_COOKIE.length + 1);
+    const dot = value.indexOf('.');
+    if (dot < 0) return null;
+    const playerId = value.slice(0, dot);
+    const ticket = value.slice(dot + 1);
+    if (!UUID.test(playerId) || !TICKET.test(ticket)) return null;
+    return { playerId, ticket };
+  }
+  return null;
+}
+export function makePlayerIdentityCookie(playerId, ticket, maxAgeSeconds) {
+  if (!UUID.test(playerId) || !TICKET.test(ticket)) throw new TypeError('Invalid player identity credentials');
+  const age = Math.max(0, Math.min(PLAYER_IDENTITY_TTL_MS / 1000, Math.floor(maxAgeSeconds)));
+  return `${PLAYER_IDENTITY_COOKIE}=${playerId}.${ticket}; Path=/api/world; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
+}
+
 export function makeWorldSessionCookie(sessionId, ticket, maxAgeSeconds) {
   if (!UUID.test(sessionId) || !TICKET.test(ticket)) throw new TypeError('Invalid world session credentials');
   const age = Math.max(0, Math.min(12 * 60 * 60, Math.floor(maxAgeSeconds)));
@@ -56,6 +79,11 @@ export function parseWorldClientMessage(raw) {
       typeof value.high === 'boolean' && Number.isFinite(value.x) && Number.isFinite(value.z) &&
       value.x >= -45 && value.x <= 45 && value.z >= -6 && value.z <= 160) return value;
   if (value.type === 'WORLD_STATUS_REQUEST' && keys === 'protocolVersion,seq,type') return value;
+  if (value.type === 'RESIDENT_INTERACTION' &&
+      keys === 'citizenId,interactionId,protocolVersion,seq,topic,type' &&
+      typeof value.citizenId === 'string' && /^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(value.citizenId) &&
+      typeof value.interactionId === 'string' && UUID.test(value.interactionId) &&
+      ['greet','ask_local','ask_work','thanks','challenge'].includes(value.topic)) return value;
   return null;
 }
 export function sameOrigin(request) {
