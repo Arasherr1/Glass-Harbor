@@ -81,7 +81,7 @@ export function parseWorldClientMessage(raw) {
   if (value.type === 'WORLD_STATUS_REQUEST' && keys === 'protocolVersion,seq,type') return value;
   if (value.type === 'RESIDENT_INTERACTION' &&
       keys === 'citizenId,interactionId,protocolVersion,seq,topic,type' &&
-      typeof value.citizenId === 'string' && /^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(value.citizenId) &&
+      typeof value.citizenId === 'string' && /^citizen_(00[1-9]|0[1-3]\d|040)$/.test(value.citizenId) &&
       typeof value.interactionId === 'string' && UUID.test(value.interactionId) &&
       ['greet','ask_local','ask_work','thanks','challenge'].includes(value.topic)) return value;
   return null;
