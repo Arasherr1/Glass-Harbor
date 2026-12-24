@@ -104,7 +104,7 @@ citizenWorld.onInteraction(result=>{
   residentReply=result.line??'Hello.';
   residentTrust=result.trust??residentTrust;
   residentRapport=result.rapport??residentRapport;
-  residentRelationshipKnown=finite(result.trust)&&finite(result.rapport);
+  residentRelationshipKnown=typeof result.trust==='number'&&Number.isFinite(result.trust)&&typeof result.rapport==='number'&&Number.isFinite(result.rapport);
   residentError='';
   if(current==='resident')refresh()
   else game.note(result.name??'Resident',result.line??'Hello.',4.5);
