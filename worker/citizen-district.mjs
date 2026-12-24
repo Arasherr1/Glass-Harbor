@@ -120,9 +120,11 @@ export class CitizenDistrict extends DurableObject {
       sessionId, tokenHash, WORLD_ID, districtId, now, expiresAt, now
     );
     const cookie = makeWorldSessionCookie(sessionId, ticket, WORLD_SESSION_TTL_MS / 1000);
+    const status = this.citizens.status();
     return json({
       protocolVersion: WORLD_PROTOCOL_VERSION, worldId: WORLD_ID, districtId,
-      sessionId, expiresAt, npcSimulation: 'not-enabled', authorityReady: false
+      sessionId, expiresAt, npcSimulation: status.npcSimulation,
+      authorityReady: status.authorityReady, activeAgents: status.activeAgents
     }, 201, { 'Set-Cookie': cookie });
   }
 
