@@ -101,6 +101,8 @@ export class CitizenRuntime {
       this.playerState.x = finite(meta.playerX) ? clamp(meta.playerX, -45, 45) : 0;
       this.playerState.z = finite(meta.playerZ) ? clamp(meta.playerZ, -6, 160) : 0;
       this.city.resume(this.playerState, restoredMeta);
+      // Keep the Durable Object's event cursor authoritative even if resume logic changes.
+      this.city.eventSequence = restoredMeta.eventSequence;
       this.meta = {
         ...restoredMeta, version: SAVE_VERSION,
         lastWall: finite(meta.lastWall) ? meta.lastWall : now,
