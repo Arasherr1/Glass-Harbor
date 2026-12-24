@@ -112,9 +112,11 @@ export class CitizenRuntime {
     ).toArray()) {
       let relation;
       try { relation = JSON.parse(row.payload_json); } catch { continue; }
+      const otherId = Number(row.other_citizen_id.slice(-3)) - 1;
+      if (!Number.isInteger(otherId) || otherId < 0 || otherId >= names.length) continue;
       const affinity = finite(relation?.affinity) ? relation.affinity : 0;
       const list = edges.get(row.citizen_id) ?? [];
-      list.push([Number(row.other_citizen_id.slice(-3)) - 1, affinity]);
+      list.push([otherId, affinity]);
       edges.set(row.citizen_id, list);
     }
     for (const [owner, list] of edges) {
@@ -127,6 +129,24 @@ export class CitizenRuntime {
     ).toArray()) {
       this.memoryCache.set(row.memory_id, row.payload_json);
     }
+  }
+
+  setPlayerPresence(value, now = Date.now()) {
+    if (!value || !finite(value.x) || !finite(value.z) || typeof value.high !== 'boolean') return false;
+    if (value.x < -45 || value.x > 45 || value.z < -6 || value.z > 160) return false;
+    const previousAt = this.meta?.presenceAt ?? 0;
+    if (previousAt > 0 && this.playerState) {
+      const elapsed = clamp((now - previousAt) / 1000, 0.05, 5);
+      const distance = Math.hypot(value.x - this.playerState.x, value.z - this.playerState.z);
+      // Presence is an observation, never an NPC write. Reject impossible
+      // teleports while allowing elevators and ordinary sprint movement.
+      if (distance > elapsed * 12 + 4) return false;
+    }
+    this.playerState.x = value.x;
+    this.playerState.z = value.z;
+    this.playerState.high = value.high;
+    this.meta.presenceAt = now;
+    return true;
   }
 
   advance(now = Date.now()) {
@@ -143,7 +163,8 @@ export class CitizenRuntime {
       ...this.city.runtimeState(),
       version: SAVE_VERSION,
       lastWall: now,
-      worldRevision: (this.meta.worldRevision ?? 0) + 1
+      worldRevision: (this.meta.worldRevision ?? 0) + 1,
+      presenceAt: this.meta.presenceAt ?? 0
     };
     this.persist(now, false);
     return true;
