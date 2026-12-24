@@ -52,6 +52,9 @@ export function parseWorldClientMessage(raw) {
   if (value.protocolVersion !== WORLD_PROTOCOL_VERSION || !Number.isSafeInteger(value.seq) || value.seq < 1) return null;
   const keys = Object.keys(value).sort().join(',');
   if (value.type === 'HEARTBEAT' && keys === 'protocolVersion,seq,type') return value;
+  if (value.type === 'HEARTBEAT' && keys === 'high,protocolVersion,seq,type,x,z' &&
+      typeof value.high === 'boolean' && Number.isFinite(value.x) && Number.isFinite(value.z) &&
+      value.x >= -45 && value.x <= 45 && value.z >= -6 && value.z <= 160) return value;
   if (value.type === 'WORLD_STATUS_REQUEST' && keys === 'protocolVersion,seq,type') return value;
   return null;
 }
