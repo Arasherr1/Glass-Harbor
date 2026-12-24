@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { CitizenRuntime } from './citizen-runtime.mjs';
 import {
   WORLD_ID, WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_SESSION_TTL_MS,
   WORLD_WEBSOCKET_PROTOCOL, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS,
@@ -31,6 +32,7 @@ export class CitizenDistrict extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.ensureSchema();
+    this.citizens = new CitizenRuntime(this.sql, this.ctx.storage, Date.now());
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = socket.deserializeAttachment();
       if (!attachment || attachment.version !== 1 || typeof attachment.sessionId !== 'string') {
@@ -164,10 +166,17 @@ export class CitizenDistrict extends DurableObject {
     this.sql.exec('UPDATE sessions SET last_seen_at = ? WHERE session_id = ?', Date.now(), sessionId);
     server.send(JSON.stringify({
       type: 'WORLD_SNAPSHOT', protocolVersion: WORLD_PROTOCOL_VERSION, worldId: WORLD_ID,
-      districtId, serverTime: Date.now(), worldRevision: 0, snapshotRevision: 0,
-      baseRevision: null, citizens: [], npcSimulation: 'not-enabled', authorityReady: false
+      districtId, serverTime: Date.now(),
+      worldRevision: this.citizens.status().worldRevision,
+      snapshotRevision: this.citizens.status().worldRevision,
+      baseRevision: null, citizens: this.citizens.snapshot(),
+      ...this.citizens.status()
     }));
-    server.send(JSON.stringify(foundationStatus(districtId)));
+    server.send(JSON.stringify({
+      ...foundationStatus(districtId),
+      ...this.citizens.status(),
+      type: 'WORLD_STATUS'
+    }));
     return new Response(null, {
       status: 101, webSocket: client,
       headers: { 'Sec-WebSocket-Protocol': WORLD_WEBSOCKET_PROTOCOL }
@@ -219,10 +228,34 @@ export class CitizenDistrict extends DurableObject {
     if (parsed.type === 'HEARTBEAT') {
       socket.send(JSON.stringify({
         type: 'HEARTBEAT_ACK', protocolVersion: WORLD_PROTOCOL_VERSION,
-        seq: parsed.seq, serverTime: now, worldRevision: 0, authorityReady: false
+        seq: parsed.seq, serverTime: now,
+        worldRevision: this.citizens.status().worldRevision,
+        authorityReady: true
       }));
+      if (this.citizens.advance(now)) {
+        const status = this.citizens.status();
+        const delta = JSON.stringify({
+          type: 'WORLD_DELTA',
+          protocolVersion: WORLD_PROTOCOL_VERSION,
+          worldId: WORLD_ID,
+          districtId: attachment.districtId,
+          serverTime: now,
+          worldRevision: status.worldRevision,
+          baseRevision: status.worldRevision - 1,
+          citizens: this.citizens.snapshot(),
+          npcSimulation: status.npcSimulation,
+          authorityReady: status.authorityReady
+        });
+        for (const peer of this.ctx.getWebSockets('district')) {
+          try { peer.send(delta); } catch {}
+        }
+      }
     } else {
-      socket.send(JSON.stringify(foundationStatus(attachment.districtId, now)));
+      socket.send(JSON.stringify({
+        ...foundationStatus(attachment.districtId, now),
+        ...this.citizens.status(),
+        type: 'WORLD_STATUS'
+      }));
     }
   }
 
