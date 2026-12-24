@@ -93,6 +93,16 @@ export function sameOrigin(request) {
   catch { return false; }
 }
 
+export function hasFreshPlayerPresence(attachment, now, maxAgeMs = 2_500) {
+  if (!attachment || typeof attachment !== 'object' || !Number.isFinite(now) ||
+      !Number.isFinite(attachment.lastPlayerAt) || attachment.lastPlayerAt <= 0 ||
+      now < attachment.lastPlayerAt || now - attachment.lastPlayerAt > maxAgeMs ||
+      !Number.isFinite(attachment.lastPlayerX) || !Number.isFinite(attachment.lastPlayerZ) ||
+      attachment.lastPlayerX < -45 || attachment.lastPlayerX > 45 ||
+      attachment.lastPlayerZ < -6 || attachment.lastPlayerZ > 160) return false;
+  return true;
+}
+
 export function consumeWorldMessageBudget(attachment, now) {
   if (!attachment || typeof attachment !== 'object' || !Number.isFinite(now)) return false;
   if (!Number.isFinite(attachment.windowStartedAt) ||
