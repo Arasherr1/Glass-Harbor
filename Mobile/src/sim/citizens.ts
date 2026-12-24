@@ -11,7 +11,7 @@ import {angle,bearing,blocked,clearLine,dist,path} from './layout.ts'
 import type {Barrier,Point} from './layout.ts'
 import type {State} from './state.ts'
 export type Bang=Point&{range:number;time:number}
-import {awake} from './encounters.ts'
+import {awake} from './awake.ts'
 
 export const DAY=480
 export const SEED=913
@@ -37,7 +37,7 @@ export type CityEvent={kind:MemoryKind|'shot'|'help';x:number;z:number;at:number
 // Math.hypot is slow for two arguments; distances here are small and well scaled.
 const len=(x:number,y:number)=>Math.sqrt(x*x+y*y)
 const clamp=(v:number,a=0,b=1)=>Math.min(b,Math.max(a,v))
-function random(seed:number){
+export function random(seed:number){
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 }
 // Everything is reachable in the finished district; story gates only hide people.
