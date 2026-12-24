@@ -145,14 +145,6 @@ export class CitizenRuntime {
   setPlayerPresence(value, now = Date.now()) {
     if (!value || !finite(value.x) || !finite(value.z) || typeof value.high !== 'boolean') return false;
     if (value.x < -45 || value.x > 45 || value.z < -6 || value.z > 160) return false;
-    const previousAt = this.meta?.presenceAt ?? 0;
-    if (previousAt > 0 && this.playerState) {
-      const elapsed = clamp((now - previousAt) / 1000, 0.05, 5);
-      const distance = Math.hypot(value.x - this.playerState.x, value.z - this.playerState.z);
-      // Presence is an observation, never an NPC write. Reject impossible
-      // teleports while allowing elevators and ordinary sprint movement.
-      if (distance > elapsed * 12 + 4) return false;
-    }
     this.playerState.x = value.x;
     this.playerState.z = value.z;
     this.playerState.high = value.high;
