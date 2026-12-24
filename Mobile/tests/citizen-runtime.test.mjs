@@ -202,17 +202,23 @@ test('cognitive event sequence survives Durable Object runtime reconstruction', 
 });
 
 
-test('resident conversations require proximity and durably change per-player trust and memory', () => {
+test('resident conversations validate proximity and persist isolated per-player trust and history', () => {
   const f = fixture();
   const runtime = new CitizenRuntime(f.sql, f.storage, f.now);
   const playerId = '10000000-0000-4000-8000-000000000001';
-  f.db.prepare(
-    'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,0)'
-  ).run(playerId,'a'.repeat(64),f.now,f.now+90*24*60*60*1000);
+  const secondPlayerId = '10000000-0000-4000-8000-000000000002';
+  for (const id of [playerId,secondPlayerId]) {
+    f.db.prepare(
+      'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,0)'
+    ).run(id,'a'.repeat(64),f.now,f.now+90*24*60*60*1000);
+  }
   const citizen = runtime.city.citizens[0];
   citizen.needs.fear = 0;
   citizen.goal = 'rest';
   const near = {x:citizen.x+.4,z:citizen.z+.4};
+  const originalRevision = citizen.revision;
+  const originalMemory = JSON.stringify(citizen.memory);
+  const originalWorldRevision = runtime.status().worldRevision;
   const firstId = '20000000-0000-4000-8000-000000000001';
   const first = runtime.residentInteraction(
     playerId,'citizen_001','greet',firstId,near.x,near.z,f.now+1_000
@@ -228,22 +234,17 @@ test('resident conversations require proximity and durably change per-player tru
     "SELECT trust,rapport,interactions,revision FROM player_relationships WHERE player_id=? AND citizen_id='citizen_001'"
   ).get(playerId);
   assert.deepEqual(relation,{trust:.008,rapport:.018,interactions:1,revision:1});
-  const saved = f.db.prepare(
-    "SELECT payload_json FROM citizens WHERE citizen_id='citizen_001'"
-  ).get();
-  assert.ok(JSON.parse(saved.payload_json).memory.some(m=>m.kind==='chat'&&m.who===-2));
-  assert.equal(f.db.prepare(
-    "SELECT COUNT(*) AS n FROM resident_interactions WHERE player_id=?"
-  ).get(playerId).n,1);
-  assert.equal(f.db.prepare(
-    "SELECT COUNT(*) AS n FROM world_events WHERE event_type='chat'"
-  ).get().n,1);
-  const eventPayload=JSON.parse(f.db.prepare(
-    "SELECT payload_json FROM world_events WHERE event_type='chat' ORDER BY sequence LIMIT 1"
-  ).get().payload_json);
-  const cognitionContext=runtime.cognitionContext(0,eventPayload);
-  assert.deepEqual(cognitionContext.playerRelationship,{trust:.008,rapport:.018,interactions:1});
-  assert.ok(cognitionContext.recentMemories.some(memory=>memory.person==='Player'));
+  const history = f.db.prepare(
+    'SELECT topic,reply,trust_after,rapport_after,expires_at FROM resident_interactions WHERE interaction_id=?'
+  ).get(firstId);
+  assert.deepEqual(history,{
+    topic:'greet',reply:first.line,trust_after:.008,rapport_after:.018,
+    expires_at:f.now+1_000+90*24*60*60*1000
+  });
+  assert.equal(JSON.stringify(citizen.memory),originalMemory,
+    'private per-player conversation must not be written into shared citizen memory');
+  assert.equal(citizen.revision,originalRevision);
+  assert.equal(runtime.status().worldRevision,originalWorldRevision);
 
   const duplicate = runtime.residentInteraction(
     playerId,'citizen_001','greet',firstId,near.x,near.z,f.now+1_100
@@ -276,10 +277,23 @@ test('resident conversations require proximity and durably change per-player tru
   assert.equal(f.db.prepare(
     "SELECT interactions FROM player_relationships WHERE player_id=? AND citizen_id='citizen_001'"
   ).get(playerId).interactions,2);
-  const metadata = JSON.parse(f.db.prepare(
-    "SELECT meta_value FROM district_meta WHERE meta_key='citizen_runtime_v1'"
-  ).get().meta_value);
-  assert.equal(metadata.eventSequence,2);
+
+  const otherPlayer = runtime.residentInteraction(
+    secondPlayerId,'citizen_001','greet','20000000-0000-4000-8000-000000000005',
+    near.x,near.z,f.now+7_000
+  );
+  assert.equal(otherPlayer.ok,true);
+  assert.equal(otherPlayer.trust,.008);
+  assert.equal(f.db.prepare(
+    "SELECT trust FROM player_relationships WHERE player_id=? AND citizen_id='citizen_001'"
+  ).get(playerId).trust,-.037);
+  assert.equal(f.db.prepare(
+    "SELECT trust FROM player_relationships WHERE player_id=? AND citizen_id='citizen_001'"
+  ).get(secondPlayerId).trust,.008);
+  assert.equal(f.db.prepare(
+    "SELECT COUNT(*) AS n FROM resident_interactions WHERE player_id=?"
+  ).get(playerId).n,2);
+  assert.equal(runtime.status().worldRevision,originalWorldRevision);
 });
 
 test('resident conversations reject fleeing or highly frightened citizens and invalid identities', () => {
@@ -300,4 +314,22 @@ test('resident conversations reject fleeing or highly frightened citizens and in
     'not-a-player','citizen_001','greet','20000000-0000-4000-8000-000000000002',
     citizen.x,citizen.z,f.now+2_000
   ),{ok:false,code:'invalid_interaction'});
+});
+
+test('resident interaction daily cap is enforced per anonymous player identity', () => {
+  const f = fixture();
+  const runtime = new CitizenRuntime(f.sql, f.storage, f.now);
+  const playerId = '10000000-0000-4000-8000-000000000001';
+  const now = f.now + 2_000;
+  const day = new Date(now).toISOString().slice(0,10);
+  f.db.prepare(
+    'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at,interaction_day,interactions_today) VALUES(?,?,?,?,0,?,100)'
+  ).run(playerId,'a'.repeat(64),f.now,f.now+90*24*60*60*1000,day);
+  const citizen = runtime.city.citizens[0];
+  citizen.needs.fear = 0;
+  citizen.goal = 'rest';
+  assert.deepEqual(runtime.residentInteraction(
+    playerId,'citizen_001','greet','20000000-0000-4000-8000-000000000009',
+    citizen.x,citizen.z,now
+  ),{ok:false,code:'daily_limit'});
 });
