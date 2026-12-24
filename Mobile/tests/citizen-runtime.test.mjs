@@ -278,7 +278,7 @@ test('resident conversations persist per-player trust without changing shared ci
   assert.deepEqual(tooFar,{ok:false,code:'too_far'});
   const cooldown=runtime.residentInteraction(
     playerA,'citizen_002','ask_local','5c83ef21-bf5d-4bb7-9c0e-1c8b6a3e8423',
-    runtime.city.citizens[1].x,runtime.city.citizens[1].z,f.now+8_100
+    runtime.city.citizens[1].x,runtime.city.citizens[1].z,f.now+5_600
   );
   assert.deepEqual(cooldown,{ok:false,code:'cooldown'});
 });
