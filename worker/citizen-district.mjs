@@ -379,7 +379,7 @@ export class CitizenDistrict extends DurableObject {
         : {ok:false,code:'player_presence_stale'};
       socket.send(JSON.stringify({
         type:'RESIDENT_INTERACTION_RESULT',protocolVersion:WORLD_PROTOCOL_VERSION,
-        ...result
+        ...result,interactionId:parsed.interactionId,citizenId:parsed.citizenId
       }));
       if (result.ok && !result.replayed) this.ctx.waitUntil(this.processCognition(now));
     } else {
