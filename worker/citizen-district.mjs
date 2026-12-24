@@ -226,6 +226,11 @@ export class CitizenDistrict extends DurableObject {
     socket.serializeAttachment(attachment);
     this.sql.exec('UPDATE sessions SET last_seen_at = ? WHERE session_id = ?', now, attachment.sessionId);
     if (parsed.type === 'HEARTBEAT') {
+      if (Object.prototype.hasOwnProperty.call(parsed, 'x') &&
+          !this.citizens.setPlayerPresence(parsed, now)) {
+        this.sendError(socket, 'player_presence');
+        return;
+      }
       socket.send(JSON.stringify({
         type: 'HEARTBEAT_ACK', protocolVersion: WORLD_PROTOCOL_VERSION,
         seq: parsed.seq, serverTime: now,
