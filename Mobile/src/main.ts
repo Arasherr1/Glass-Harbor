@@ -81,8 +81,9 @@ citizenWorld.onState(state=>{
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
 })
 citizenWorld.onInteraction(result=>{
-  if(!inGame||!residentTarget||result.citizenId!==residentTarget.citizenId)return;
+  if(!inGame||!residentTarget||result.citizenId!==residentTarget.citizenId||!result.interactionId||result.interactionId!==residentInteractionId)return;
   residentPending=false;
+  residentInteractionId=null;
   residentRequest++;
   if(!result.ok){
     const messages:Record<string,string>={
@@ -114,7 +115,7 @@ const vault=new Saves(toast)
 const slots=vault.slots
 let talkWith:Persona='lull'
 let residentTarget:CitizenSnapshot|null=null
-let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRequest=0
+let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRequest=0,residentInteractionId:string|null=null
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
@@ -374,7 +375,7 @@ function action(id:string){
     const target=citizenWorld.nearestCitizen(game.s.x,game.s.z,2.8)
     if(!target){game.note('Halo','No resident is close enough to talk.',2);return}
     residentTarget=target;residentReply='';residentError='';residentPending=false
-    residentRequest++;residentTrust=0;residentRapport=0
+    residentRequest++;residentInteractionId=null;residentTrust=0;residentRapport=0
     show('resident');return
   }
   if(id.startsWith('resident-topic-')){
@@ -382,13 +383,15 @@ function action(id:string){
     if(!residentTarget||residentPending)return
     residentPending=true;residentError=''
     const request=++residentRequest
-    if(!citizenWorld.requestResidentInteraction(residentTarget.citizenId,topic)){
+    const interactionId=citizenWorld.requestResidentInteraction(residentTarget.citizenId,topic)
+    if(!interactionId){
       residentPending=false
       residentError='The citizen network is reconnecting. Try again shortly.'
     }else{
+      residentInteractionId=interactionId
       window.setTimeout(()=>{
-        if(!residentPending||residentRequest!==request)return
-        residentPending=false
+        if(!residentPending||residentRequest!==request||residentInteractionId!==interactionId)return
+        residentPending=false;residentInteractionId=null
         residentError='No reply yet. Check the connection and try again.'
         if(current==='resident')refresh()
       },9_000)
