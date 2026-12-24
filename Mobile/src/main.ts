@@ -95,7 +95,7 @@ citizenWorld.onInteraction(result=>{
   if(!inGame)return;
   if(!result.ok){
     const messages:Record<string,string>={
-      too_far:'Move closer to speak with them.',
+      too_far:'Move closer to speak with them.',\n      player_presence_stale:'The harbor is still locating you. Try again in a moment.',
       resident_unavailable:'They are too frightened or busy to talk right now.',
       cooldown:'Give them a moment before speaking again.',
       player_identity:'Your resident profile needs to reconnect.',
