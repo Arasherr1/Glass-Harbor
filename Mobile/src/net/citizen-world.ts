@@ -31,6 +31,18 @@ export type CitizenSnapshot = {
   revision: number;
 };
 
+export type ResidentTopic = 'greet'|'ask_local'|'ask_work'|'thanks'|'challenge';
+export type ResidentInteractionResult = {
+  ok:boolean;
+  interactionId?:string;
+  citizenId?:string;
+  name?:string;
+  line?:string;
+  trust?:number;
+  rapport?:number;
+  replayed?:boolean;
+  code?:string;
+};
 type Presence = {x:number;z:number;high:boolean};
 type Envelope = {
   type?: string;
@@ -132,7 +144,7 @@ export class CitizenWorldClient {
   private reconnectTimer=0;
   private reconnectAttempt=0;
   private generation=0;
-  private stateListener:(state:CitizenConnectionState)=>void=()=>{};
+  private stateListener:(state:CitizenConnectionState)=>void=()=>{};\n  private interactionListener:(result:ResidentInteractionResult)=>void=()=>{};
   private presenceProvider:(()=>Presence)|null=null;
   private from:CitizenSnapshot[]=[];
   private to:CitizenSnapshot[]=[];
@@ -145,6 +157,33 @@ export class CitizenWorldClient {
   onState(listener:(state:CitizenConnectionState)=>void){
     this.stateListener=listener;
     listener(this.state);
+  }
+
+  onInteraction(listener:(result:ResidentInteractionResult)=>void){
+    this.interactionListener=listener;
+  }
+
+  nearestCitizen(x:number,z:number,radius=2.8):CitizenSnapshot|null{
+    if(!this.authorityReady||!finite(x)||!finite(z))return null;
+    let nearest:CitizenSnapshot|null=null,best=radius;
+    for(const citizen of this.sample()){
+      const distance=Math.hypot(citizen.x-x,citizen.z-z);
+      if(distance<best){best=distance;nearest=citizen;}
+    }
+    return nearest;
+  }
+
+  requestResidentInteraction(citizenId:string,topic:ResidentTopic='greet'){
+    const socket=this.socket;
+    if(!this.authorityReady||!socket||socket.readyState!==WebSocket.OPEN||
+       !/^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(citizenId)||
+       !['greet','ask_local','ask_work','thanks','challenge'].includes(topic))return false;
+    const message={
+      type:'RESIDENT_INTERACTION',protocolVersion:PROTOCOL_VERSION,seq:++this.seq,
+      interactionId:crypto.randomUUID(),citizenId,topic
+    };
+    try{socket.send(JSON.stringify(message));return true}
+    catch{try{socket.close()}catch{};return false}
   }
 
   connect(presenceProvider:()=>Presence){
@@ -308,6 +347,23 @@ export class CitizenWorldClient {
     }
     if(message.type==='HEARTBEAT_ACK'){
       this.lastHeartbeatAckAt=performance.now();
+      return;
+    }
+    if(message.type==='RESIDENT_INTERACTION_RESULT'){
+      const valid=typeof message.ok==='boolean'&&
+        typeof message.interactionId==='string'&&/^[0-9a-f-]{36}$/i.test(message.interactionId)&&
+        typeof message.citizenId==='string'&&/^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(message.citizenId);
+      if(!valid)return;
+      const result:ResidentInteractionResult={
+        ok:message.ok,interactionId:message.interactionId,citizenId:message.citizenId,
+        ...(typeof message.name==='string'&&message.name.length<=32?{name:message.name}:{}),
+        ...(typeof message.line==='string'&&message.line.length<=180?{line:message.line}:{}),
+        ...(finite(message.trust)?{trust:clamp(message.trust,-1,1)}:{}),
+        ...(finite(message.rapport)?{rapport:clamp(message.rapport)}:{}),
+        ...(message.replayed===true?{replayed:true}:{}),
+        ...(typeof message.code==='string'?{code:message.code.slice(0,32)}:{})
+      };
+      this.interactionListener(result);
       return;
     }
     if(message.type==='ERROR'){

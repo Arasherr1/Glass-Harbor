@@ -3,21 +3,28 @@ import { CitizenRuntime } from './citizen-runtime.mjs';
 import { COGNITION_MODEL, COGNITION_TOOL, COGNITION_DAILY_LIMIT, COGNITION_MIN_INTERVAL_MS, COGNITION_JOB_LEASE_MS, COGNITION_MAX_ATTEMPTS, buildCognitionMessages, cognitionJobId, parseCognitionToolResponse } from './citizen-cognition.mjs';
 import {
   WORLD_ID, WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_SESSION_TTL_MS,
+  PLAYER_IDENTITY_TTL_MS, parsePlayerIdentityCookie, makePlayerIdentityCookie,
   WORLD_WEBSOCKET_PROTOCOL, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS,
   isPlayableDistrict, parseWorldSessionRequest, parseWorldSessionCookie,
   parseWorldClientMessage, makeWorldSessionCookie, sameOrigin,
   consumeWorldMessageBudget
 } from './world-protocol.mjs';
 
-const json = (value, status = 200, extra = {}) => new Response(JSON.stringify(value), {
-  status,
-  headers: {
+const json = (value, status = 200, extra = {}) => {
+  const headers = new Headers({
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    ...extra
+    'X-Content-Type-Options': 'nosniff'
+  });
+  for (const [key, item] of Object.entries(extra)) {
+    if (key.toLowerCase() === 'set-cookie' && Array.isArray(item)) {
+      for (const cookie of item) headers.append('Set-Cookie', cookie);
+    } else {
+      headers.set(key, String(item));
+    }
   }
-});
+  return new Response(JSON.stringify(value), { status, headers });
+};
 const bytesToHex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 const randomTicket = () => bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
 const hashTicket = async ticket => bytesToHex(new Uint8Array(
@@ -38,7 +45,7 @@ export class CitizenDistrict extends DurableObject {
     this.citizens = new CitizenRuntime(this.sql, this.ctx.storage, Date.now());
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = socket.deserializeAttachment();
-      if (!attachment || attachment.version !== 1 || typeof attachment.sessionId !== 'string') {
+      if (!attachment || attachment.version !== 1 || typeof attachment.sessionId !== 'string' || typeof attachment.playerId !== 'string') {
         try { socket.close(4002, 'Invalid session attachment'); } catch {}
       }
     }
@@ -86,8 +93,14 @@ export class CitizenDistrict extends DurableObject {
         revision INTEGER NOT NULL, updated_at INTEGER NOT NULL
       );
     `);
+    // Existing installs may have the Phase 1 sessions table without player_id.
+    const sessionColumns = this.sql.exec('PRAGMA table_info(sessions)').toArray();
+    if (!sessionColumns.some(column => column.name === 'player_id')) {
+      this.sql.exec('ALTER TABLE sessions ADD COLUMN player_id TEXT');
+    }
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
+    this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(2, ?)', now);
     this.sql.exec('INSERT OR IGNORE INTO district_meta(meta_key, meta_value) VALUES(?, ?)', 'schema_version', '1');
   }
 
@@ -98,7 +111,7 @@ export class CitizenDistrict extends DurableObject {
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       const input = parseWorldSessionRequest(await request.text());
       if (!input) return json({ error: 'request' }, 400);
-      return this.createSession(input.districtId);
+      return this.createSession(input.districtId, request);
     }
     if (url.pathname === '/api/world/connect') {
       if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -113,26 +126,54 @@ export class CitizenDistrict extends DurableObject {
     return json({ error: 'not_found' }, 404);
   }
 
-  async createSession(districtId) {
+  async resolvePlayerIdentity(cookieHeader, now) {
+    const credentials = parsePlayerIdentityCookie(cookieHeader);
+    if (credentials) {
+      const rows = this.sql.exec(
+        'SELECT token_hash,expires_at FROM player_identities WHERE player_id = ? LIMIT 1',
+        credentials.playerId
+      ).toArray();
+      const row = rows[0];
+      if (row && row.expires_at > now &&
+          await hashTicket(credentials.ticket) === row.token_hash) {
+        return {playerId:credentials.playerId,cookie:null};
+      }
+    }
+    const playerId = crypto.randomUUID();
+    const ticket = randomTicket();
+    const expiresAt = now + PLAYER_IDENTITY_TTL_MS;
+    this.sql.exec(
+      'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,0)',
+      playerId,await hashTicket(ticket),now,expiresAt
+    );
+    return {
+      playerId,
+      cookie:makePlayerIdentityCookie(playerId,ticket,PLAYER_IDENTITY_TTL_MS/1000)
+    };
+  }
+
+  async createSession(districtId, request) {
     if (!isPlayableDistrict(districtId)) return json({ error: 'district' }, 400);
     const now = Date.now();
+    const identity = await this.resolvePlayerIdentity(request.headers.get('Cookie'),now);
     const sessionId = crypto.randomUUID();
     const ticket = randomTicket();
     const tokenHash = await hashTicket(ticket);
     const expiresAt = now + WORLD_SESSION_TTL_MS;
     this.sql.exec('DELETE FROM sessions WHERE expires_at <= ? OR revoked = 1', now);
     this.sql.exec(
-      `INSERT INTO sessions(session_id, token_hash, world_id, district_id, created_at, expires_at, last_seen_at, revoked)
-       VALUES(?, ?, ?, ?, ?, ?, ?, 0)`,
-      sessionId, tokenHash, WORLD_ID, districtId, now, expiresAt, now
+      `INSERT INTO sessions(session_id,token_hash,world_id,district_id,created_at,expires_at,last_seen_at,revoked,player_id)
+       VALUES(?,?,?,?,?,?,?,0,?)`,
+      sessionId,tokenHash,WORLD_ID,districtId,now,expiresAt,now,identity.playerId
     );
-    const cookie = makeWorldSessionCookie(sessionId, ticket, WORLD_SESSION_TTL_MS / 1000);
     const status = this.citizens.status();
+    const cookies = [makeWorldSessionCookie(sessionId,ticket,WORLD_SESSION_TTL_MS/1000)];
+    if (identity.cookie) cookies.push(identity.cookie);
     return json({
       protocolVersion: WORLD_PROTOCOL_VERSION, worldId: WORLD_ID, districtId,
       sessionId, expiresAt, npcSimulation: status.npcSimulation,
       authorityReady: status.authorityReady, activeAgents: status.activeAgents
-    }, 201, { 'Set-Cookie': cookie });
+    },201,{'Set-Cookie':cookies});
   }
 
   async connect(request, url) {
@@ -146,7 +187,7 @@ export class CitizenDistrict extends DurableObject {
     const cookie = parseWorldSessionCookie(request.headers.get('Cookie'));
     if (!cookie || cookie.sessionId !== sessionId) return json({ error: 'session' }, 401);
     const rows = this.sql.exec(
-      'SELECT token_hash, world_id, district_id, expires_at, revoked FROM sessions WHERE session_id = ? LIMIT 1',
+      'SELECT token_hash, world_id, district_id, expires_at, revoked, player_id FROM sessions WHERE session_id = ? LIMIT 1',
       sessionId
     ).toArray();
     const row = rows[0];
@@ -168,7 +209,7 @@ export class CitizenDistrict extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.serializeAttachment({
-      version: 1, sessionId, districtId, lastClientSeq: 0,
+      version: 1, sessionId, playerId: row.player_id, districtId, lastClientSeq: 0,
       windowStartedAt: Date.now(), windowCount: 0, invalidMessages: 0,
       lastPlayerX: null, lastPlayerZ: null, lastPlayerAt: 0
     });
@@ -195,7 +236,7 @@ export class CitizenDistrict extends DurableObject {
 
   webSocketMessage(socket, message) {
     const attachment = socket.deserializeAttachment();
-    if (!attachment || attachment.version !== 1) {
+    if (!attachment || attachment.version !== 1 || typeof attachment.playerId !== 'string') {
       try { socket.close(4002, 'Invalid session'); } catch {}
       return;
     }
@@ -281,6 +322,16 @@ export class CitizenDistrict extends DurableObject {
       // AI runs outside the heartbeat response path. Persistent leases make
       // retries safe when this Durable Object hibernates or is reconstructed.
       this.ctx.waitUntil(this.processCognition(now));
+    } else if (parsed.type === 'RESIDENT_INTERACTION') {
+      const result = this.citizens.residentInteraction(
+        attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
+        attachment.lastPlayerX,attachment.lastPlayerZ,now
+      );
+      socket.send(JSON.stringify({
+        type:'RESIDENT_INTERACTION_RESULT',protocolVersion:WORLD_PROTOCOL_VERSION,
+        ...result
+      }));
+      if (result.ok && !result.replayed) this.ctx.waitUntil(this.processCognition(now));
     } else {
       socket.send(JSON.stringify({
         ...foundationStatus(attachment.districtId, now),

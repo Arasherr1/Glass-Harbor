@@ -79,6 +79,21 @@ citizenWorld.onState(state=>{
   info.textContent=message;info.hidden=false
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
 })
+citizenWorld.onInteraction(result=>{
+  if(!inGame)return;
+  if(!result.ok){
+    const messages:Record<string,string>={
+      too_far:'Move closer to speak with them.',
+      resident_unavailable:'They are too frightened or busy to talk right now.',
+      cooldown:'Give them a moment before speaking again.',
+      player_identity:'Your resident profile needs to reconnect.',
+      interaction_replay:'That interaction could not be verified.'
+    };
+    game.note('Halo',messages[result.code??'']??'The resident could not hear you.',2.4);
+    return;
+  }
+  game.note(result.name??'Resident',result.line??'Hello.',4.5);
+})
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
 const prefs=parseOptions(read(PREFS),reduce)
 const audio=new HarborAudio()
