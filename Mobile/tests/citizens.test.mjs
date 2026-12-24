@@ -17,6 +17,17 @@ const digest=city=>JSON.stringify(city.citizens.map(c=>[c.x.toFixed(4),c.z.toFix
   c.job,c.friends.length,c.memory.length,...Object.values(c.needs).map(v=>v.toFixed(4))]))
 const share=(city,pred)=>city.citizens.filter(pred).length/city.citizens.length
 
+test('Durable event sequence survives resume and quiet warm rebuilds',()=>{
+  const source=new City()
+  source.emit({kind:'chat',x:2,z:10,at:source.time,radius:3,participants:[0,1]})
+  const game=new Game(fresh())
+  const restored=new City()
+  restored.resume(game.s,source.runtimeState())
+  assert.equal(restored.eventSequence,1)
+  restored.warm(1,game.s)
+  assert.equal(restored.eventSequence,1)
+})
+
 test('Daily routines: work by day, meals at mealtimes, shopping and socialising in the evening, sleep at night',()=>{
   const city=new City()
   const bins={}
