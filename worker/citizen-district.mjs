@@ -7,7 +7,7 @@ import {
   WORLD_WEBSOCKET_PROTOCOL, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS,
   isPlayableDistrict, parseWorldSessionRequest, parseWorldSessionCookie,
   parseWorldClientMessage, makeWorldSessionCookie, sameOrigin,
-  consumeWorldMessageBudget
+  consumeWorldMessageBudget, hasFreshPlayerPresence
 } from './world-protocol.mjs';
 
 const json = (value, status = 200, extra = {}) => {
@@ -366,9 +366,7 @@ export class CitizenDistrict extends DurableObject {
       // retries safe when this Durable Object hibernates or is reconstructed.
       this.ctx.waitUntil(this.processCognition(now));
     } else if (parsed.type === 'RESIDENT_INTERACTION') {
-      const presenceFresh = attachment.lastPlayerAt > 0 &&
-        now >= attachment.lastPlayerAt && now - attachment.lastPlayerAt <= 2_500 &&
-        Number.isFinite(attachment.lastPlayerX) && Number.isFinite(attachment.lastPlayerZ);
+      const presenceFresh = hasFreshPlayerPresence(attachment,now);
       const result = presenceFresh
         ? this.citizens.residentInteraction(
             attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
