@@ -59,6 +59,22 @@ test('versioned heartbeat and status requests are accepted with strict schemas',
   })), null);
 });
 
+test('resident interaction accepts only one of the 40 authored citizen IDs and bounded topics', () => {
+  const message = {
+    type: 'RESIDENT_INTERACTION', protocolVersion: WORLD_PROTOCOL_VERSION, seq: 9,
+    interactionId: 'd28f9d48-b2eb-4f1b-9a5b-1476c30f3a92',
+    citizenId: 'citizen_001', topic: 'greet'
+  };
+  assert.deepEqual(parseWorldClientMessage(JSON.stringify(message)), message);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...message,citizenId:'citizen_040'}))?.citizenId,'citizen_040');
+  for (const citizenId of ['citizen_000','citizen_041','citizen_999','resident_001']) {
+    assert.equal(parseWorldClientMessage(JSON.stringify({...message,citizenId})), null);
+  }
+  assert.equal(parseWorldClientMessage(JSON.stringify({...message,topic:'delete'})), null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...message,interactionId:'not-a-uuid'})), null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...message,unexpected:true})), null);
+});
+
 test('client cannot send authoritative NPC writes or oversized frames', () => {
   for (const type of ['NPC_UPDATE', 'NPC_EVENT', 'NPC_MEMORY_EVENT', 'NPC_INTERACTION', 'NPC_GOAL_SET']) {
     assert.equal(parseWorldClientMessage(JSON.stringify({
