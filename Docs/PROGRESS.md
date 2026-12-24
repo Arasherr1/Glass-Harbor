@@ -503,3 +503,22 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Validation.** Added a renderer test that instruments Batch writes and rejects any Garden yield above four writes, while the existing geometry test continues to compare deterministic position arrays against the synchronous audit build. Full CI is pending for this follow-up. No physical-device frame-time or heap result is claimed.
 
 **Limits.** The four-write yield cap is still an operation-count limit, not a millisecond deadline. Final Group/BufferGeometry packaging remains a synchronous completion step. Dock's existing build steps and other startup-built sections are not re-budgeted by this change.
+
+
+## 24 December 2026 · Open-world Phase 4 · per-player resident interactions
+
+**Objective.** Add a small, server-authoritative resident interaction path without changing the campaign save format or allowing private player relationships to leak into shared citizen state.
+
+**Implemented on `feat/server-authoritative-resident-interactions`.**
+- Added a 90-day anonymous browser identity cookie (`gh_player_identity`) with Secure/HttpOnly/SameSite flags. The Durable Object stores only its SHA-256 ticket hash and reuses the identity when issuing fresh 12-hour world sessions.
+- Extended the WebSocket protocol with one strict `RESIDENT_INTERACTION` message: citizen ID, UUID, and an enumerated topic only. Client-supplied trust, response text, memory and outcome fields are rejected.
+- The Durable Object requires a heartbeat position no older than 2.5 seconds. The runtime checks distance against the resident's current server position (2.8 world units), and declines residents who are fleeing or highly frightened.
+- Added per-player/per-resident trust and rapport, a durable interaction history, UUID idempotency, a global 1.2-second cooldown, a per-resident 3.5-second cooldown and a 100-interaction daily cap. Interaction history expires after 90 days.
+- The existing Use control sends a greeting only when no campaign device/story interaction has priority. Replies are authored and personality-sensitive, then shown in the existing HUD. The service accepts five topics, but the other four are not yet exposed in a conversation-choice UI.
+- Player relationship/history writes do not mutate the shared citizen memory, revision or public world snapshot. This keeps one anonymous browser's trust state isolated from another's.
+
+**Compatibility and scope.** No campaign save fields, offline asset bundles or static gameplay assets are changed. The first UI path is greeting only; free-text resident dialogue, LLM-authored responses, conversation-choice UI, account identity and per-player world simulation remain future work. Only Lantern Row is playable.
+
+**Validation.** Added tests for cookie parsing/flags, strict topic payloads, cookie forwarding through the Worker router, server proximity, fear/cooldown rejection, duplicate replay, relationship persistence, cross-player isolation and daily limits. CI and the Cloudflare PR preview are pending; no merge or production deployment is claimed.
+
+**Next.** Run the complete Mobile Node/type/build/staging/endurance/Chromium/WebKit/offline suite. Then expose the remaining conversation topics and add server-generated contextual dialogue without allowing model output to change gameplay state.
