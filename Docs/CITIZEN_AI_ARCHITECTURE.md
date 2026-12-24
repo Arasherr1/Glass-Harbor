@@ -244,15 +244,15 @@ A release candidate must include evidence for all of the following:
 
 - The Worker issues an anonymous 90-day player identity cookie and links the short-lived world session to that identity. The Durable Object stores only the ticket hash.
 - The WebSocket accepts five enumerated resident intents: greet, local information, work information, thanks, and challenge. Arbitrary player-supplied reply text, trust, memory and state writes remain disallowed.
-- The existing Use control sends a greeting to a nearby resident if no campaign device/story interaction has priority. The server returns an authored, personality-sensitive line for display in the existing HUD.
+- When no campaign device/story interaction has priority, the existing Use control opens a compact resident conversation panel for a nearby citizen. It exposes the five enumerated intents: greet, ask about the harbor, ask about work, thank, and challenge. The client sends only the selected topic and request identity; it cannot supply the reply or relationship outcome. The server returns an authored, personality-sensitive line and the updated per-player trust/rapport.
 - The current implementation already persists player-to-resident trust/rapport and interaction records. The hardening branch additionally makes these records explicitly private: it does not write private dialogue into the shared citizen memory or public event stream.
 - The Durable Object enforces a fresh validated heartbeat position (maximum age 2.5 seconds) and a server-measured proximity of 2.8 world units. Fleeing or highly frightened residents decline conversation.
 - Per-player cooldowns, a 100-interaction UTC-day cap and 90-day interaction-history retention bound abuse and storage growth. UUID interaction IDs make accepted requests idempotent.
 - Private conversations do not modify shared citizen revision, global event sequence, city memory or world revision. Different anonymous browser identities therefore maintain independent trust values for the same resident.
 
-**Known limits.** Only the greeting intent is exposed by the current Use UI; the other four topics are protocol/runtime capabilities, not a finished conversation-choice UI. Responses are authored deterministic lines, not free-text Workers AI dialogue. Player identity is anonymous and browser-cookie based, not account-backed. The district simulation is still one shared shard, and only Lantern Row is playable.
+**Known limits.** Responses remain authored deterministic lines, not free-text Workers AI dialogue. The panel displays relationship values only after the server returns them; it does not yet fetch a full conversation history or social-memory summary. Player identity is anonymous and browser-cookie based, not account-backed. The district simulation is still one shared shard, and only Lantern Row is playable.
 
-**Validation status.** The hardening branch includes tests for per-player isolation, no shared citizen-memory mutation, replay/idempotency, proximity, resident fear, cooldowns, expired identities, daily caps, interaction retention and cookie forwarding. Full CI and Cloudflare preview validation are pending; no production deployment is implied.
+**Validation status.** The hardening branch includes tests for per-player isolation, no shared citizen-memory mutation, replay/idempotency, proximity, resident fear, cooldowns, expired identities, daily caps, interaction retention and cookie forwarding. The mobile conversation panel adds rendering/escaping/pending-state tests. Full CI and Cloudflare preview validation are pending; no production deployment is implied.
 
 ## 11. Cloudflare references and operational caveats
 
@@ -271,7 +271,7 @@ Workers AI limits and pricing are model/task dependent and can change. The curre
 
 The current implementation is a server-authoritative population and first interaction slice, not the finished human-AI city. Remaining work includes:
 
-- **Conversation depth.** The current Use control sends a greeting. The other four enumerated topics are accepted by the server protocol/runtime but are not exposed in a conversation-choice UI. Free-text resident dialogue, LLM-authored character responses, dialogue knowledge boundaries and a full conversation memory view are not implemented.
+- **Conversation depth.** The five enumerated topics are exposed in a compact choice panel, with authored deterministic replies. Free-text resident dialogue, LLM-authored character responses, explicit dialogue knowledge boundaries, a full conversation history and persistent per-player social-memory summaries are not implemented.
 - **Private social memory.** Player-to-resident trust/rapport and bounded interaction history are private to an anonymous browser identity. A complete per-player resident memory/knowledge model that informs future dialogue without contaminating the shared citizen simulation is not yet implemented.
 - **Broader perception.** Not every combat, drone, kindness, rescue, public incident, ambient event and player action is routed through a complete, validated perception pipeline. Cognition currently receives the event types that are persisted by the existing simulation.
 - **Operational observability.** The cognition scheduler has admission limits and bounded retries, but end-to-end queue depth, latency, accepted/rejected job counts, failure rates and actual model usage have not been load-measured.
