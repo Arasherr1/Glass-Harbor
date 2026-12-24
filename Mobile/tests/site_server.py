@@ -48,6 +48,8 @@ def json_response(data, status=200):
 
 
 class WorkerAssets(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, *args):
         pass
 
