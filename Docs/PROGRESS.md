@@ -1,3 +1,29 @@
+## 24 December 2026 · Server-authoritative citizen AI · Phase 2 server agent migration
+
+**Objective.** Move the existing 40-citizen utility simulation to the district Durable Object while keeping the phone renderer presentation-only.
+
+**Implemented on `feat/server-authoritative-citizen-ai-main-sync`.**
+- Reused the existing 40 named identities, seed, personality traits, needs, schedules, routines, social bonding, bounded memory and movement engine from `Mobile/src/sim/citizens.ts`; extracted the shared `awake` predicate to `Mobile/src/sim/awake.ts` so the Worker imports the behavior engine without importing the full campaign/encounter runtime.
+- Added restorable PRNG state and a durable `City.runtimeState()/resume()` cursor, so a Durable Object reconstruction restores the independent citizen records and deterministic decision stream.
+- Added `worker/citizen-runtime.mjs`: seeds 40 distinct `citizen_###` / `agent_###` rows, restores each record and its social bonds/memories, advances the existing utility AI from server time, writes citizen rows and district cursor atomically with SQLite `transactionSync`, and publishes compact snapshots.
+- Connected `CitizenDistrict` snapshots and heartbeat-driven server simulation. Each authenticated heartbeat can carry only bounded player `x/z/high` presence; per-socket movement bounds reject impossible teleports. The server advances and persists before publishing a `WORLD_DELTA`.
+- Added `Mobile/src/net/citizen-world.ts`: session issuance, versioned WebSocket, schema-validated 40-person snapshots, one-second presence heartbeats, reconnect backoff/session renewal, visual interpolation and connection-state notifications.
+- Replaced `Mobile/src/render/crowd.ts` local `City` ownership with a read-only snapshot consumer. The mobile client no longer calls the local citizen `City.follow()`; on disconnection it retains the last snapshot and does not create substitute agent decisions.
+- Connected the mobile launch lifecycle and added visible connecting/connected/reconnecting/unavailable messaging.
+- Added `Mobile/tests/citizen-runtime.test.mjs` for stable 40-agent seeding, independent IDs, relationship/memory persistence across runtime reconstruction, server clock revisions and bounded player presence.
+
+**Current authority boundary.** The district DO stores the original 40 citizens individually and publishes server-produced positions/goals/activities. The mobile crowd renderer only reads those frames and interpolates transforms for visual smoothness. Client messages cannot overwrite citizen state. If the socket is lost, the renderer has no local AI fallback and keeps its last received positions.
+
+**Not yet complete.** The full connected Worker has not yet been deployed to a Workers Preview, and the Phase 2 tests have not run in the project’s pinned Node 22.18+ environment. Event-driven Workers AI reasoning, natural-language conversations for all residents, client-side player interaction routing, full relationship consequence processing, full environmental perception (gunfire/drones/etc), NPC decision metrics, visual human diversity upgrades, and actual-device testing remain later work. The simulation currently advances only while a connected district session sends heartbeats; offline progression is bounded rather than simulated on the phone.
+
+**Known implementation boundary.** Player campaign/combat state remains in the existing client campaign. The heartbeat currently supplies bounded player position and tide state as an observation only; it does not permit the client to write any NPC state. The world population is limited to the existing playable Lantern Row map. No other district is claimed populated.
+
+**Validation.** Focused Phase 1 protocol/router test sources and the Phase 2 runtime persistence test source are present. Only the earlier 11 focused Phase 1 Node tests were run in an isolated harness. The updated 40-agent runtime, full Mobile test suite, TypeScript build, Worker preview integration, hibernation/reconnect, browser suite and physical phone tests remain unverified; no pass is claimed. No production deploy or merge occurred.
+
+**Next.** Fix and run the complete Node/TypeScript build under the repository's required Node version, test the Worker/DO preview end-to-end (session cookie, 40-agent snapshot, heartbeat/delta, persistence across DO restart/hibernation and network interruption), then implement event-driven Workers AI cognition and validated player interactions. Keep the PR draft until CI/preview evidence exists.
+
+---
+
 ## 24 December 2026 · Server-authoritative citizen AI · Phase 1 backend foundation
 
 **Objective.** Add the first online district service boundary without moving any citizen behavior to the client or claiming an AI population exists before Phase 2.
