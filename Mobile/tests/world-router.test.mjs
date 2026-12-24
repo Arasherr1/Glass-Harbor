@@ -18,7 +18,7 @@ function env({ limit = { success: true } } = {}) {
       idFromName: name => name,
       get: id => ({
         fetch: async forwarded => {
-          calls.push({ type: 'fetch', id, method: forwarded.method, body: await forwarded.text() });
+          calls.push({ type: 'fetch', id, method: forwarded.method, cookie: forwarded.headers.get('Cookie'), body: await forwarded.text() });
           return new Response('forwarded', { status: 201 });
         }
       })
