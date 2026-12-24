@@ -176,7 +176,7 @@ export class CitizenWorldClient {
   requestResidentInteraction(citizenId:string,topic:ResidentTopic='greet'){
     const socket=this.socket;
     if(!this.authorityReady||!socket||socket.readyState!==WebSocket.OPEN||
-       !/^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(citizenId)||
+       !/^citizen_(00[1-9]|0[1-3]\d|040)$/.test(citizenId)||
        !['greet','ask_local','ask_work','thanks','challenge'].includes(topic))return false;
     const message={
       type:'RESIDENT_INTERACTION',protocolVersion:PROTOCOL_VERSION,seq:++this.seq,
@@ -352,7 +352,7 @@ export class CitizenWorldClient {
     if(message.type==='RESIDENT_INTERACTION_RESULT'){
       const valid=typeof message.ok==='boolean'&&
         typeof message.interactionId==='string'&&/^[0-9a-f-]{36}$/i.test(message.interactionId)&&
-        typeof message.citizenId==='string'&&/^citizen_(00[1-9]|0[1-3]\\d|040)$/.test(message.citizenId);
+        typeof message.citizenId==='string'&&/^citizen_(00[1-9]|0[1-3]\d|040)$/.test(message.citizenId);
       if(!valid)return;
       const result:ResidentInteractionResult={
         ok:message.ok,interactionId:message.interactionId,citizenId:message.citizenId,
