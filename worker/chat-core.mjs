@@ -52,7 +52,7 @@ export function clean(history){
   }
   return out.at(-1).role==='user'?out:null
 }
-async function chat(request,env){
+export async function chat(request,env){
   const url=new URL(request.url)
   if(request.method!=='POST')return json({error:'method'},405)
   if(request.headers.get('Origin')!==url.origin)return json({error:'origin'},403)

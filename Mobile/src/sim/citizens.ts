@@ -321,8 +321,8 @@ export class City{
     // Spread shared destinations across a small deterministic ring. Reserve
     // both the space citizens occupy and the destination of anyone already
     // travelling there, so arrivals do not stack at a stall or social spot.
-    const rings=p.kind==='home'?[.62,.42,.22,0]:p.kind==='shop'?[.55,.4,.25,0]:[1.35,1.1,.9,.7,.5,0]
-    const gap=p.kind==='home'?.58:p.kind==='shop'?.45:.76,phase=c.id*2.39996
+    const rings=p.kind==='home'?[.62,.42,.22,0]:p.kind==='shop'?[.34,.24,.12,0]:[1.35,1.1,.9,.7,.5,0]
+    const gap=p.kind==='home'?.58:p.kind==='shop'?.32:.76,phase=c.id*2.39996
     let to:Point=centre,best:Point=centre,bestClearance=-1,found=false
     for(const radius of rings){
       for(let turn=0;turn<12;turn++){
