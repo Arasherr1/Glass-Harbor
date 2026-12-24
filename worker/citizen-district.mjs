@@ -94,7 +94,8 @@ export class CitizenDistrict extends DurableObject {
       );
       CREATE TABLE IF NOT EXISTS player_identities(
         player_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0
+        expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0,
+        interaction_day TEXT, interactions_today INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS player_relationships(
         player_id TEXT NOT NULL, citizen_id TEXT NOT NULL,
@@ -105,7 +106,7 @@ export class CitizenDistrict extends DurableObject {
       CREATE TABLE IF NOT EXISTS resident_interactions(
         interaction_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, citizen_id TEXT NOT NULL,
         topic TEXT NOT NULL, reply TEXT NOT NULL, trust_after REAL NOT NULL,
-        rapport_after REAL NOT NULL, created_at INTEGER NOT NULL
+        rapport_after REAL NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS player_relationships_owner_idx
         ON player_relationships(player_id,citizen_id);
@@ -116,6 +117,22 @@ export class CitizenDistrict extends DurableObject {
     const sessionColumns = this.sql.exec('PRAGMA table_info(sessions)').toArray();
     if (!sessionColumns.some(column => column.name === 'player_id')) {
       this.sql.exec('ALTER TABLE sessions ADD COLUMN player_id TEXT');
+    }
+    // Add quotas and retention to already-provisioned Phase 4 Durable Objects.
+    const identityColumns = this.sql.exec('PRAGMA table_info(player_identities)').toArray();
+    if (!identityColumns.some(column => column.name === 'interaction_day')) {
+      this.sql.exec('ALTER TABLE player_identities ADD COLUMN interaction_day TEXT');
+    }
+    if (!identityColumns.some(column => column.name === 'interactions_today')) {
+      this.sql.exec('ALTER TABLE player_identities ADD COLUMN interactions_today INTEGER NOT NULL DEFAULT 0');
+    }
+    const interactionColumns = this.sql.exec('PRAGMA table_info(resident_interactions)').toArray();
+    if (!interactionColumns.some(column => column.name === 'expires_at')) {
+      this.sql.exec('ALTER TABLE resident_interactions ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec(
+        'UPDATE resident_interactions SET expires_at = created_at + ? WHERE expires_at = 0',
+        90 * 24 * 60 * 60 * 1000
+      );
     }
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
@@ -180,6 +197,12 @@ export class CitizenDistrict extends DurableObject {
     const tokenHash = await hashTicket(ticket);
     const expiresAt = now + WORLD_SESSION_TTL_MS;
     this.sql.exec('DELETE FROM sessions WHERE expires_at <= ? OR revoked = 1', now);
+    this.sql.exec('DELETE FROM resident_interactions WHERE expires_at <= ?',now);
+    this.sql.exec(
+      'DELETE FROM player_relationships WHERE player_id IN (SELECT player_id FROM player_identities WHERE expires_at <= ?)',
+      now
+    );
+    this.sql.exec('DELETE FROM player_identities WHERE expires_at <= ?',now);
     this.sql.exec(
       `INSERT INTO sessions(session_id,token_hash,world_id,district_id,created_at,expires_at,last_seen_at,revoked,player_id)
        VALUES(?,?,?,?,?,?,?,0,?)`,
@@ -342,10 +365,15 @@ export class CitizenDistrict extends DurableObject {
       // retries safe when this Durable Object hibernates or is reconstructed.
       this.ctx.waitUntil(this.processCognition(now));
     } else if (parsed.type === 'RESIDENT_INTERACTION') {
-      const result = this.citizens.residentInteraction(
-        attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
-        attachment.lastPlayerX,attachment.lastPlayerZ,now
-      );
+      const presenceFresh = attachment.lastPlayerAt > 0 &&
+        now >= attachment.lastPlayerAt && now - attachment.lastPlayerAt <= 2_500 &&
+        Number.isFinite(attachment.lastPlayerX) && Number.isFinite(attachment.lastPlayerZ);
+      const result = presenceFresh
+        ? this.citizens.residentInteraction(
+            attachment.playerId,parsed.citizenId,parsed.topic,parsed.interactionId,
+            attachment.lastPlayerX,attachment.lastPlayerZ,now
+          )
+        : {ok:false,code:'player_presence_stale'};
       socket.send(JSON.stringify({
         type:'RESIDENT_INTERACTION_RESULT',protocolVersion:WORLD_PROTOCOL_VERSION,
         ...result
