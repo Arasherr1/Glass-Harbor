@@ -431,7 +431,7 @@ export class CitizenRuntime {
       playerId,targetCitizenId
     ).toArray()[0] ?? {trust:0,rapport:0,last_interaction_at:0};
     const identity = this.sql.exec(
-      'SELECT last_interaction_at,expires_at FROM player_identities WHERE player_id = ? LIMIT 1',
+      'SELECT last_interaction_at,expires_at,interaction_day,interactions_today FROM player_identities WHERE player_id = ? LIMIT 1',
       playerId
     ).toArray()[0];
     if (!identity || identity.expires_at <= now) return {ok:false,code:'player_identity'};
@@ -440,6 +440,10 @@ export class CitizenRuntime {
     if (now - globalCooldown < 1_200 || now - citizenCooldown < 3_500) {
       return {ok:false,code:'cooldown'};
     }
+    const day = new Date(now).toISOString().slice(0,10);
+    const interactionsToday = identity.interaction_day === day
+      ? Math.max(0,Number(identity.interactions_today)||0) : 0;
+    if (interactionsToday >= 100) return {ok:false,code:'daily_limit'};
 
     const previousTrust = finite(relation.trust) ? clamp(relation.trust,-1,1) : 0;
     const previousRapport = finite(relation.rapport) ? clamp(relation.rapport,0,1) : 0;
@@ -469,19 +473,10 @@ export class CitizenRuntime {
         interactionId,playerId,targetCitizenId,topic,line,trust,rapport,now,expiresAt
       );
       this.sql.exec(
-        'UPDATE player_identities SET last_interaction_at = ? WHERE player_id = ?',
-        now,playerId
+        'UPDATE player_identities SET last_interaction_at = ?, interaction_day = ?, interactions_today = ? WHERE player_id = ?',
+        now,day,interactionsToday+1,playerId
       );
       this.sql.exec('DELETE FROM resident_interactions WHERE expires_at <= ?',now);
-      this.sql.exec(
-        `DELETE FROM resident_interactions
-         WHERE player_id = ? AND citizen_id = ? AND interaction_id NOT IN (
-           SELECT interaction_id FROM resident_interactions
-           WHERE player_id = ? AND citizen_id = ?
-           ORDER BY created_at DESC LIMIT 40
-         )`,
-        playerId,targetCitizenId,playerId,targetCitizenId
-      );
     });
     return {
       ok:true,replayed:false,interactionId,citizenId:targetCitizenId,
