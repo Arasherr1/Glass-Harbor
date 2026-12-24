@@ -18,7 +18,7 @@ function env({ limit = { success: true } } = {}) {
       idFromName: name => name,
       get: id => ({
         fetch: async forwarded => {
-          calls.push({ type: 'fetch', id, method: forwarded.method, body: await forwarded.text() });
+          calls.push({ type: 'fetch', id, method: forwarded.method, cookie: forwarded.headers.get('Cookie'), body: await forwarded.text() });
           return new Response('forwarded', { status: 201 });
         }
       })
@@ -68,7 +68,8 @@ test('session endpoint forwards only validated playable-district requests after 
   const runtime = env();
   const response = await routeWorldRequest(request('/api/world/session', {
     method: 'POST', headers: {
-      'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.12'
+      'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.12',
+      'Cookie': 'gh_player_identity=10000000-0000-4000-8000-000000000001.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
     }, body: '{"districtId":"lantern-row"}'
   }), runtime);
   assert.equal(response.status, 201);
@@ -77,7 +78,7 @@ test('session endpoint forwards only validated playable-district requests after 
   });
   assert.deepEqual(runtime.calls[1], {
     type: 'fetch', id: 'glass-harbor:lantern-row', method: 'POST',
-    body: '{"districtId":"lantern-row"}'
+    cookie: 'gh_player_identity=10000000-0000-4000-8000-000000000001.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', body: '{"districtId":"lantern-row"}'
   });
 });
 
