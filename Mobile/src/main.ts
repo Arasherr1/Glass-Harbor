@@ -81,8 +81,9 @@ citizenWorld.onState(state=>{
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
 })
 citizenWorld.onInteraction(result=>{
-  if(!inGame)return;
+  if(!inGame||!residentTarget||result.citizenId!==residentTarget.citizenId)return;
   residentPending=false;
+  residentRequest++;
   if(!result.ok){
     const messages:Record<string,string>={
       too_far:'Move closer to speak with them.',
@@ -113,7 +114,7 @@ const vault=new Saves(toast)
 const slots=vault.slots
 let talkWith:Persona='lull'
 let residentTarget:CitizenSnapshot|null=null
-let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0
+let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRequest=0
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
@@ -373,16 +374,24 @@ function action(id:string){
     const target=citizenWorld.nearestCitizen(game.s.x,game.s.z,2.8)
     if(!target){game.note('Halo','No resident is close enough to talk.',2);return}
     residentTarget=target;residentReply='';residentError='';residentPending=false
-    residentTrust=0;residentRapport=0
+    residentRequest++;residentTrust=0;residentRapport=0
     show('resident');return
   }
   if(id.startsWith('resident-topic-')){
     const topic=id.slice('resident-topic-'.length) as ResidentTopic
     if(!residentTarget||residentPending)return
     residentPending=true;residentError=''
+    const request=++residentRequest
     if(!citizenWorld.requestResidentInteraction(residentTarget.citizenId,topic)){
       residentPending=false
       residentError='The citizen network is reconnecting. Try again shortly.'
+    }else{
+      window.setTimeout(()=>{
+        if(!residentPending||residentRequest!==request)return
+        residentPending=false
+        residentError='No reply yet. Check the connection and try again.'
+        if(current==='resident')refresh()
+      },9_000)
     }
     refresh();return
   }
