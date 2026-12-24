@@ -5,7 +5,8 @@ import {
   WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_WEBSOCKET_PROTOCOL,
   isPlayableDistrict, makePlayerIdentityCookie, makeWorldSessionCookie,
   parsePlayerIdentityCookie, parseWorldClientMessage,
-  parseWorldSessionCookie, parseWorldSessionRequest, sameOrigin
+  parseWorldSessionCookie, parseWorldSessionRequest, sameOrigin,
+  hasFreshPlayerPresence
 } from '../../worker/world-protocol.mjs';
 
 const sessionId = 'a3b27b8d-7d3f-4e0d-9f92-8f3b2464a9c0';
@@ -124,4 +125,16 @@ test('all inbound frames consume the same bounded per-session budget', async () 
   assert.equal(consumeWorldMessageBudget(attachment, 10_050), false);
   assert.equal(consumeWorldMessageBudget(attachment, 10_000 + WORLD_MESSAGE_WINDOW_MS), true);
   assert.equal(attachment.windowCount, 1);
+});
+
+
+test('resident interactions require a recent, in-bounds server-accepted heartbeat', () => {
+  const presence = {lastPlayerAt:10_000,lastPlayerX:4.5,lastPlayerZ:31};
+  assert.equal(hasFreshPlayerPresence(presence,12_500),true);
+  assert.equal(hasFreshPlayerPresence(presence,12_501),false);
+  assert.equal(hasFreshPlayerPresence(presence,9_999),false);
+  assert.equal(hasFreshPlayerPresence({...presence,lastPlayerAt:0},10_100),false);
+  assert.equal(hasFreshPlayerPresence({...presence,lastPlayerX:46},10_100),false);
+  assert.equal(hasFreshPlayerPresence({...presence,lastPlayerZ:161},10_100),false);
+  assert.equal(hasFreshPlayerPresence({...presence,lastPlayerX:NaN},10_100),false);
 });
