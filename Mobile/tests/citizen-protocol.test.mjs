@@ -119,6 +119,10 @@ test('resident interaction messages allow only known citizen IDs and enumerated 
     citizenId:'citizen_001',topic:'greet'
   };
   assert.deepEqual(parseWorldClientMessage(JSON.stringify(valid)),valid);
+  for (const topic of ['greet','ask_local','ask_work','thanks','challenge']) {
+    assert.equal(parseWorldClientMessage(JSON.stringify({...valid,topic}))?.topic,topic);
+  }
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,citizenId:'citizen_040'}))?.citizenId,'citizen_040');
   assert.equal(parseWorldClientMessage(JSON.stringify({...valid,citizenId:'citizen_000'})),null);
   assert.equal(parseWorldClientMessage(JSON.stringify({...valid,citizenId:'citizen_041'})),null);
   assert.equal(parseWorldClientMessage(JSON.stringify({...valid,topic:'give_money'})),null);
