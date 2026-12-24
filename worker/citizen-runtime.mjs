@@ -1,4 +1,4 @@
-import { City, names, places, DAY } from '../Mobile/src/sim/citizens.ts';
+import { City, names } from '../Mobile/src/sim/citizens.ts';
 
 const SAVE_VERSION = 1;
 const MAX_MEMORY_RECORDS = 400;
@@ -40,8 +40,9 @@ function makePlayerState(time, high) {
 }
 
 export class CitizenRuntime {
-  constructor(sql, now = Date.now()) {
+  constructor(sql, storage, now = Date.now()) {
     this.sql = sql;
+    this.storage = storage;
     this.city = null;
     this.playerState = null;
     this.meta = null;
@@ -105,10 +106,20 @@ export class CitizenRuntime {
 
   loadAuxiliaryIndexes() {
     this.relationshipCache.clear();
+    const edges = new Map();
     for (const row of this.sql.exec(
       'SELECT citizen_id, other_citizen_id, payload_json FROM relationships'
     ).toArray()) {
-      this.relationshipCache.set(row.citizen_id + '>' + row.other_citizen_id, row.payload_json);
+      let relation;
+      try { relation = JSON.parse(row.payload_json); } catch { continue; }
+      const affinity = finite(relation?.affinity) ? relation.affinity : 0;
+      const list = edges.get(row.citizen_id) ?? [];
+      list.push([Number(row.other_citizen_id.slice(-3)) - 1, affinity]);
+      edges.set(row.citizen_id, list);
+    }
+    for (const [owner, list] of edges) {
+      list.sort((a, b) => a[0] - b[0]);
+      this.relationshipCache.set(owner + '>_all', JSON.stringify(list));
     }
     this.memoryCache.clear();
     for (const row of this.sql.exec(
@@ -146,11 +157,12 @@ export class CitizenRuntime {
       lastWall: this.meta?.lastWall ?? now,
       worldRevision: this.meta?.worldRevision ?? 0
     };
-    this.sql.storage?.transactionSync?.(() => {});
+    if (!this.storage || typeof this.storage.transactionSync !== 'function') {
+      throw new Error('SQLite transaction API unavailable');
+    }
     // Use one SQLite transaction for all 40 independent agent rows and the
     // district cursor. A hibernation after this point loses no agent decision.
-    this.sql.exec('BEGIN IMMEDIATE');
-    try {
+    this.storage.transactionSync(() => {
       for (const citizen of city.citizens) {
         citizen.revision = Number.isSafeInteger(citizen.revision) ? citizen.revision + 1 : 1;
         const id = citizenId(citizen.id);
@@ -194,32 +206,34 @@ export class CitizenRuntime {
         }
         for (const memory of citizen.memory) {
           const memoryId = id + ':' + memory.kind + ':' + memory.who;
+          const fingerprint = JSON.stringify({
+            who: memory.who, x: memory.x, z: memory.z, simulationTime: memory.at
+          });
+          if (this.memoryCache.get(memoryId) === fingerprint) continue;
           const memoryJson = JSON.stringify({
             who: memory.who, x: memory.x, z: memory.z,
             strength: memory.strength, simulationTime: memory.at
           });
-          if (this.memoryCache.get(memoryId) === memoryJson) continue;
           this.sql.exec(
-            `INSERT INTO memories(memory_id, citizen_id, kind, importance, payload_json, occurred_at, created_at)
-             VALUES(?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO memories(memory_id, citizen_id, kind, importance, payload_json, occurred_at, created_at, expires_at)
+             VALUES(?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(memory_id) DO UPDATE SET
                importance=excluded.importance, payload_json=excluded.payload_json,
-               occurred_at=excluded.occurred_at, created_at=excluded.created_at`,
+               occurred_at=excluded.occurred_at, created_at=excluded.created_at,
+               expires_at=excluded.expires_at`,
             memoryId, id, memory.kind, clamp(memory.strength, 0, 1), memoryJson,
-            Math.floor(now - Math.max(0, city.time - memory.at) * 1000), now
+            Math.floor(now - Math.max(0, city.time - memory.at) * 1000), now,
+            now + 7 * 24 * 60 * 60 * 1000
           );
-          this.memoryCache.set(memoryId, memoryJson);
+          this.memoryCache.set(memoryId, fingerprint);
         }
       }
       this.sql.exec(
         'INSERT OR REPLACE INTO district_meta(meta_key, meta_value) VALUES(?, ?)',
         'citizen_runtime_v1', JSON.stringify(meta)
       );
-      this.sql.exec('COMMIT');
-    } catch (error) {
-      try { this.sql.exec('ROLLBACK'); } catch {}
-      throw error;
-    }
+    });
+    this.sql.exec('DELETE FROM memories WHERE expires_at IS NOT NULL AND expires_at <= ?', now);
     this.meta = meta;
   }
 
