@@ -2,6 +2,7 @@
 import contextlib
 import functools
 import http.server
+import json
 from pathlib import Path
 import threading
 from urllib.parse import urlsplit
@@ -23,6 +24,60 @@ class WorkerAssets(http.server.SimpleHTTPRequestHandler):
             if line.strip():
                 self.send_header(*line.strip().split(": ", 1))
         super().end_headers()
+
+    def _send_json(self, status, value):
+        body = json.dumps(value, separators=(",", ":")).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+            self.wfile.write(body)
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path == "/api/world/session":
+            # This fixture serves staged static assets, not the Cloudflare
+            # Worker or its Durable Object. Return JSON with no session
+            # credential so the client stays unavailable and never invents
+            # a local NPC population.
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self.send_error(400)
+                return
+            if (length < 0 or length > 1024 or
+                    not self.headers.get("Content-Type", "").lower().startswith("application/json")):
+                self.send_error(400)
+                return
+            raw = self.rfile.read(length)
+            try:
+                payload = json.loads(raw)
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self.send_error(400)
+                return
+            if payload != {"districtId": "lantern-row"}:
+                self.send_error(400)
+                return
+            self._send_json(200, {
+                "protocolVersion": 1,
+                "worldId": "glass-harbor",
+                "districtId": "lantern-row",
+                "npcSimulation": "not-enabled",
+                "authorityReady": False
+            })
+            return
+
+        if path == "/api/world/logout":
+            # The static fixture never issues a session, but accept the
+            # client's best-effort cleanup request without an HTTP 501.
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        self.send_error(404)
 
     def do_GET(self):
         fixture = self.server.override.get(self.path)
