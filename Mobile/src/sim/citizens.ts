@@ -317,14 +317,30 @@ export class City{
 
   private go(c:Citizen,place:number,s:State|undefined){
     c.place=place
-    const p=places[place]
-    let to:Point=spot(p,s?s.high:this.high)
-    // Several people share a place; give each a personal offset so they stand apart.
-    const a=c.id*2.39996,r=p.kind==='home'?.3:.55
-    for(const k of [1,.5,0]){
-      const q={x:to.x+Math.cos(a)*r*k,z:to.z+Math.sin(a)*r*k}
-      if(!blocked(q.x,q.z,s??open,.22)){to=q;break}
+    const p=places[place],centre=spot(p,s?s.high:this.high),barrier=s??open
+    // Spread shared destinations across a small deterministic ring. Reserve
+    // both the space citizens occupy and the destination of anyone already
+    // travelling there, so arrivals do not stack at a stall or social spot.
+    const rings=p.kind==='home'?[.62,.42,.22,0]:[1.35,1.1,.9,.7,.5,0]
+    const gap=p.kind==='home'?.58:.76,phase=c.id*2.39996
+    let to:Point=centre,best:Point=centre,bestClearance=-1,found=false
+    for(const radius of rings){
+      for(let turn=0;turn<12;turn++){
+        const a=phase+turn*Math.PI/6
+        const q=radius===0?centre:{x:centre.x+Math.cos(a)*radius,z:centre.z+Math.sin(a)*radius}
+        if(blocked(q.x,q.z,barrier,.22))continue
+        let clearance=Infinity
+        for(const other of this.citizens)if(other!==c){
+          clearance=Math.min(clearance,len(q.x-other.x,q.z-other.z))
+          if(!other.doing&&other.route.length>other.next)
+            clearance=Math.min(clearance,len(q.x-other.dest.x,q.z-other.dest.z))
+        }
+        if(clearance>bestClearance){best=q;bestClearance=clearance}
+        if(clearance>=gap){to=q;found=true;break}
+      }
+      if(found)break
     }
+    if(!found&&bestClearance>=0)to=best
     c.doing=false
     this.route(c,to,s)
   }
@@ -575,7 +591,11 @@ export class City{
   private move(dt:number,s:State|undefined){
     const barrier:Barrier=s?{...s,high:true}:open
     const list=this.citizens
-    for(const c of list){
+    // All walkers read the same tick-start positions. This avoids order bias
+    // where later citizens otherwise react to already-updated neighbours.
+    const positions=list.map(c=>({x:c.x,z:c.z}))
+    for(let index=0;index<list.length;index++){
+      const c=list[index],origin=positions[index]
       const fleeing=c.goal==='flee'
       let vx=0,vz=0,want=0
       const to=c.route[c.next]
@@ -590,17 +610,26 @@ export class City{
       }else if(!c.doing&&c.route.length){c.doing=false;this.arrive(c)}
       // Local avoidance: separate from neighbours, stronger when closing in.
       let sx=0,sz=0,crowd=0
-      for(const o of list){
-        if(o===c)continue
-        const dx=c.x-o.x,dz=c.z-o.z,d2=dx*dx+dz*dz
-        if(d2>1.5*1.5||d2<1e-8)continue
-        const d=Math.sqrt(d2)
+      for(let j=0;j<list.length;j++){
+        if(j===index)continue
+        const o=list[j],other=positions[j]
+        const dx=origin.x-other.x,dz=origin.z-other.z,d2=dx*dx+dz*dz
+        if(d2>1.5*1.5)continue
+        let ux:number,uz:number,d:number
+        if(d2<1e-8){
+          // Coincident agents still need a stable, opposite separation vector.
+          const a=(Math.min(c.id,o.id)+1)*2.39996+(Math.max(c.id,o.id)+1)*.754877666
+          const sign=c.id<o.id?1:-1
+          ux=Math.cos(a)*sign;uz=Math.sin(a)*sign;d=0
+        }else{
+          d=Math.sqrt(d2);ux=dx/d;uz=dz/d
+        }
         crowd++
         const push=(1.5-d)/1.5
         // Oncoming neighbours pass on the right.
-        const side=vx*(-dz)+vz*dx
-        sx+=dx/d*push+(d<1.1?-vz*push*.35*(side>0?1:-1):0)
-        sz+=dz/d*push+(d<1.1?vx*push*.35*(side>0?1:-1):0)
+        const side=vx*(-uz)+vz*ux
+        sx+=ux*push+(d<1.1?-vz*push*.35*(side>0?1:-1):0)
+        sz+=uz*push+(d<1.1?vx*push*.35*(side>0?1:-1):0)
       }
       if(s){
         const dx=c.x-s.x,dz=c.z-s.z,d=len(dx,dz)
@@ -614,10 +643,16 @@ export class City{
       let mx=vx*want+sx*1.1,mz=vz*want+sz*1.1
       if(c.talk>0&&c.partner>=0&&c.doing){mx*=.2;mz*=.2}
       // Standing people who overlap step apart instead of staying merged.
-      if(want===0&&crowd)for(const o of list){
-        if(o===c)continue
-        const dx=c.x-o.x,dz=c.z-o.z,d=len(dx,dz)
-        if(d<.6){const ux=d>1e-4?dx/d:Math.cos(c.id*2.4),uz=d>1e-4?dz/d:Math.sin(c.id*2.4);mx+=ux*.6;mz+=uz*.6}
+      if(want===0&&crowd)for(let j=0;j<list.length;j++){
+        if(j===index)continue
+        const o=list[j],other=positions[j]
+        const dx=origin.x-other.x,dz=origin.z-other.z,d=len(dx,dz)
+        if(d<.6){
+          const a=(Math.min(c.id,o.id)+1)*2.39996+(Math.max(c.id,o.id)+1)*.754877666
+          const sign=c.id<o.id?1:-1
+          const ux=d>1e-4?dx/d:Math.cos(a)*sign,uz=d>1e-4?dz/d:Math.sin(a)*sign
+          mx+=ux*.6;mz+=uz*.6
+        }
       }
       const speed=len(mx,mz),cap=fleeing?1.55:1.35
       if(speed>cap){mx*=cap/speed;mz*=cap/speed}
@@ -633,8 +668,11 @@ export class City{
         else{nx=c.x;nz=c.z}
       }
       // Never step inside a neighbour.
-      for(const o of list){
-        if(o!==c&&len(nx-o.x,nz-o.z)<.42&&len(nx-o.x,nz-o.z)<len(c.x-o.x,c.z-o.z)){nx=c.x;nz=c.z;break}
+      for(let j=0;j<list.length;j++){
+        if(j===index)continue
+        const other=positions[j]
+        const nextGap=len(nx-other.x,nz-other.z),oldGap=len(origin.x-other.x,origin.z-other.z)
+        if(nextGap<.42&&nextGap<oldGap){nx=origin.x;nz=origin.z;break}
       }
       const moved=len(nx-c.x,nz-c.z)
       // Frightened citizens who have reached cover duck and watch the danger.

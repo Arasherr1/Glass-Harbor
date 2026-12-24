@@ -204,6 +204,31 @@ test('Economy: wages are earned at work, meals and goods cost money, job seekers
   assert.equal(city.scores(c,18).shop,0)
 })
 
+test('Shared market destinations reserve deterministic personal space',()=>{
+  const s=marketState(),city=new City()
+  city.follow(s,false)
+  const stall=places.find(p=>p.name==='Market stall A')
+  assert.ok(stall)
+  const group=city.citizens.slice(0,8)
+  for(const c of group)city.go(c,stall.id,s)
+  let closest=Infinity
+  for(let i=0;i<group.length;i++){
+    const c=group[i]
+    assert.equal(blocked(c.dest.x,c.dest.z,s,.22),false,'reserved destination stays on open ground')
+    for(let j=i+1;j<group.length;j++){
+      const d=Math.hypot(c.dest.x-group[j].dest.x,c.dest.z-group[j].dest.z)
+      closest=Math.min(closest,d)
+    }
+  }
+  assert.ok(closest>=.68,'market arrivals keep a walking gap: '+closest.toFixed(3)+'m')
+
+  const replay=new City(),s2=marketState()
+  replay.follow(s2,false)
+  const second=replay.citizens.slice(0,8)
+  for(const c of second)replay.go(c,stall.id,s2)
+  assert.deepEqual(second.map(c=>c.dest),group.map(c=>c.dest),'destination reservations are deterministic')
+})
+
 test('Crowds keep personal space and never stand inside walls or each other',()=>{
   const s=marketState(),city=new City()
   city.follow(s,false)
