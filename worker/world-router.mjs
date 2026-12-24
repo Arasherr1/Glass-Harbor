@@ -67,6 +67,9 @@ export async function routeWorldRequest(request, env) {
       'Content-Type': 'application/json',
       'Origin': request.headers.get('Origin')
     });
+    // Pass only the browser's opaque, HttpOnly world/player cookies to the DO.
+    const cookie = request.headers.get('Cookie');
+    if (cookie) headers.set('Cookie', cookie);
     const forwarded = new Request(request.url, { method: 'POST', headers, body: raw });
     return env.CITIZEN_DISTRICTS.get(id).fetch(forwarded);
   }
