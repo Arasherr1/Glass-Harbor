@@ -38,6 +38,16 @@ test('versioned heartbeat and status requests are accepted with strict schemas',
   assert.equal(parseWorldClientMessage(JSON.stringify({
     type: 'WORLD_STATUS_REQUEST', protocolVersion: 1, seq: 2
   }))?.type, 'WORLD_STATUS_REQUEST');
+  assert.deepEqual(parseWorldClientMessage(JSON.stringify({
+    type: 'HEARTBEAT', protocolVersion: 1, seq: 3, x: 4.25, z: 31.5, high: true
+  })), { type: 'HEARTBEAT', protocolVersion: 1, seq: 3, x: 4.25, z: 31.5, high: true });
+  assert.equal(parseWorldClientMessage(JSON.stringify({
+    type: 'HEARTBEAT', protocolVersion: 1, seq: 4, x: 900, z: 31.5, high: true
+  })), null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({
+    type: 'HEARTBEAT', protocolVersion: 1, seq: 5, x: 4.25, z: 31.5, high: 'yes'
+  })), null);
+
   assert.equal(parseWorldClientMessage(JSON.stringify({
     type: 'HEARTBEAT', protocolVersion: 2, seq: 1
   })), null);
