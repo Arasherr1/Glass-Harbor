@@ -278,6 +278,9 @@ export class CitizenDistrict extends DurableObject {
           try { peer.send(delta); } catch {}
         }
       }
+      // AI runs outside the heartbeat response path. Persistent leases make
+      // retries safe when this Durable Object hibernates or is reconstructed.
+      this.ctx.waitUntil(this.processCognition(now));
     } else {
       socket.send(JSON.stringify({
         ...foundationStatus(attachment.districtId, now),
