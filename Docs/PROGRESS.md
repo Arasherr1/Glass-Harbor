@@ -503,3 +503,22 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Validation.** Added a renderer test that instruments Batch writes and rejects any Garden yield above four writes, while the existing geometry test continues to compare deterministic position arrays against the synchronous audit build. Full CI is pending for this follow-up. No physical-device frame-time or heap result is claimed.
 
 **Limits.** The four-write yield cap is still an operation-count limit, not a millisecond deadline. Final Group/BufferGeometry packaging remains a synchronous completion step. Dock's existing build steps and other startup-built sections are not re-budgeted by this change.
+
+
+## 24 December 2026 · Open-world Phase 4 hardening · private resident trust and bounded history
+
+**Objective.** Harden the resident interaction baseline already present on `main` without replaying or replacing its newer implementation.
+
+**Implementation on `feat/resident-interactions-main-sync`.**
+- Kept anonymous player identities and per-player resident relationship edges, but moved private interaction consequences entirely out of shared citizen memory, citizen revision, global world events and the public world revision.
+- Required a validated player heartbeat position no older than 2.5 seconds before any resident interaction is processed. Proximity continues to be checked against the resident's current server position and frightened/fleeing residents decline interaction.
+- Added an additive SQLite migration for daily interaction accounting and interaction-log expiration. Per-player resident interactions are capped at 100 per UTC day; interaction history expires after 90 days.
+- Added cleanup for expired interaction logs, player relationship rows and expired anonymous identities during session issuance.
+- Preserved UUID idempotency and the existing global/per-resident cooldowns. A replay returns the prior result without incrementing trust or interaction counts.
+- The current HUD reports stale presence and daily-limit failures. Existing Use-control priority and campaign save shape remain unchanged.
+
+**Tests.** Updated runtime fixtures to assert per-player isolation, unchanged shared citizen memory/revision/event sequence/world revision, idempotent replay, distance and fear rejection, cooldowns, expired identities and daily quotas. Updated the router test to assert that the HttpOnly player cookie is forwarded to the Durable Object session issuer. Full CI is pending.
+
+**Limits.** The five interaction intents exist in the protocol/runtime, but only greeting is exposed by the current in-game Use path. Replies remain authored deterministic text; free-text model dialogue, per-player world simulation, account-backed identity, more playable districts and physical-device acceptance remain incomplete.
+
+**Next.** Run the full Node/type/build/staging/campaign/browser/offline CI suite against this clean main-based branch, then expose the additional resident conversation topics through a compact mobile conversation UI.
