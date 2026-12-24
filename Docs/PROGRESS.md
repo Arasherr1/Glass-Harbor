@@ -522,3 +522,23 @@ Use native editor scripting for the first connection. Leave the engine associati
 **Limits.** The five interaction intents exist in the protocol/runtime, but only greeting is exposed by the current in-game Use path. Replies remain authored deterministic text; free-text model dialogue, per-player world simulation, account-backed identity, more playable districts and physical-device acceptance remain incomplete.
 
 **Next.** Run the full Node/type/build/staging/campaign/browser/offline CI suite against this clean main-based branch, then expose the additional resident conversation topics through a compact mobile conversation UI.
+
+## 24 December 2026 · Mobile resident conversation panel
+
+**Objective.** Expose all five already-validated resident interaction topics through a compact, phone-friendly choice panel without adding free-text or moving authority into the client.
+
+**Implementation on `feat/mobile-resident-conversation-panel`.**
+- The existing Use action still gives campaign devices and story interactions priority. If no campaign target is nearby and a server-synchronized resident is within 2.8 world units, Use opens a resident conversation panel.
+- The panel exposes Say hello, Ask about the harbor, Ask about work, Thank them, and Challenge their view. It sends only the enumerated topic, citizen ID, sequence and request UUID through the existing WebSocket protocol.
+- The client correlates responses to the exact interaction UUID and citizen, ignores late results for a different selected resident, disables the choices while a response is pending, and shows a recoverable message after an eight-second timeout.
+- Server error responses now echo the request UUID/citizen ID so proximity, fear, cooldown, quota and stale-presence failures can be correlated and shown in the panel.
+- Successful replies display the authored resident line and the server-returned per-player trust/rapport. The UI does not pretend values are zero before the server has supplied them.
+- Resident names, replies and error text are HTML-escaped before rendering. No free-text input is added, and private relationship values remain browser-identity scoped.
+- Added a focused mobile layout style and component tests for all five options, escaped server text, disabled pending state, and unknown relationship metrics.
+- Fixed a missing comma in the existing HUD resident-error map that would have blocked TypeScript compilation.
+
+**Compatibility.** Existing campaign devices, story conversations, campaign save schema, offline assets, and the server-authoritative district runtime are unchanged.
+
+**Validation.** Full Mobile release checks (Node tests, audit, TypeScript/build, staging, campaign endurance, Chromium/WebKit, offline and installed-copy upgrade) are requested on the draft PR. Results are pending; no production deployment is claimed.
+
+**Limits.** Replies remain authored deterministic text, not free-text LLM dialogue. The panel does not yet fetch full past conversation history or a per-player social-memory summary. Account-backed identity, independent per-player world simulation, additional playable districts and physical-device acceptance remain future work.
