@@ -1,5 +1,7 @@
 // Free conversation with the cast. Everything else is served as static files.
-// Characters and rules live here so the phone can only supply its own words.
+import { routeWorldRequest } from './world-router.mjs';
+export { CitizenDistrict } from './citizen-district.mjs';
+
 export const MODEL='@cf/google/gemma-4-26b-a4b-it'
 const LIMIT={body:6000,line:200,reply:400,history:8}
 
@@ -77,13 +79,14 @@ async function chat(request,env){
     const reply=String(out?.response??out?.choices?.[0]?.message?.content??'').trim().slice(0,LIMIT.reply)
     return reply?json({reply}):json({error:'empty'},502)
   }catch(error){
-    // Includes the daily free allowance running out.
     console.error('chat',error?.message)
     return json({error:'offline'},503)
   }
 }
 export default {
   async fetch(request,env){
+    const world=await routeWorldRequest(request,env)
+    if(world)return world
     if(new URL(request.url).pathname==='/api/chat')return chat(request,env)
     return env.ASSETS.fetch(request)
   }

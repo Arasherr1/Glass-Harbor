@@ -1,3 +1,28 @@
+## 24 December 2026 · Server-authoritative citizen AI · Phase 1 backend foundation
+
+**Objective.** Add the first online district service boundary without moving any citizen behavior to the client or claiming an AI population exists before Phase 2.
+
+**Implemented on `feat/server-authoritative-citizen-ai-main-sync`.**
+- Added `worker/citizen-district.mjs`: SQLite-backed `CitizenDistrict` Durable Object with schema tables for district metadata, revocable sessions, independent citizen agent payloads, relationship edges, memories, perception/world events and reasoning jobs. WebSocket Hibernation is used; connection metadata is attached to each socket and durable state remains in SQLite.
+- Added `worker/world-protocol.mjs`: strict district/session/cookie/message validation, protocol version 1 constants, bounded frames and same-origin checks.
+- Added `worker/world-router.mjs`: Worker routes for session creation, WebSocket connection and logout; routes only the currently playable Lantern Row district to a deterministic district shard. Session bodies are streamed with a hard byte bound and issuance fails closed when its rate-limit binding is absent.
+- Updated `worker/chat.mjs`: exports the Durable Object and routes `/api/world/*` separately while retaining existing `/api/chat` behavior and static asset delivery.
+- Updated `wrangler.jsonc`: SQLite Durable Object class migration, district binding and dedicated session-issuance rate limit (20/min/IP).
+- Added `Mobile/tests/citizen-protocol.test.mjs` and `Mobile/tests/world-router.test.mjs`: protocol/district/cookie/origin tests, explicit rejection of client-supplied NPC state writes, bounded body handling and rate-limit tests.
+- Updated `Docs/CITIZEN_AI_ARCHITECTURE.md` with the Phase 1 implementation and remaining gaps.
+
+**Security and correctness boundary.** Session credentials are random, stored as SHA-256 hashes, returned through Secure/HttpOnly/SameSite=Strict cookies and expire after 12 hours. Origin is checked, the district is allowlisted, client messages are versioned/strict and sequenced, all inbound WebSocket frames (including invalid/replayed frames) consume a bounded per-session budget, and the current protocol accepts no client-originated NPC writes. Server snapshots explicitly report `npcSimulation: not-enabled` and `authorityReady: false`; Phase 1 does not fake a living city.
+
+**Validation.** Twelve focused Node tests passed in a temporary isolated harness using the Phase 1 protocol/router and test sources. This is not the repository's full Mobile suite. No full project build, TypeScript check, local Wrangler preview, Cloudflare integration, browser integration, physical phone test or deployed Worker test is claimed. Cloudflare Durable Object SQLite and Hibernation API details were checked against current documentation.
+
+**Compatibility.** Existing `/api/chat`, Workers AI binding, static `Mobile/site` delivery, campaign code, local saves and PWA assets are unchanged. Main's newer renderer and staged-content changes were retained by basing this work on current `main`.
+
+**Known limitations.** The client does not yet create a session or connect to the socket. The existing `City` still locally advances the 40 citizens until Phase 2 removes that runtime dependency. The DO database is ready to store agents but is not yet seeded; no authoritative simulation tick or Workers AI reasoning queue is active. Session cookies currently represent one world session per browser origin.
+
+**Next.** Verify in an isolated Workers Preview: run the repository's full Node tests, TypeScript/build/site verification, session issuance and cookie scope, WebSocket heartbeat/replay/rate limits, hibernation/reconnect and SQLite persistence. Then Phase 2 migrates the 40 named agents and removes local citizen advancement from the mobile runtime. No production deployment or merge is authorized by this change.
+
+---
+
 ## 24 December 2026 · Server-authoritative citizen AI · Phase 0 audit
 
 **Objective.** Audit the active Glass Harbor repository and deployed Cloudflare Worker before migrating the existing human population to online server authority.
