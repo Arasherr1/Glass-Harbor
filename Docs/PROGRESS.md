@@ -1,3 +1,27 @@
+## 24 December 2026 · Server-authoritative citizen AI · Phase 2 server agent migration
+
+**Objective.** Move the existing 40-citizen utility simulation to the district Durable Object while keeping the phone renderer presentation-only.
+
+**Implemented on `feat/server-authoritative-citizen-ai-phase2`.**
+- Reused the existing 40 named identities, seed, personality traits, needs, schedules, routines, social bonding, bounded memory and movement engine from `Mobile/src/sim/citizens.ts`; the shared `awake` predicate is isolated so the Worker does not import the whole campaign/encounter runtime.
+- Added restorable PRNG state and `City.runtimeState()/resume()` so Durable Object reconstruction restores each agent record and the deterministic decision stream. This was applied on top of current `main` to preserve the newer citizen movement and crowd-spacing fixes.
+- Added `worker/citizen-runtime.mjs`: creates 40 separate `citizen_###` / `agent_###` rows, restores individual memories/social bonds, advances the existing utility AI from server time, and commits agent rows plus district cursor in one SQLite `transactionSync`.
+- Connected `CitizenDistrict` snapshots and heartbeat-driven server simulation. The client sends only bounded `x/z/high` player presence; per-socket movement checks reject impossible teleports; server state is advanced and persisted before full `WORLD_DELTA` frames are published.
+- Added `Mobile/src/net/citizen-world.ts`: session issuance, versioned WebSocket, 40-agent snapshot validation, one-second presence heartbeats, reconnect backoff/session renewal, and visual-only interpolation.
+- Replaced `Mobile/src/render/crowd.ts` local `City` ownership with a read-only snapshot renderer. On loss of connection the crowd keeps its last received snapshot and does not create local behavior decisions.
+- Added network state messaging in `Mobile/src/main.ts`.
+- Added runtime tests for the 40-record seed, stable IDs, memory/relationship persistence, server clock/revisions and bounded player presence.
+
+**Current authority boundary.** The district Durable Object is now the source of citizen positions/goals/activities and persistent citizen state in the Phase 2 implementation. The browser renderer reads snapshots only and interpolates transforms. No client message can set an NPC position, goal, memory or relationship.
+
+**Not yet complete.** This implementation still needs a pinned Node 22.18+ run of the full Mobile suite and a Workers Preview integration test. Workers AI cognitive reasoning, citizen-specific conversations and validated player interaction consequences are not yet implemented. The client heartbeat currently sends player position/tide only; gunfire, drone alerts, public incidents and dialogue events are not yet in the server perception pipeline. The existing playable Lantern Row is the only populated district. Character face/body/clothing diversity upgrades, physical-device performance acceptance and all final release criteria remain outstanding.
+
+**Validation.** Source and focused test files are present. The earlier 11 focused Phase 1 Node tests passed in a temporary isolated harness. Phase 2 runtime tests, complete project tests/typecheck/build, DO hibernation and restart integration, browser network interruption, Workers Preview, and physical devices have not been run here; no pass is claimed.
+
+**Next.** Run the full project checks at the repository's required Node version; validate the 40-agent session/snapshot/heartbeat/delta/persistence lifecycle in an isolated Workers Preview; then implement event-driven Workers AI reasoning and schema-validated player interactions. Keep production untouched and the PR in draft status until verification succeeds.
+
+---
+
 ## 24 December 2026 · Server-authoritative citizen AI · Phase 1 backend foundation
 
 **Objective.** Add the first online district service boundary without moving any citizen behavior to the client or claiming an AI population exists before Phase 2.

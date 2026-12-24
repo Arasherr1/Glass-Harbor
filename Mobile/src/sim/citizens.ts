@@ -37,8 +37,12 @@ export type CityEvent={kind:MemoryKind|'shot'|'help';x:number;z:number;at:number
 // Math.hypot is slow for two arguments; distances here are small and well scaled.
 const len=(x:number,y:number)=>Math.sqrt(x*x+y*y)
 const clamp=(v:number,a=0,b=1)=>Math.min(b,Math.max(a,v))
-export function random(seed:number){
-  return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+export type RandomStream=(()=>number)&{state:number}
+export function random(seed:number):RandomStream{
+  let next:RandomStream
+  next=(()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;next.state=seed;return seed/4294967296}) as RandomStream
+  next.state=seed>>>0
+  return next
 }
 // Everything is reachable in the finished district; story gates only hide people.
 const open:Barrier={job:true,cargo:true,ending:'deliver',high:true}
@@ -103,6 +107,31 @@ export class City{
   private wasHigh=true
   constructor(seed=SEED){this.seed=seed;this.reset()}
   seed:number
+
+  /** Durable clock/counter cursor. Individual agents persist in separate rows. */
+  runtimeState(){
+    return {
+      seed:this.seed,time:this.time,high:this.high,shots:this.shots,kills:this.kills,hp:this.hp,
+      ledger:{...this.ledger},rngState:this.rng.state
+    }
+  }
+
+  /** Reattach restored agents to the district's server-owned world context. */
+  resume(s:State,meta?:ReturnType<City['runtimeState']>){
+    if(meta){
+      this.seed=meta.seed
+      this.time=meta.time
+      this.high=this.wasHigh=meta.high
+      this.shots=meta.shots;this.kills=meta.kills;this.hp=meta.hp
+      this.ledger={...meta.ledger}
+      this.rng=random(meta.rngState)
+    }
+    this.pending.length=0
+    this.events.length=0
+    this.pendingTime=0
+    this.clock=s.time
+    this.run=s
+  }
 
   reset(){
     const rng=random(this.seed)
