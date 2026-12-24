@@ -200,6 +200,10 @@ export class CitizenDistrict extends DurableObject {
     this.sql.exec('DELETE FROM sessions WHERE expires_at <= ? OR revoked = 1', now);
     this.sql.exec('DELETE FROM resident_interactions WHERE expires_at <= ?',now);
     this.sql.exec(
+      'DELETE FROM resident_interactions WHERE player_id IN (SELECT player_id FROM player_identities WHERE expires_at <= ?)',
+      now
+    );
+    this.sql.exec(
       'DELETE FROM player_relationships WHERE player_id IN (SELECT player_id FROM player_identities WHERE expires_at <= ?)',
       now
     );
