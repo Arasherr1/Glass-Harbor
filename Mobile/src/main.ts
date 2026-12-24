@@ -78,7 +78,7 @@ citizenWorld.onState(state=>{
   if(!message){info.hidden=true;return}
   info.textContent=message;info.hidden=false
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
-}
+})
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
 const prefs=parseOptions(read(PREFS),reduce)
 const audio=new HarborAudio()
