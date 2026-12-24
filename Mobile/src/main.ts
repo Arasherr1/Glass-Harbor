@@ -10,6 +10,7 @@ import {Saves} from './storage.ts'
 import {PREFS,inspectSlot,parseOptions,snapshot,restore,read,write} from './sim/save.ts'
 import type {Slot} from './sim/save.ts'
 import {View} from './render/view.ts'
+import {citizenWorld} from './net/citizen-world.ts'
 import {warmup} from './render/warmup.ts'
 import {HarborAudio} from './audio.ts'
 import {Hud} from './ui/hud.ts'
@@ -64,6 +65,20 @@ function toast(line:string){
   clearTimeout(toastId)
   toastId=window.setTimeout(()=>info.hidden=true,3200)
 }
+citizenWorld.onState(state=>{
+  clearTimeout(toastId)
+  const messages={
+    idle:'',
+    connecting:'Connecting to the citizen network. Pedestrians are frozen until the server responds.',
+    connected:'Citizen network online · 40 agents synchronized.',
+    reconnecting:'Reconnecting to the citizen network. Citizen simulation is paused.',
+    unavailable:'Citizen network unavailable. Reconnecting… no local AI fallback.'
+  } satisfies Record<typeof state,string>
+  const message=messages[state]
+  if(!message){info.hidden=true;return}
+  info.textContent=message;info.hidden=false
+  if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
+})
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
 const prefs=parseOptions(read(PREFS),reduce)
 const audio=new HarborAudio()
@@ -117,6 +132,7 @@ function refresh(){
   if(focus)menu.querySelector<HTMLButtonElement>(`[data-act="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
 }
 function show(name:Panel,saveHistory=true){
+  if((name==='title'||name==='failed')&&!inGame)citizenWorld.disconnect()
   if(name==='play'||name==='story'||name==='title'||name==='failed'||name==='loading'||name==='pause')history.length=0
   else if(saveHistory&&current!==name)history.push(current)
   if(name==='story'&&game.scene==='call'&&openedScene!=='call')store(snapshot(game),5)
@@ -184,6 +200,7 @@ function failed(message:string){
 }
 function connect(next:Game){
   game=next
+  citizenWorld.connect(()=>({x:game.s.x,z:game.s.z,high:game.s.high}))
   game.persist=save
   game.sound=(key,pan)=>{
     audio.play(key,game,pan)
