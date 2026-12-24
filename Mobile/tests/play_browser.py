@@ -34,7 +34,17 @@ def run(pw, args):
     page = ctx.new_page()
     page.set_default_timeout(90000)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
+
+    def record_console_error(message):
+        if message.type != "error":
+            return
+        # Chromium reports failed network revalidation while the PWA is
+        # deliberately offline. That is expected in this specific test mode.
+        if args.offline and "net::ERR_INTERNET_DISCONNECTED" in message.text:
+            return
+        errors.append(message.text[:300])
+
+    page.on("console", record_console_error)
 
     def view(w, h):
         page.set_viewport_size({"width": w, "height": h})
