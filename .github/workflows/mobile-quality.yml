@@ -36,6 +36,14 @@ jobs:
       - name: Type-check and reproduce the Worker assets
         working-directory: Mobile
         run: npm run verify-site
+      - name: Retain exact generated release assets for staging diagnostics
+        if: always() && hashFiles('Mobile/dist/index.html') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: glass-harbor-mobile-dist-${{ github.run_id }}
+          path: Mobile/dist/
+          if-no-files-found: error
+          retention-days: 2
       - name: Traverse the district and restore progress after all three endings
         working-directory: Mobile
         run: node tests/endurance.mjs
