@@ -72,3 +72,15 @@ test('origin is required and must match the request origin', () => {
   assert.equal(sameOrigin(bad), false);
   assert.equal(sameOrigin(missing), false);
 });
+
+test('all inbound frames consume the same bounded per-session budget', async () => {
+  const { consumeWorldMessageBudget, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS } =
+    await import('../../worker/world-protocol.mjs');
+  const attachment = { windowStartedAt: 10_000, windowCount: 0 };
+  for (let i = 0; i < MAX_WORLD_MESSAGES_PER_WINDOW; i++) {
+    assert.equal(consumeWorldMessageBudget(attachment, 10_001 + i), true);
+  }
+  assert.equal(consumeWorldMessageBudget(attachment, 10_050), false);
+  assert.equal(consumeWorldMessageBudget(attachment, 10_000 + WORLD_MESSAGE_WINDOW_MS), true);
+  assert.equal(attachment.windowCount, 1);
+});
