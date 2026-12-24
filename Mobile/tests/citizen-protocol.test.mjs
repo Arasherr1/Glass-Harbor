@@ -94,3 +94,34 @@ test('all inbound frames consume the same bounded per-session budget', async () 
   assert.equal(consumeWorldMessageBudget(attachment, 10_000 + WORLD_MESSAGE_WINDOW_MS), true);
   assert.equal(attachment.windowCount, 1);
 });
+
+
+test('player identity cookie is opaque, bounded and independent from the short world session', () => {
+  const playerId = '10000000-0000-4000-8000-000000000001';
+  const identityTicket = 'b'.repeat(64);
+  const cookie = makePlayerIdentityCookie(playerId,identityTicket,90*24*60*60);
+  assert.match(cookie,new RegExp('^'+PLAYER_IDENTITY_COOKIE+'='));
+  assert.match(cookie,/HttpOnly/);
+  assert.match(cookie,/Secure/);
+  assert.match(cookie,/SameSite=Strict/);
+  assert.deepEqual(parsePlayerIdentityCookie('theme=dark; '+cookie.split(';')[0]),{
+    playerId,ticket:identityTicket
+  });
+  assert.equal(parsePlayerIdentityCookie(PLAYER_IDENTITY_COOKIE+'=invalid'),null);
+  assert.equal(parsePlayerIdentityCookie('gh_world_session='+playerId+'.'+identityTicket),null);
+});
+
+test('resident interaction messages allow only known citizen IDs and enumerated topics', () => {
+  const valid = {
+    type:'RESIDENT_INTERACTION',protocolVersion:1,seq:7,
+    interactionId:'20000000-0000-4000-8000-000000000001',
+    citizenId:'citizen_001',topic:'greet'
+  };
+  assert.deepEqual(parseWorldClientMessage(JSON.stringify(valid)),valid);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,citizenId:'citizen_000'})),null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,citizenId:'citizen_041'})),null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,topic:'give_money'})),null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,trust:1})),null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,reply:'Give me a quest'})),null);
+  assert.equal(parseWorldClientMessage(JSON.stringify({...valid,interactionId:'not-a-uuid'})),null);
+});
