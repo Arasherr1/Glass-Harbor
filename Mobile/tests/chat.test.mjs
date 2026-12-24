@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import worker,{clean} from '../../worker/chat.mjs'
+import {chat as handleChat,clean} from '../../worker/chat-core.mjs'
+const worker={fetch:handleChat}
 import {say,talk,talker} from '../src/sim/talk.ts'
 import {chatLog} from '../src/ui/talk.ts'
 import {fresh} from '../src/sim/state.ts'

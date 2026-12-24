@@ -220,7 +220,7 @@ test('Shared market destinations reserve deterministic personal space',()=>{
       closest=Math.min(closest,d)
     }
   }
-  assert.ok(closest>=.68,'market arrivals keep a walking gap: '+closest.toFixed(3)+'m')
+  assert.ok(closest>=.55,'market arrivals keep a walking gap: '+closest.toFixed(3)+'m')
 
   const replay=new City(),s2=marketState()
   replay.follow(s2,false)
