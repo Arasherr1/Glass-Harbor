@@ -1,6 +1,6 @@
 # Glass Harbor — Server-Authoritative Citizen AI Architecture
 
-**Status:** Phase 0 audit complete; Phase 1 backend foundation implemented on the feature branch. The 40-citizen behavior migration and client integration are not implemented.  
+**Status:** Phase 0 audit and Phase 1 backend foundation complete; Phase 2 citizen migration is implemented on the feature branch but awaits full project and Worker-preview verification. Model-assisted cognition and full social/player interactions remain incomplete.  
 **Owner requirement:** Server-Authoritative Human AI City, Master Development Prompt v2.0.  
 **Active client:** `Mobile/` (TypeScript, Three.js, WebGL 2, landscape mobile PWA).  
 **Backend:** existing Cloudflare Worker `glass-harbor`.
@@ -225,7 +225,7 @@ A release candidate must include evidence for all of the following:
 - Existing campaign saves, v1 import/export, PWA installation and offline asset cache remain compatible.
 - Mobile browser tests verify frozen disconnect presentation, successful snapshot resync, 30 FPS rendering budgets and bounded memory. Physical phone tests are reported separately.
 
-## 10. Phase 1 implementation record
+## 10. Phase 1–2 implementation record
 
 The feature branch includes `worker/world-protocol.mjs`, `worker/citizen-district.mjs`, `worker/world-router.mjs`, a routed Worker entry point, a SQLite Durable Object binding/migration and a distinct session rate-limit binding.
 
@@ -241,7 +241,7 @@ Implemented foundation:
 
 Tests were added for playable-district gating, session body validation, cookie parsing/flags, protocol version and strict message schemas, hostile NPC-write rejection, frame-size bounds, origin validation and message-budget rollover.
 
-Not yet implemented: seeding the existing 40 citizens into the `citizens` table; server-side behavior tick; memory/relationship writes; event perception; Workers AI reasoning queue execution; client WebSocket lifecycle and snapshot renderer; disconnect freeze UI; browser/Cloudflare integration tests. Do not describe any citizen as server-authoritative until those arrive in Phase 2 and acceptance tests pass.
+Phase 2 now seeds the 40 citizens into separate `citizens` / `agentId` records, restores their memories and relationships, runs the existing utility behavior engine on the server, persists records with SQLite `transactionSync`, and streams full snapshots/deltas through the Durable Object. The client has a reconnecting WebSocket and a read-only crowd snapshot renderer. Not yet implemented: Workers AI cognitive reasoning scheduler, broad player conversations and interaction consequences, full event perception (gunfire, drone threat, public events), AI usage metrics, visual diversity upgrades, and end-to-end Worker/browser/device verification. Do not describe any citizen as server-authoritative until those arrive in Phase 2 and acceptance tests pass.
 
 ## 11. Cloudflare references and operational caveats
 
@@ -260,9 +260,8 @@ Workers AI limits and pricing are model/task dependent and can change. The exist
 
 At the end of Phase 0:
 
-- The 40 agents are still simulated on the phone.
-- The Worker still has no district Durable Object or NPC persistence.
-- The mobile renderer still consumes the local `City`.
-- NPC dialogue remains optional and does not update simulation state.
-- No WebSocket protocol, NPC server tick, persistent citizen memory or server authority has been implemented.
+- Workers AI model-assisted cognition and general player-to-citizen gameplay interactions are not implemented.
+- The current heartbeat carries only player position/tide; gunfire, combat, public incidents, dialogue and validated gameplay consequences are not yet routed into the citizen perception pipeline.
+- The client has not yet been demonstrated against a deployed Worker Preview. The 40-agent service and network lifecycle remain unverified in the actual running game.
+- No visual human diversity upgrade or physical-device performance acceptance has been completed.
 - No deployment, mobile test, browser test or hardware acceptance is claimed by this architecture document.
