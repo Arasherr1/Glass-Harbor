@@ -1,6 +1,6 @@
 # Glass Harbor — Server-Authoritative Citizen AI Architecture
 
-**Status:** Phase 0 audit and Phase 1 backend foundation complete; Phase 2 citizen migration is implemented on the feature branch but awaits full project and Worker-preview verification. Model-assisted cognition and full social/player interactions remain incomplete.  
+**Status:** The current `main` branch contains the server-hosted 40-citizen simulation, bounded event-driven Workers AI cognition, reconnecting read-only client, and release/offline compatibility work. The Phase 4 branch adds the first per-player resident-interaction slice. Free-text resident dialogue, additional playable districts, multi-player world isolation, and physical-device performance acceptance remain incomplete.  
 **Owner requirement:** Server-Authoritative Human AI City, Master Development Prompt v2.0.  
 **Active client:** `Mobile/` (TypeScript, Three.js, WebGL 2, landscape mobile PWA).  
 **Backend:** existing Cloudflare Worker `glass-harbor`.
@@ -241,9 +241,31 @@ Implemented foundation:
 
 Tests were added for playable-district gating, session body validation, cookie parsing/flags, protocol version and strict message schemas, hostile NPC-write rejection, frame-size bounds, origin validation and message-budget rollover.
 
-Phase 2 now seeds the 40 citizens into separate `citizens` / `agentId` records, restores their memories and relationships, runs the existing utility behavior engine on the server, persists records with SQLite `transactionSync`, and streams full snapshots/deltas through the Durable Object. The client has a reconnecting WebSocket and a read-only crowd snapshot renderer. Not yet implemented: Workers AI cognitive reasoning scheduler, broad player conversations and interaction consequences, full event perception (gunfire, drone threat, public events), AI usage metrics, visual diversity upgrades, and end-to-end Worker/browser/device verification. Do not describe any citizen as server-authoritative until those arrive in Phase 2 and acceptance tests pass.
+Phase 2 seeds the 40 citizens into separate `citizens` / `agentId` records, restores their memories and relationships, runs the existing utility behavior engine on the server, persists records with SQLite `transactionSync`, and streams snapshots/deltas through the Durable Object. The client has a reconnecting WebSocket and a read-only crowd snapshot renderer. Phase 3 adds an event-driven Workers AI cognition queue with strict output validation and explicit district budgets. Remaining work includes broad resident dialogue, more player-event perception (including all combat and public incidents), operational AI usage metrics under load, visual diversity upgrades, additional playable districts, and production/physical-device acceptance.
 
-## 11. Cloudflare references and operational caveats
+## 11. Phase 3 cognition and Phase 4 resident-interaction boundary
+
+### Phase 3 — event-triggered cognition (implemented on current main)
+
+- `worker/citizen-cognition.mjs` defines the strict appraisal tool schema and the Gemma 4 model adapter.
+- Only bounded witnessed events enter the persistent `reasoning_jobs` queue. Citizens receive context assembled from their own traits, needs, relationships and recent memories.
+- Inference can return only a temporary focus bias, confidence, emotion label and short reflection. The existing server utility simulation remains authoritative for movement and actions; model output cannot issue commands, grant items, alter campaign outcomes or directly mutate the world.
+- The district budget is capped at 24 inference calls per UTC day with an eight-second spacing rule. Invalid model output is rejected; jobs use bounded retries and durable leases.
+- Private cognition updates do not advance a public world revision until a new snapshot/delta is published.
+
+### Phase 4 — per-player resident interactions (first slice on `feat/server-authoritative-resident-interactions`)
+
+- The Worker issues a random anonymous player identity in a 90-day `HttpOnly`, `Secure`, `SameSite=Strict` cookie. Only its SHA-256 ticket hash is stored. Each WebSocket session remains short-lived (12 hours) and links to that stable player identity.
+- The client may request one of five enumerated intents: greet, ask about local places, ask about work, thank, or challenge. It cannot supply trust, rapport, reply text, citizen memory, or outcome fields.
+- The Durable Object requires a recent validated heartbeat position (no older than 2.5 seconds), a server-measured distance within 2.8 world units, and a resident who is not fleeing or highly frightened.
+- Interaction UUIDs are idempotent. There is a global player cooldown, a per-player/per-resident cooldown, and a maximum of 100 resident interactions per player identity per UTC day.
+- Trust and rapport are stored per `(player_id, citizen_id)`, not on the shared citizen record. The interaction log is player-scoped and expires after 90 days. The client greeting path uses the existing Use control only when no campaign device/story target takes priority.
+- The first UI action is a greeting with an authored, trait-sensitive response. The service accepts all five intents, but the additional choices are not yet exposed in a resident conversation UI. Replies are not free-text LLM dialogue yet.
+- Private conversations do not mutate global citizen memories, public world revisions or another player's relationship state. The district simulation itself is still a shared shard; account-backed identity and per-player world simulation are not implemented.
+
+**Validation status.** The Phase 4 branch adds protocol, router, runtime persistence, identity, proximity, cooldown, idempotency, player-isolation and daily-cap tests. CI and the Cloudflare PR preview are pending. No merge or production deployment is implied.
+
+## 12. Cloudflare references and operational caveats
 
 - [Durable Object lifecycle and hibernation](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)
 - [Durable Objects with WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)
@@ -256,7 +278,7 @@ Durable Objects can be hibernated and restarted. Important state must therefore 
 
 Workers AI limits and pricing are model/task dependent and can change. The existing chat rate limit (8 calls per 60 seconds per IP) is not an NPC reasoning budget. Establish explicit agent-reasoning budgets and measure them before enabling the system for the full population.
 
-## 12. Explicitly not complete
+## 13. Explicitly not complete
 
 At the end of Phase 0:
 
