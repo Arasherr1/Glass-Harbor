@@ -24,15 +24,18 @@ export type MemoryKind='gunfire'|'harm'|'clash'|'threat'|'kindness'|'tide'|'chat
 export type Memory={kind:MemoryKind;at:number;who:number;x:number;z:number;strength:number}
 export type Traits={sociable:number;diligent:number;brave:number;thrifty:number;appetite:number;energy:number;temper:number}
 export type Needs={hunger:number;fatigue:number;social:number;happiness:number;stress:number;fear:number}
+export type CognitionFocus=Exclude<Activity,'flee'>
+export type CitizenCognition={focus:CognitionFocus;bias:number;confidence:number;emotion:string;reflection:string;expiresAt:number}
 export type Citizen=Point & {
   id:number;name:string;traits:Traits;needs:Needs;money:number;earned:number;spent:number;
+  cognition?:CitizenCognition|null;
   job:number;home:number;shift:'day'|'night'|'market';activity:Activity;goal:Activity;place:number;
   doing:boolean;timer:number;route:Point[];next:number;dest:Point;yaw:number;speed:number;walk:number;
   partner:number;talk:number;decideAt:number;memory:Memory[];bonds:Map<number,number>;friends:number[];
   trust:number;wary:number;alarm:{x:number;z:number}|null;paid:boolean;stuck:number;replans:number;lastX:number;lastZ:number;
   wage:number;phase:number;scale:number;vendor:boolean;cower:number;afraidUntil:number;fleeFor:number;hires:number;buys:number;meals:number
 }
-export type CityEvent={kind:MemoryKind|'shot'|'help';x:number;z:number;at:number;radius:number}
+export type CityEvent={kind:MemoryKind|'shot'|'help';x:number;z:number;at:number;radius:number;sequence?:number;participants?:number[]}
 
 // Math.hypot is slow for two arguments; distances here are small and well scaled.
 const len=(x:number,y:number)=>Math.sqrt(x*x+y*y)
@@ -95,6 +98,7 @@ export class City{
   citizens:Citizen[]=[]
   time=0
   events:CityEvent[]=[]
+  eventSequence=0
   ledger={wages:0,sales:0,hires:0,meals:0,purchases:0,chats:0,friendships:0,flees:0}
   high=true
   shots=0;kills=0;hp=100
@@ -111,7 +115,7 @@ export class City{
   /** Durable clock/counter cursor. Individual agents persist in separate rows. */
   runtimeState(){
     return {
-      seed:this.seed,time:this.time,high:this.high,shots:this.shots,kills:this.kills,hp:this.hp,
+      seed:this.seed,time:this.time,high:this.high,shots:this.shots,kills:this.kills,hp:this.hp,eventSequence:this.eventSequence,
       ledger:{...this.ledger},rngState:this.rng.state
     }
   }
@@ -150,7 +154,7 @@ export class City{
         money:14+Math.floor(rng()*30),earned:0,spent:0,job,home:home.id,shift,
         activity:'rest',goal:'rest',place:-1,doing:false,timer:0,route:[],next:0,dest:{x:start.x,z:start.z},
         yaw:rng()*Math.PI*2,speed:0,walk:0,partner:-1,talk:0,decideAt:(id%8)*DECIDE/8,
-        memory:[],bonds:new Map(),friends:[],trust:0,wary:0,alarm:null,paid:false,stuck:0,replans:0,lastX:start.x,lastZ:start.z,
+        memory:[],bonds:new Map(),friends:[],trust:0,wary:0,alarm:null,cognition:null,paid:false,stuck:0,replans:0,lastX:start.x,lastZ:start.z,
         wage:5+Math.floor(rng()*4),cower:0,afraidUntil:0,fleeFor:0,phase:id*2.4,scale:.88+u*.15,vendor:shift==='market',hires:0,buys:0,meals:0,
         x:start.x+(rng()-.5)*.6,z:start.z+(rng()-.5)*.6}
       if(blocked(c.x,c.z,open,.2)){c.x=start.x;c.z=start.z}
@@ -177,7 +181,7 @@ export class City{
     this.rng=random(this.seed*7+1)
     this.time=0;this.clock=0;this.pendingTime=0;this.events.length=0;this.pending.length=0
     this.ledger={wages:0,sales:0,hires:0,meals:0,purchases:0,chats:0,friendships:0,flees:0}
-    this.high=this.wasHigh=true;this.shots=0;this.kills=0;this.hp=100;this.run=null
+    this.high=this.wasHigh=true;this.shots=0;this.kills=0;this.hp=100;this.eventSequence=0;this.run=null
   }
 
   /** Rebuild the population as it would be after "time" seconds of quiet play. */
@@ -231,7 +235,7 @@ export class City{
     }
     this.high=s.high
   }
-  emit(e:CityEvent){this.pending.push(e);this.events.push(e);if(this.events.length>40)this.events.shift()}
+  emit(e:CityEvent){const event={...e,sequence:++this.eventSequence};this.pending.push(event);this.events.push(event);if(this.events.length>40)this.events.shift()}
 
   remember(c:Citizen,m:Memory){
     const same=c.memory.find(o=>o.kind===m.kind&&o.who===m.who)
@@ -412,6 +416,11 @@ export class City{
     out.rest+=n.stress*.1
     // Commitment: keep doing what you started unless something is clearly better.
     if(c.doing||c.timer>0)out[c.goal]+=.18
+    // A bounded server-side cognition appraisal may slightly bias a future
+    // utility choice. It never overrides needs, schedules, fear or movement.
+    if(c.cognition&&c.cognition.expiresAt>this.time&&c.cognition.focus!=='flee'){
+      out[c.cognition.focus]+=clamp(c.cognition.bias,-.18,.18)*clamp(c.cognition.confidence)
+    }
     return out
   }
 
@@ -589,6 +598,10 @@ export class City{
         this.ledger.chats++
         this.remember(a,{kind:'chat',at:this.time,who:b.id,x:b.x,z:b.z,strength:.3})
         this.remember(b,{kind:'chat',at:this.time,who:a.id,x:a.x,z:a.z,strength:.3})
+        this.emit({
+          kind:'chat',x:(a.x+b.x)/2,z:(a.z+b.z)/2,at:this.time,radius:3,
+          participants:[a.id,b.id]
+        })
         break
       }
     }
