@@ -79,6 +79,18 @@ citizenWorld.onState(state=>{
   info.textContent=message;info.hidden=false
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
 })
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
+const prefs=parseOptions(read(PREFS),reduce)
+const audio=new HarborAudio()
+const vault=new Saves(toast)
+const slots=vault.slots
+let talkWith:Persona='lull'
+let current:Panel='title',armed='',reason='',busy=false,inGame=false
+let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
+let game=new Game(undefined,prefs),view:View|null=null
+let saveAt=0,blocked=false
+const pacer=new Pacer(),resolution=new Resolution()
+let openedScene=game.scene
 citizenWorld.onInteraction(result=>{
   if(!inGame)return;
   if(!result.ok){
@@ -94,18 +106,6 @@ citizenWorld.onInteraction(result=>{
   }
   game.note(result.name??'Resident',result.line??'Hello.',4.5);
 })
-const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
-const prefs=parseOptions(read(PREFS),reduce)
-const audio=new HarborAudio()
-const vault=new Saves(toast)
-const slots=vault.slots
-let talkWith:Persona='lull'
-let current:Panel='title',armed='',reason='',busy=false,inGame=false
-let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
-let game=new Game(undefined,prefs),view:View|null=null
-let saveAt=0,blocked=false
-const pacer=new Pacer(),resolution=new Resolution()
-let openedScene=game.scene
 let interruptedDuringLoad=false
 const history:Panel[]=[]
 const live=()=>!blocked&&!busy&&current==='play'&&!document.hidden
