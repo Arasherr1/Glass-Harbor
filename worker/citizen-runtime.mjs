@@ -407,6 +407,12 @@ export class CitizenRuntime {
     ).toArray()[0];
     if (!identity || identity.expires_at <= now) return {ok:false,code:'player_identity'};
 
+    // Reuse of an interaction UUID is permitted only after its 90-day idempotency
+    // record expires; delete that stale key before a new insert can hit the PK.
+    this.sql.exec(
+      'DELETE FROM resident_interactions WHERE interaction_id = ? AND expires_at <= ?',
+      interactionId,now
+    );
     const prior = this.sql.exec(
       'SELECT player_id,citizen_id,topic,reply,trust_after,rapport_after,expires_at FROM resident_interactions WHERE interaction_id = ? LIMIT 1',
       interactionId
