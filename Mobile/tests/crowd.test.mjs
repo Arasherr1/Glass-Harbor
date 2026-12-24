@@ -106,9 +106,10 @@ test('The nearest server identities receive full detail, with the mobile renderi
       }
     }
   }
-  const restored=market(),secondCity=new City(),secondWorld=activeWorld(restored,secondCity)
+  const secondWorld=new CitizenWorldClient()
+  publish(secondWorld,city,world.worldRevision)
   const other=new Crowd(secondWorld)
-  crowd.place(restored,true,now);other.place(restored,true,now)
+  crowd.place(g,true,now);other.place(g,true,now)
   assert.deepEqual(crowd.visible,other.visible)
 })
 
