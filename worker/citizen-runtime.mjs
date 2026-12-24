@@ -391,21 +391,33 @@ export class CitizenRuntime {
 
   residentInteraction(playerId, targetCitizenId, topic, interactionId, playerX, playerZ, now = Date.now()) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const citizenMatch = typeof targetCitizenId === 'string'
-      ? /^citizen_(?:00[1-9]|0[1-3][0-9]|040)$/.exec(targetCitizenId) : null;
+    const validCitizen = typeof targetCitizenId === 'string' &&
+      /^citizen_(?:00[1-9]|0[1-3][0-9]|040)$/.test(targetCitizenId);
     const topics = ['greet','ask_local','ask_work','thanks','challenge'];
     if (!uuid.test(playerId ?? '') || !uuid.test(interactionId ?? '') ||
-        !citizenMatch || !topics.includes(topic) ||
+        !validCitizen || !topics.includes(topic) ||
         !finite(playerX) || !finite(playerZ) ||
         playerX < -45 || playerX > 45 || playerZ < -6 || playerZ > 160) {
       return {ok:false,code:'invalid_interaction'};
     }
 
+    const identity = this.sql.exec(
+      'SELECT last_interaction_at,expires_at,interaction_day,interactions_today FROM player_identities WHERE player_id = ? LIMIT 1',
+      playerId
+    ).toArray()[0];
+    if (!identity || identity.expires_at <= now) return {ok:false,code:'player_identity'};
+
+    // Reuse of an interaction UUID is permitted only after its 90-day idempotency
+    // record expires; delete that stale key before a new insert can hit the PK.
+    this.sql.exec(
+      'DELETE FROM resident_interactions WHERE interaction_id = ? AND expires_at <= ?',
+      interactionId,now
+    );
     const prior = this.sql.exec(
-      'SELECT player_id,citizen_id,topic,reply,trust_after,rapport_after FROM resident_interactions WHERE interaction_id = ? LIMIT 1',
+      'SELECT player_id,citizen_id,topic,reply,trust_after,rapport_after,expires_at FROM resident_interactions WHERE interaction_id = ? LIMIT 1',
       interactionId
     ).toArray()[0];
-    if (prior) {
+    if (prior && prior.expires_at > now) {
       if (prior.player_id !== playerId || prior.citizen_id !== targetCitizenId || prior.topic !== topic) {
         return {ok:false,code:'interaction_replay'};
       }
@@ -417,10 +429,9 @@ export class CitizenRuntime {
       };
     }
 
-    const index = Number(targetCitizenId.slice(-3)) - 1;
-    const citizen = this.city.citizens[index];
+    const citizen = this.city.citizens[Number(targetCitizenId.slice(-3))-1];
     if (!citizen) return {ok:false,code:'unknown_citizen'};
-    const distance = Math.hypot(playerX - citizen.x, playerZ - citizen.z);
+    const distance = Math.hypot(playerX-citizen.x,playerZ-citizen.z);
     if (distance > 2.8) return {ok:false,code:'too_far'};
     if (citizen.goal === 'flee' || citizen.needs.fear >= .58 || citizen.activity === 'flee') {
       return {ok:false,code:'resident_unavailable'};
@@ -430,118 +441,57 @@ export class CitizenRuntime {
       'SELECT trust,rapport,last_interaction_at FROM player_relationships WHERE player_id = ? AND citizen_id = ? LIMIT 1',
       playerId,targetCitizenId
     ).toArray()[0] ?? {trust:0,rapport:0,last_interaction_at:0};
-    const identity = this.sql.exec(
-      'SELECT last_interaction_at FROM player_identities WHERE player_id = ? LIMIT 1',
-      playerId
-    ).toArray()[0];
-    if (!identity) return {ok:false,code:'player_identity'};
-    const globalCooldown = finite(identity.last_interaction_at) ? identity.last_interaction_at : 0;
-    const citizenCooldown = finite(relation.last_interaction_at) ? relation.last_interaction_at : 0;
-    if (now - globalCooldown < 1_200 || now - citizenCooldown < 3_500) {
+    const globalCooldown = finite(identity.last_interaction_at)?identity.last_interaction_at:0;
+    const citizenCooldown = finite(relation.last_interaction_at)?relation.last_interaction_at:0;
+    if (now-globalCooldown < 1_200 || now-citizenCooldown < 3_500) {
       return {ok:false,code:'cooldown'};
     }
 
-    const previousTrust = finite(relation.trust) ? clamp(relation.trust,-1,1) : 0;
-    const previousRapport = finite(relation.rapport) ? clamp(relation.rapport,0,1) : 0;
+    const day = new Date(now).toISOString().slice(0,10);
+    const interactionsToday = identity.interaction_day === day
+      ? Math.max(0,Number(identity.interactions_today)||0) : 0;
+    if (interactionsToday >= 100) return {ok:false,code:'daily_limit'};
+
+    const previousTrust = finite(relation.trust)?clamp(relation.trust,-1,1):0;
+    const previousRapport = finite(relation.rapport)?clamp(relation.rapport,0,1):0;
     const trustDelta = {greet:.008,ask_local:.006,ask_work:.002,thanks:.025,challenge:-.045}[topic];
     const rapportDelta = {greet:.018,ask_local:.012,ask_work:.006,thanks:.04,challenge:-.035}[topic];
-    const trust = Number(clamp(previousTrust + trustDelta,-1,1).toFixed(4));
-    const rapport = Number(clamp(previousRapport + rapportDelta,0,1).toFixed(4));
+    const trust = Number(clamp(previousTrust+trustDelta,-1,1).toFixed(4));
+    const rapport = Number(clamp(previousRapport+rapportDelta,0,1).toFixed(4));
     const line = this.residentReply(citizen,topic,previousTrust,rapport);
-    const memory = {
-      kind:'chat',at:this.city.time,who:-2,x:citizen.x,z:citizen.z,strength:.5
-    };
-    const previousMemory = citizen.memory.map(item=>({...item}));
-    const previousRevision = citizen.revision;
-    const nextSequence = this.city.eventSequence + 1;
-    const eventId = 'event_' + String(nextSequence).padStart(8,'0');
-    const event = {
-      kind:'chat',sequence:nextSequence,x:citizen.x,z:citizen.z,
-      at:this.city.time,radius:2.8,participants:[citizen.id]
-    };
-    const memoryId = targetCitizenId + ':chat:-2';
-    const memoryFingerprint = JSON.stringify({
-      who:-2,x:memory.x,z:memory.z,simulationTime:memory.at
-    });
-    try {
-      this.city.remember(citizen,memory);
-      citizen.revision = Number.isSafeInteger(citizen.revision) ? citizen.revision + 1 : 1;
-      const payload = packCitizen(citizen);
-      const runtimeMeta = {
-        ...this.city.runtimeState(),version:SAVE_VERSION,
-        lastWall:this.meta?.lastWall ?? now,
-        worldRevision:this.meta?.worldRevision ?? 0,
-        eventSequence:nextSequence,
-        presenceAt:this.meta?.presenceAt ?? 0,
-        playerX:this.meta?.playerX ?? 0,playerZ:this.meta?.playerZ ?? 0
-      };
-      const memoryPayload = JSON.stringify({
-        who:-2,x:memory.x,z:memory.z,strength:
-          citizen.memory.find(item=>item.kind==='chat'&&item.who===-2)?.strength ?? memory.strength,
-        simulationTime:this.city.time,playerId
-      });
-      if (!this.storage || typeof this.storage.transactionSync !== 'function') {
-        throw new Error('SQLite transaction API unavailable');
-      }
-      this.storage.transactionSync(() => {
-        this.sql.exec(
-          'UPDATE citizens SET payload_json = ?, revision = ?, updated_at = ? WHERE citizen_id = ?',
-          payload,citizen.revision,now,targetCitizenId
-        );
-        this.sql.exec(
-          `INSERT INTO memories(memory_id,citizen_id,kind,importance,payload_json,occurred_at,created_at,expires_at)
-           VALUES(?,?,'chat',?,?,?,?,?)
-           ON CONFLICT(memory_id) DO UPDATE SET
-             importance=excluded.importance,payload_json=excluded.payload_json,
-             occurred_at=excluded.occurred_at,created_at=excluded.created_at,expires_at=excluded.expires_at`,
-          memoryId,targetCitizenId,
-          citizen.memory.find(item=>item.kind==='chat'&&item.who===-2)?.strength ?? memory.strength,
-          memoryPayload,Math.floor(now),now,now+7*24*60*60*1000
-        );
-        this.sql.exec(
-          `INSERT INTO player_relationships(player_id,citizen_id,trust,rapport,interactions,last_interaction_at,revision)
-           VALUES(?,?,?,?,1,?,1)
-           ON CONFLICT(player_id,citizen_id) DO UPDATE SET
-             trust=excluded.trust,rapport=excluded.rapport,
-             interactions=player_relationships.interactions+1,
-             last_interaction_at=excluded.last_interaction_at,
-             revision=player_relationships.revision+1`,
-          playerId,targetCitizenId,trust,rapport,now
-        );
-        this.sql.exec(
-          `INSERT INTO resident_interactions(interaction_id,player_id,citizen_id,topic,reply,trust_after,rapport_after,created_at)
-           VALUES(?,?,?,?,?,?,?,?)`,
-          interactionId,playerId,targetCitizenId,topic,line,trust,rapport,now
-        );
-        this.sql.exec(
-          'UPDATE player_identities SET last_interaction_at = ? WHERE player_id = ?',
-          now,playerId
-        );
-        this.sql.exec(
-          `INSERT OR IGNORE INTO world_events(event_id,sequence,event_type,payload_json,created_at,expires_at,processed_at)
-           VALUES(?,?,'chat',?,?,?,NULL)`,
-          eventId,nextSequence,JSON.stringify({
-            kind:'chat',at:event.at,x:event.x,z:event.z,radius:event.radius,
-            participants:event.participants
-          }),now,now+24*60*60*1000
-        );
-        this.sql.exec(
-          'INSERT OR REPLACE INTO district_meta(meta_key,meta_value) VALUES(?,?)',
-          'citizen_runtime_v1',JSON.stringify(runtimeMeta)
-        );
-      });
-      this.city.emit(event);
-      this.meta = runtimeMeta;
-      this.memoryCache.set(memoryId,memoryFingerprint);
-      return {
-        ok:true,replayed:false,interactionId,citizenId:targetCitizenId,
-        name:citizen.name,line,trust,rapport
-      };
-    } catch (error) {
-      citizen.memory = previousMemory;
-      citizen.revision = previousRevision;
-      throw error;
+    const expiresAt = now + 90*24*60*60*1000;
+    if (!this.storage || typeof this.storage.transactionSync !== 'function') {
+      throw new Error('SQLite transaction API unavailable');
     }
+
+    // This is per-player history. Do not write it into the shared citizen
+    // memory, public event stream or global world revision.
+    this.storage.transactionSync(() => {
+      this.sql.exec(
+        `INSERT INTO player_relationships(player_id,citizen_id,trust,rapport,interactions,last_interaction_at,revision)
+         VALUES(?,?,?,?,1,?,1)
+         ON CONFLICT(player_id,citizen_id) DO UPDATE SET
+           trust=excluded.trust,rapport=excluded.rapport,
+           interactions=player_relationships.interactions+1,
+           last_interaction_at=excluded.last_interaction_at,
+           revision=player_relationships.revision+1`,
+        playerId,targetCitizenId,trust,rapport,now
+      );
+      this.sql.exec(
+        `INSERT INTO resident_interactions(interaction_id,player_id,citizen_id,topic,reply,trust_after,rapport_after,created_at,expires_at)
+         VALUES(?,?,?,?,?,?,?,?,?)`,
+        interactionId,playerId,targetCitizenId,topic,line,trust,rapport,now,expiresAt
+      );
+      this.sql.exec(
+        'UPDATE player_identities SET last_interaction_at=?,interaction_day=?,interactions_today=? WHERE player_id=?',
+        now,day,interactionsToday+1,playerId
+      );
+      this.sql.exec('DELETE FROM resident_interactions WHERE expires_at <= ?',now);
+    });
+    return {
+      ok:true,replayed:false,interactionId,citizenId:targetCitizenId,
+      name:citizen.name,line,trust,rapport
+    };
   }
 
   residentReply(citizen,topic,trust,rapport) {
