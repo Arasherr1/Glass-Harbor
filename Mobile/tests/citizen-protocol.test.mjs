@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PLAYER_IDENTITY_COOKIE, PLAYER_IDENTITY_TTL_MS,
   WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_WEBSOCKET_PROTOCOL,
-  isPlayableDistrict, makeWorldSessionCookie, parseWorldClientMessage,
+  isPlayableDistrict, makePlayerIdentityCookie, makeWorldSessionCookie,
+  parsePlayerIdentityCookie, parseWorldClientMessage,
   parseWorldSessionCookie, parseWorldSessionRequest, sameOrigin
 } from '../../worker/world-protocol.mjs';
 
@@ -29,6 +31,19 @@ test('session cookie credentials are strictly parsed and emitted HttpOnly and Se
   assert.equal(parseWorldSessionCookie(WORLD_SESSION_COOKIE + '=bad'), null);
   assert.equal(parseWorldSessionCookie(WORLD_SESSION_COOKIE + '=' + sessionId + '.short'), null);
   assert.equal(parseWorldSessionCookie('other=' + sessionId + '.' + ticket), null);
+});
+
+test('stable player identity cookie is opaque, HttpOnly and strictly validated', () => {
+  const playerId = 'd28f9d48-b2eb-4f1b-9a5b-1476c30f3a92';
+  const header = makePlayerIdentityCookie(playerId, ticket, PLAYER_IDENTITY_TTL_MS / 1000);
+  assert.match(header, new RegExp('^' + PLAYER_IDENTITY_COOKIE + '='));
+  assert.match(header, /Path=\/api\/world/);
+  assert.match(header, /HttpOnly/);
+  assert.match(header, /Secure/);
+  assert.match(header, /SameSite=Strict/);
+  assert.deepEqual(parsePlayerIdentityCookie('theme=dark; ' + header.split(';')[0]), {playerId,ticket});
+  assert.equal(parsePlayerIdentityCookie(PLAYER_IDENTITY_COOKIE + '=bad'), null);
+  assert.equal(parsePlayerIdentityCookie('other=' + playerId + '.' + ticket), null);
 });
 
 test('versioned heartbeat and status requests are accepted with strict schemas', () => {
