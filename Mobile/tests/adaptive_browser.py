@@ -46,7 +46,14 @@ def run(engine, url):
             x, y = centre(sel)
             page.mouse.move(x, y)
             page.mouse.down()
-            page.wait_for_timeout(ms)
+            # Keep the pointer held until the long-press recognizer has
+            # actually opened the requested menu; fixed sleeps can race a
+            # busy Chromium frame and release before the 380 ms timer fires.
+            kind = "gear" if "weapons" in sel else "halo"
+            page.locator(f'.radial[data-kind="{kind}"]:not([hidden])').wait_for(
+                state="visible", timeout=5000
+            )
+            page.wait_for_timeout(max(0, ms - 380))
             page.mouse.up()
             page.wait_for_timeout(300)
 

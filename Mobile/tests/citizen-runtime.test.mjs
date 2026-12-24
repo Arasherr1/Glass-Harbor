@@ -201,6 +201,36 @@ test('cognitive event sequence survives Durable Object runtime reconstruction', 
   assert.equal(restarted.city.events.length,0);
 });
 
+test('resident interaction rejects missing identity, invalid citizens and distant players without writes', () => {
+  const f = fixture();
+  const runtime = new CitizenRuntime(f.sql, f.storage, f.now);
+  const playerId = 'd28f9d48-b2eb-4f1b-9a5b-1476c30f3a92';
+  const citizen = runtime.city.citizens[0];
+  const first = runtime.residentInteraction(
+    playerId, 'citizen_001', 'greet', 'bcd8ab03-ea1e-4d4a-9eac-651c3f2d79f8',
+    citizen.x, citizen.z, f.now + 5_000
+  );
+  assert.deepEqual(first, {ok:false,code:'player_identity'});
+
+  f.sql.exec(
+    'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,?)',
+    playerId, 'b'.repeat(64), f.now, f.now + 90 * 24 * 60 * 60 * 1000, 0
+  );
+  const invalidCitizen = runtime.residentInteraction(
+    playerId, 'citizen_041', 'greet', 'cb61d5e6-5f98-4b21-93de-95e0c97cbd11',
+    citizen.x, citizen.z, f.now + 5_100
+  );
+  assert.deepEqual(invalidCitizen, {ok:false,code:'invalid_interaction'});
+  const tooFar = runtime.residentInteraction(
+    playerId, 'citizen_001', 'greet', 'f1945f5c-fd6b-4b66-9521-4ec5a5da8334',
+    citizen.x + 10, citizen.z, f.now + 5_200
+  );
+  assert.deepEqual(tooFar, {ok:false,code:'too_far'});
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM resident_interactions').get().n, 0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM player_relationships').get().n, 0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM world_events').get().n, 0);
+});
+
 test('resident interaction persists relationship, memory, event and idempotent replay', () => {
   const f = fixture();
   const runtime = new CitizenRuntime(f.sql, f.storage, f.now);

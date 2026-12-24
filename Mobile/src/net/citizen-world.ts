@@ -54,6 +54,14 @@ type Envelope = {
   npcSimulation?: string;
   authorityReady?: boolean;
   citizens?: unknown;
+  ok?: boolean;
+  interactionId?: string;
+  citizenId?: string;
+  name?: string;
+  line?: string;
+  trust?: number;
+  rapport?: number;
+  replayed?: boolean;
   code?: string;
 };
 
@@ -356,7 +364,7 @@ export class CitizenWorldClient {
         typeof message.citizenId==='string'&&/^citizen_(?:00[1-9]|0[1-3][0-9]|040)$/.test(message.citizenId);
       if(!valid)return;
       const result:ResidentInteractionResult={
-        ok:message.ok,interactionId:message.interactionId,citizenId:message.citizenId,
+        ok:message.ok===true,interactionId:message.interactionId,citizenId:message.citizenId,
         ...(typeof message.name==='string'&&message.name.length<=32?{name:message.name}:{}),
         ...(typeof message.line==='string'&&message.line.length<=180?{line:message.line}:{}),
         ...(finite(message.trust)?{trust:clamp(message.trust,-1,1)}:{}),
