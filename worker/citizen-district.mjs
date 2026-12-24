@@ -247,6 +247,7 @@ export class CitizenDistrict extends DurableObject {
           serverTime: now,
           worldRevision: status.worldRevision,
           baseRevision: status.worldRevision - 1,
+          simulationTime: status.simulationTime,
           citizens: this.citizens.snapshot(),
           npcSimulation: status.npcSimulation,
           authorityReady: status.authorityReady
