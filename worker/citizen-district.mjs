@@ -62,6 +62,23 @@ export class CitizenDistrict extends DurableObject {
         last_seen_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at);
+      CREATE TABLE IF NOT EXISTS player_identities(
+        player_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL, last_interaction_at INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS player_relationships(
+        player_id TEXT NOT NULL, citizen_id TEXT NOT NULL, trust REAL NOT NULL DEFAULT 0,
+        rapport REAL NOT NULL DEFAULT 0, interactions INTEGER NOT NULL DEFAULT 0,
+        last_interaction_at INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(player_id,citizen_id)
+      );
+      CREATE TABLE IF NOT EXISTS resident_interactions(
+        interaction_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, citizen_id TEXT NOT NULL,
+        topic TEXT NOT NULL, reply TEXT NOT NULL, trust_after REAL NOT NULL,
+        rapport_after REAL NOT NULL, created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS resident_interactions_player_time_idx
+        ON resident_interactions(player_id,created_at DESC);
       CREATE TABLE IF NOT EXISTS citizens(
         citizen_id TEXT PRIMARY KEY, agent_id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL,
         payload_json TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL
@@ -101,7 +118,7 @@ export class CitizenDistrict extends DurableObject {
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(2, ?)', now);
-    this.sql.exec('INSERT OR IGNORE INTO district_meta(meta_key, meta_value) VALUES(?, ?)', 'schema_version', '1');
+    this.sql.exec('INSERT OR REPLACE INTO district_meta(meta_key, meta_value) VALUES(?, ?)', 'schema_version', '2');
   }
 
   async fetch(request) {
