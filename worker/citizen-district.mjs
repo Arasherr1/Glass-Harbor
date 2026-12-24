@@ -386,7 +386,11 @@ export class CitizenDistrict extends DurableObject {
       if (!job) return;
       const budget = this.reserveCognitionBudget(now);
       if (!budget.ok) {
-        this.updateCognitionJob(job.job_id, 'queued', now, budget.retryAt);
+        // Deferral is not an inference attempt; preserve the retry counter.
+        this.sql.exec(
+          "UPDATE reasoning_jobs SET status='queued', due_at=?, attempts=MAX(0,attempts-1) WHERE job_id=?",
+          budget.retryAt,job.job_id
+        );
         return;
       }
       const eventRow = this.sql.exec(
