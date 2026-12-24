@@ -11,6 +11,7 @@ import {PREFS,inspectSlot,parseOptions,snapshot,restore,read,write} from './sim/
 import type {Slot} from './sim/save.ts'
 import {View} from './render/view.ts'
 import {citizenWorld} from './net/citizen-world.ts'
+import type {CitizenSnapshot,ResidentTopic} from './net/citizen-world.ts'
 import {warmup} from './render/warmup.ts'
 import {HarborAudio} from './audio.ts'
 import {Hud} from './ui/hud.ts'
@@ -80,21 +81,33 @@ citizenWorld.onState(state=>{
   if(state==='connected')toastId=window.setTimeout(()=>info.hidden=true,2600)
 })
 citizenWorld.onInteraction(result=>{
-  if(!inGame)return;
+  if(!inGame||!residentTarget||result.citizenId!==residentTarget.citizenId||!result.interactionId||result.interactionId!==residentInteractionId)return;
+  residentPending=false;
+  residentInteractionId=null;
+  residentRequest++;
   if(!result.ok){
     const messages:Record<string,string>={
       too_far:'Move closer to speak with them.',
       resident_unavailable:'They are too frightened or busy to talk right now.',
       cooldown:'Give them a moment before speaking again.',
       player_identity:'Your resident profile needs to reconnect.',
-      interaction_replay:'That interaction could not be verified.'
+      interaction_replay:'That interaction could not be verified.',
       player_presence_stale:'The harbor is still locating you. Try again shortly.',
       daily_limit:'You have reached today’s resident conversation limit.'
     };
-    game.note('Halo',messages[result.code??'']??'The resident could not hear you.',2.4);
+    residentError=messages[result.code??'']??'The resident could not hear you.';
+    if(current==='resident')refresh()
+    else game.note('Halo',residentError,2.4);
     return;
   }
-  game.note(result.name??'Resident',result.line??'Hello.',4.5);
+  residentTarget={...residentTarget!,name:result.name??residentTarget?.name??'Resident'};
+  residentReply=result.line??'Hello.';
+  residentTrust=result.trust??residentTrust;
+  residentRapport=result.rapport??residentRapport;
+  residentRelationshipKnown=typeof result.trust==='number'&&Number.isFinite(result.trust)&&typeof result.rapport==='number'&&Number.isFinite(result.rapport);
+  residentError='';
+  if(current==='resident')refresh()
+  else game.note(result.name??'Resident',result.line??'Hello.',4.5);
 })
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
 const prefs=parseOptions(read(PREFS),reduce)
@@ -102,6 +115,8 @@ const audio=new HarborAudio()
 const vault=new Saves(toast)
 const slots=vault.slots
 let talkWith:Persona='lull'
+let residentTarget:CitizenSnapshot|null=null
+let residentReply='',residentError='',residentPending=false,residentTrust=0,residentRapport=0,residentRelationshipKnown=false,residentRequest=0,residentInteractionId:string|null=null
 let current:Panel='title',armed='',reason='',busy=false,inGame=false
 let confirm:Confirmation={title:'',body:'',label:'',confirm:''}
 let game=new Game(undefined,prefs),view:View|null=null
@@ -110,6 +125,10 @@ const pacer=new Pacer(),resolution=new Resolution()
 let openedScene=game.scene
 let interruptedDuringLoad=false
 const history:Panel[]=[]
+const residentState=()=>residentTarget?({
+  citizenId:residentTarget.citizenId,name:residentTarget.name,reply:residentReply,
+  trust:residentTrust,rapport:residentRapport,pending:residentPending,known:residentRelationshipKnown,error:residentError
+}):null
 const live=()=>!blocked&&!busy&&current==='play'&&!document.hidden
 const input=new InputDeck(hud.touch,()=>game,live,action)
 input.onLayoutSettled=rejected=>editor.settle(rejected)
@@ -143,7 +162,7 @@ function draw(world:View,run:Game){
 function refresh(){
   const node=menu.querySelector('.scroll'),top=node?.scrollTop||0
   const focus=(document.activeElement as HTMLElement|null)?.dataset.act
-  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status,talkWith)
+  menu.innerHTML=panel(current,game,slots,inGame,confirm,armed,reason,vault.status,talkWith,residentState())
   const now=menu.querySelector('.scroll')
   if(now)now.scrollTop=top
   if(focus)menu.querySelector<HTMLButtonElement>(`[data-act="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
@@ -158,7 +177,7 @@ function show(name:Panel,saveHistory=true){
   hud.root.hidden=!menu.hidden
   root.dataset.screen=name
   input.reset()
-  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status,talkWith)
+  menu.innerHTML=panel(name,game,slots,inGame,confirm,armed,reason,vault.status,talkWith,residentState())
   theme(root,prefs)
   if(name==='play'){
     input.refresh()
@@ -353,6 +372,33 @@ function action(id:string){
     return
   }
   if(id==='chat-send'){sendChat();return}
+  if(id==='resident'){
+    const target=citizenWorld.nearestCitizen(game.s.x,game.s.z,2.8)
+    if(!target){game.note('Halo','No resident is close enough to talk.',2);return}
+    residentTarget=target;residentReply='';residentError='';residentPending=false
+    residentRequest++;residentInteractionId=null;residentTrust=0;residentRapport=0;residentRelationshipKnown=false
+    show('resident');return
+  }
+  if(id.startsWith('resident-topic-')){
+    const topic=id.slice('resident-topic-'.length) as ResidentTopic
+    if(!residentTarget||residentPending)return
+    residentPending=true;residentError=''
+    const request=++residentRequest
+    const interactionId=citizenWorld.requestResidentInteraction(residentTarget.citizenId,topic)
+    if(!interactionId){
+      residentPending=false
+      residentError='The citizen network is reconnecting. Try again shortly.'
+    }else{
+      residentInteractionId=interactionId
+      window.setTimeout(()=>{
+        if(!residentPending||residentRequest!==request||residentInteractionId!==interactionId)return
+        residentPending=false;residentInteractionId=null
+        residentError='No reply yet. Check the connection and try again.'
+        if(current==='resident')refresh()
+      },9_000)
+    }
+    refresh();return
+  }
   if(current==='story'){storyAction(id);return}
   if(id==='pause'){release();return}
   if(id==='face'){input.action('face');return}
