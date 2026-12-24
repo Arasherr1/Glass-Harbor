@@ -305,6 +305,77 @@ test('resident conversations reject stale identities, fear and expired history',
   assert.deepEqual(expired,{ok:false,code:'player_identity'});
 });
 
+test('resident interaction counter increments once and resets by UTC day', () => {
+  const f=fixture();
+  const runtime=new CitizenRuntime(f.sql,f.storage,f.now);
+  const playerId='a2c84f71-df4a-4f70-b2d8-0a1d5d35d901';
+  f.sql.exec(
+    'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,?)',
+    playerId,'b'.repeat(64),f.now,f.now+90*24*60*60*1000,0
+  );
+  const citizen=runtime.city.citizens[0];
+  citizen.needs.fear=0;
+  citizen.goal='rest';
+  const firstNow=f.now+5_000;
+  const first=runtime.residentInteraction(
+    playerId,'citizen_001','greet','a2c84f71-df4a-4f70-b2d8-0a1d5d35d902',
+    citizen.x,citizen.z,firstNow
+  );
+  assert.equal(first.ok,true);
+  const afterFirst=f.db.prepare(
+    'SELECT interaction_day,interactions_today FROM player_identities WHERE player_id=?'
+  ).get(playerId);
+  assert.deepEqual(afterFirst,{
+    interaction_day:new Date(firstNow).toISOString().slice(0,10),
+    interactions_today:1
+  });
+
+  // The next UTC day resets the day counter (the daily cap remains a per-day cap).
+  const nextDay=Date.UTC(
+    new Date(firstNow).getUTCFullYear(),
+    new Date(firstNow).getUTCMonth(),
+    new Date(firstNow).getUTCDate()+1
+  )+5_000;
+  const second=runtime.residentInteraction(
+    playerId,'citizen_001','thanks','a2c84f71-df4a-4f70-b2d8-0a1d5d35d903',
+    citizen.x,citizen.z,nextDay
+  );
+  assert.equal(second.ok,true);
+  const afterSecond=f.db.prepare(
+    'SELECT interaction_day,interactions_today FROM player_identities WHERE player_id=?'
+  ).get(playerId);
+  assert.deepEqual(afterSecond,{
+    interaction_day:new Date(nextDay).toISOString().slice(0,10),
+    interactions_today:1
+  });
+});
+
+test('expired idempotency keys can be reused only after their retention deadline', () => {
+  const f=fixture();
+  const runtime=new CitizenRuntime(f.sql,f.storage,f.now);
+  const playerId='a2c84f71-df4a-4f70-b2d8-0a1d5d35d911';
+  f.sql.exec(
+    'INSERT INTO player_identities(player_id,token_hash,created_at,expires_at,last_interaction_at) VALUES(?,?,?,?,?)',
+    playerId,'b'.repeat(64),f.now,f.now+200*24*60*60*1000,0
+  );
+  const citizen=runtime.city.citizens[0];
+  citizen.needs.fear=0;
+  citizen.goal='rest';
+  const interactionId='a2c84f71-df4a-4f70-b2d8-0a1d5d35d912';
+  const firstAt=f.now+5_000;
+  assert.equal(runtime.residentInteraction(
+    playerId,'citizen_001','greet',interactionId,citizen.x,citizen.z,firstAt
+  ).ok,true);
+  const secondAt=firstAt+91*24*60*60*1000;
+  const second=runtime.residentInteraction(
+    playerId,'citizen_001','thanks',interactionId,citizen.x,citizen.z,secondAt
+  );
+  assert.equal(second.ok,true);
+  assert.equal(second.replayed,false);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM resident_interactions WHERE interaction_id=?')
+    .get(interactionId).n,1);
+});
+
 test('resident interaction quota is capped at 100 per UTC day per player', () => {
   const f=fixture();
   const runtime=new CitizenRuntime(f.sql,f.storage,f.now);
