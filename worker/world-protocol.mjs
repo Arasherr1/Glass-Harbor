@@ -61,3 +61,16 @@ export function sameOrigin(request) {
   try { return new URL(origin).origin === new URL(request.url).origin; }
   catch { return false; }
 }
+
+export function consumeWorldMessageBudget(attachment, now) {
+  if (!attachment || typeof attachment !== 'object' || !Number.isFinite(now)) return false;
+  if (!Number.isFinite(attachment.windowStartedAt) ||
+      now < attachment.windowStartedAt ||
+      now - attachment.windowStartedAt >= WORLD_MESSAGE_WINDOW_MS) {
+    attachment.windowStartedAt = now;
+    attachment.windowCount = 0;
+  }
+  attachment.windowCount = Number.isSafeInteger(attachment.windowCount) && attachment.windowCount >= 0
+    ? attachment.windowCount + 1 : 1;
+  return attachment.windowCount <= MAX_WORLD_MESSAGES_PER_WINDOW;
+}
