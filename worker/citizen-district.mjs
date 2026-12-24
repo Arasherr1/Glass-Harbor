@@ -3,7 +3,8 @@ import {
   WORLD_ID, WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_SESSION_TTL_MS,
   WORLD_WEBSOCKET_PROTOCOL, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS,
   isPlayableDistrict, parseWorldSessionRequest, parseWorldSessionCookie,
-  parseWorldClientMessage, makeWorldSessionCookie, sameOrigin
+  parseWorldClientMessage, makeWorldSessionCookie, sameOrigin,
+  consumeWorldMessageBudget
 } from './world-protocol.mjs';
 
 const json = (value, status = 200, extra = {}) => new Response(JSON.stringify(value), {
@@ -179,8 +180,23 @@ export class CitizenDistrict extends DurableObject {
       try { socket.close(4002, 'Invalid session'); } catch {}
       return;
     }
+    const now = Date.now();
+    // Every inbound frame consumes budget, including malformed, binary and
+    // replayed traffic. Invalid requests cannot bypass the per-session cap.
+    const withinBudget = consumeWorldMessageBudget(attachment, now);
+    socket.serializeAttachment(attachment);
+    if (!withinBudget) {
+      this.sendError(socket, 'rate_limited');
+      try { socket.close(4008, 'Message rate exceeded'); } catch {}
+      return;
+    }
     if (typeof message !== 'string') {
+      attachment.invalidMessages = (attachment.invalidMessages ?? 0) + 1;
+      socket.serializeAttachment(attachment);
       this.sendError(socket, 'message_type');
+      if (attachment.invalidMessages >= 3) {
+        try { socket.close(4003, 'Invalid messages'); } catch {}
+      }
       return;
     }
     const parsed = parseWorldClientMessage(message);
@@ -195,17 +211,6 @@ export class CitizenDistrict extends DurableObject {
     }
     if (parsed.seq <= attachment.lastClientSeq) {
       this.sendError(socket, 'replay');
-      return;
-    }
-    const now = Date.now();
-    if (now - attachment.windowStartedAt >= WORLD_MESSAGE_WINDOW_MS) {
-      attachment.windowStartedAt = now;
-      attachment.windowCount = 0;
-    }
-    attachment.windowCount += 1;
-    if (attachment.windowCount > MAX_WORLD_MESSAGES_PER_WINDOW) {
-      socket.serializeAttachment(attachment);
-      this.sendError(socket, 'rate_limited');
       return;
     }
     attachment.lastClientSeq = parsed.seq;
