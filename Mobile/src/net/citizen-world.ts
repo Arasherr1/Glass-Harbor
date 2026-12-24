@@ -54,6 +54,14 @@ type Envelope = {
   npcSimulation?: string;
   authorityReady?: boolean;
   citizens?: unknown;
+  ok?: boolean;
+  interactionId?: string;
+  citizenId?: string;
+  name?: string;
+  line?: string;
+  trust?: number;
+  rapport?: number;
+  replayed?: boolean;
   code?: string;
 };
 
