@@ -176,7 +176,8 @@ export class CitizenRuntime {
     const meta = {
       ...city.runtimeState(), version: SAVE_VERSION,
       lastWall: this.meta?.lastWall ?? now,
-      worldRevision: this.meta?.worldRevision ?? 0
+      worldRevision: this.meta?.worldRevision ?? 0,
+      presenceAt: this.meta?.presenceAt ?? 0
     };
     if (!this.storage || typeof this.storage.transactionSync !== 'function') {
       throw new Error('SQLite transaction API unavailable');
