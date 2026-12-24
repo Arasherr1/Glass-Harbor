@@ -151,11 +151,14 @@ test('validated model appraisal persists per citizen and only nudges a bounded u
   const runtime = new CitizenRuntime(f.sql, f.storage, f.now);
   const citizen = runtime.city.citizens[0];
   const before = runtime.city.scores(citizen, 19).socialize;
+  const worldRevisionBefore = runtime.status().worldRevision;
   const appraisal = {
     focus:'socialize',bias:.18,confidence:1,
     emotion:'curious',reflection:'Mara wants to understand what her neighbour meant.'
   };
   assert.equal(runtime.applyCognition(0,appraisal,'event_00000001',f.now+100),true);
+  assert.equal(runtime.status().worldRevision,worldRevisionBefore,
+    'private appraisal does not create an unpublished world revision');
   const after = runtime.city.scores(citizen, 19).socialize;
   assert.ok(after-before>.17 && after-before<=.181);
   assert.equal(citizen.cognition.focus,'socialize');
