@@ -236,13 +236,13 @@ test('resident conversations persist per-player trust without changing shared ci
   assert.equal(runtime.city.eventSequence,originalEventSequence);
   assert.equal(runtime.status().worldRevision,originalWorldRevision);
 
-  const relationA=f.db.prepare(
+  const relationA={...f.db.prepare(
     'SELECT trust,rapport,interactions,revision FROM player_relationships WHERE player_id=? AND citizen_id=?'
-  ).get(playerA,'citizen_001');
+  ).get(playerA,'citizen_001')};
   assert.deepEqual(relationA,{trust:.008,rapport:.018,interactions:1,revision:1});
-  const saved=f.db.prepare(
+  const saved={...f.db.prepare(
     'SELECT topic,reply,trust_after,rapport_after,created_at,expires_at FROM resident_interactions WHERE interaction_id=?'
-  ).get(interactionId);
+  ).get(interactionId)};
   assert.deepEqual(saved,{
     topic:'greet',reply:first.line,trust_after:.008,rapport_after:.018,
     created_at:f.now+5_000,expires_at:f.now+5_000+90*24*60*60*1000
@@ -322,9 +322,9 @@ test('resident interaction counter increments once and resets by UTC day', () =>
     citizen.x,citizen.z,firstNow
   );
   assert.equal(first.ok,true);
-  const afterFirst=f.db.prepare(
+  const afterFirst={...f.db.prepare(
     'SELECT interaction_day,interactions_today FROM player_identities WHERE player_id=?'
-  ).get(playerId);
+  ).get(playerId)};
   assert.deepEqual(afterFirst,{
     interaction_day:new Date(firstNow).toISOString().slice(0,10),
     interactions_today:1
@@ -341,9 +341,9 @@ test('resident interaction counter increments once and resets by UTC day', () =>
     citizen.x,citizen.z,nextDay
   );
   assert.equal(second.ok,true);
-  const afterSecond=f.db.prepare(
+  const afterSecond={...f.db.prepare(
     'SELECT interaction_day,interactions_today FROM player_identities WHERE player_id=?'
-  ).get(playerId);
+  ).get(playerId)};
   assert.deepEqual(afterSecond,{
     interaction_day:new Date(nextDay).toISOString().slice(0,10),
     interactions_today:1
