@@ -127,6 +127,7 @@ export class City{
       this.time=meta.time
       this.high=this.wasHigh=meta.high
       this.shots=meta.shots;this.kills=meta.kills;this.hp=meta.hp
+      this.eventSequence=Number.isSafeInteger(meta.eventSequence)?meta.eventSequence:0
       this.ledger={...meta.ledger}
       this.rng=random(meta.rngState)
       this.eventSequence=Number.isSafeInteger(meta.eventSequence)?meta.eventSequence:0

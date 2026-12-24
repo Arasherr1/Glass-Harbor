@@ -101,6 +101,8 @@ export class CitizenRuntime {
       this.playerState.x = finite(meta.playerX) ? clamp(meta.playerX, -45, 45) : 0;
       this.playerState.z = finite(meta.playerZ) ? clamp(meta.playerZ, -6, 160) : 0;
       this.city.resume(this.playerState, restoredMeta);
+      // Keep the Durable Object's event cursor authoritative even if resume logic changes.
+      this.city.eventSequence = restoredMeta.eventSequence;
       this.meta = {
         ...restoredMeta, version: SAVE_VERSION,
         lastWall: finite(meta.lastWall) ? meta.lastWall : now,
@@ -367,8 +369,6 @@ export class CitizenRuntime {
     citizen.revision = Number.isSafeInteger(citizen.revision) ? citizen.revision + 1 : 1;
     const id = citizenId(citizenNumber);
     const json = packCitizen(citizen);
-    const revision = (this.meta.worldRevision ?? 0) + 1;
-    const meta = {...this.meta,worldRevision:revision};
     if (!this.storage || typeof this.storage.transactionSync !== 'function') {
       throw new Error('SQLite transaction API unavailable');
     }
@@ -383,12 +383,9 @@ export class CitizenRuntime {
          VALUES(?, ?, ?, ?, ?)`,
         id,JSON.stringify({...normalized,expiresAt}),sourceEventId,citizen.revision,now
       );
-      this.sql.exec(
-        'INSERT OR REPLACE INTO district_meta(meta_key, meta_value) VALUES(?, ?)',
-        'citizen_runtime_v1',JSON.stringify(meta)
-      );
     });
-    this.meta=meta;
+    // Cognitive appraisals are private agent state, not a world snapshot. Leave
+    // worldRevision untouched until the next WORLD_DELTA is actually published.
     return true;
   }
 
