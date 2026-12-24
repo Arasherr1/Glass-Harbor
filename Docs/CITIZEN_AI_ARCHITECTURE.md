@@ -265,14 +265,18 @@ A release candidate must include evidence for all of the following:
 
 Durable Objects can be hibernated and restarted. Important state must therefore live in durable storage, not only in memory. Hibernation WebSockets keep supported client connections alive while an object is idle, but in-memory state is discarded and must be reconstructed. A recurring simulation timer/alarm can change hibernation and duration behavior; measure its lifecycle and billing before choosing the active tick mechanism.
 
-Workers AI limits and pricing are model/task dependent and can change. The existing chat rate limit (8 calls per 60 seconds per IP) is not an NPC reasoning budget. Establish explicit agent-reasoning budgets and measure them before enabling the system for the full population.
+Workers AI limits and pricing are model/task dependent and can change. The current district cognition queue has a separate 24-inference-per-UTC-day cap and an eight-second spacing rule; those are admission limits, not measured cost or load-test results. Queue depth, accepted/rejected jobs, end-to-end inference latency and actual usage still need production-like observation under bounded load.
 
 ## 12. Explicitly not complete
 
-At the end of Phase 0:
+The current implementation is a server-authoritative population and first interaction slice, not the finished human-AI city. Remaining work includes:
 
-- Workers AI model-assisted cognition and general player-to-citizen gameplay interactions are not implemented.
-- The current heartbeat carries only player position/tide; gunfire, combat, public incidents, dialogue and validated gameplay consequences are not yet routed into the citizen perception pipeline.
-- The client has not yet been demonstrated against a deployed Worker Preview. The 40-agent service and network lifecycle remain unverified in the actual running game.
-- No visual human diversity upgrade or physical-device performance acceptance has been completed.
-- No deployment, mobile test, browser test or hardware acceptance is claimed by this architecture document.
+- **Conversation depth.** The current Use control sends a greeting. The other four enumerated topics are accepted by the server protocol/runtime but are not exposed in a conversation-choice UI. Free-text resident dialogue, LLM-authored character responses, dialogue knowledge boundaries and a full conversation memory view are not implemented.
+- **Private social memory.** Player-to-resident trust/rapport and bounded interaction history are private to an anonymous browser identity. A complete per-player resident memory/knowledge model that informs future dialogue without contaminating the shared citizen simulation is not yet implemented.
+- **Broader perception.** Not every combat, drone, kindness, rescue, public incident, ambient event and player action is routed through a complete, validated perception pipeline. Cognition currently receives the event types that are persisted by the existing simulation.
+- **Operational observability.** The cognition scheduler has admission limits and bounded retries, but end-to-end queue depth, latency, accepted/rejected job counts, failure rates and actual model usage have not been load-measured.
+- **World scope.** Only Lantern Row is playable. Other district registry entries are not proof of playable population, and cross-district transfers, account identity and independent per-player world simulations are not implemented.
+- **Human presentation.** A broader mesh/face/body/skin/hair/clothing identity pass, occupation-specific presentation, and full natural gaze/gesture/locomotion range remain incomplete.
+- **Release acceptance.** Browser/offline and installed-save test coverage exists in CI, but physical-device frame pacing, memory, heat, battery and sustained multi-player interaction have not been accepted on the target phones. Production rollout is not implied by a pull-request preview.
+
+No model output, player request or client state is allowed to write arbitrary citizen goals, memories, relationships or world outcomes. Those remain server-validated contracts.
