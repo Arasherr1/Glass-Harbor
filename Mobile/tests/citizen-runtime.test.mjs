@@ -238,6 +238,12 @@ test('resident conversations require proximity and durably change per-player tru
   assert.equal(f.db.prepare(
     "SELECT COUNT(*) AS n FROM world_events WHERE event_type='chat'"
   ).get().n,1);
+  const eventPayload=JSON.parse(f.db.prepare(
+    "SELECT payload_json FROM world_events WHERE event_type='chat' ORDER BY sequence LIMIT 1"
+  ).get().payload_json);
+  const cognitionContext=runtime.cognitionContext(0,eventPayload);
+  assert.deepEqual(cognitionContext.playerRelationship,{trust:.008,rapport:.018,interactions:1});
+  assert.ok(cognitionContext.recentMemories.some(memory=>memory.person==='Player'));
 
   const duplicate = runtime.residentInteraction(
     playerId,'citizen_001','greet',firstId,near.x,near.z,f.now+1_100
