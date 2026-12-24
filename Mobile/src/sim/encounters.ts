@@ -4,7 +4,7 @@ import type {Point} from './layout.ts'
 import {findBody,plan,searchingAround} from './tactics.ts'
 import {airborne,cleared,makeDrone,specialist} from './state.ts'
 import type {Game} from './game.ts'
-import type {Drone,State} from './state.ts'
+import type {Drone} from './state.ts'
 
 import {awake} from './awake.ts'
 export {awake} from './awake.ts'
