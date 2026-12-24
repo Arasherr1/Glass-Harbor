@@ -63,9 +63,10 @@ export async function routeWorldRequest(request, env) {
     const result = await env.WORLD_SESSION_LIMIT.limit({ key });
     if (!result.success) return json({ error: 'rate_limited' }, 429);
     const id = env.CITIZEN_DISTRICTS.idFromName(WORLD_ID + ':' + parsed.districtId);
-    const headers = new Headers(request.headers);
-    headers.delete('Content-Length');
-    headers.delete('Transfer-Encoding');
+    const headers = new Headers({
+      'Content-Type': 'application/json',
+      'Origin': request.headers.get('Origin')
+    });
     const forwarded = new Request(request.url, { method: 'POST', headers, body: raw });
     return env.CITIZEN_DISTRICTS.get(id).fetch(forwarded);
   }
