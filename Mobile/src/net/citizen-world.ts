@@ -131,7 +131,7 @@ export class CitizenWorldClient {
   private to:CitizenSnapshot[]=[];
   private sampled:CitizenSnapshot[]=[];
   private receivedAt=0;
-  private readonly onOnline=()=>{if(this.active&&!this.socket)this.scheduleReconnect(0)};
+  private readonly onOnline=()=>{if(this.active&&!this.socket)this.scheduleReconnect(this.generation)};
   private readonly onOffline=()=>{if(this.active)this.setState('reconnecting')};
 
   onState(listener:(state:CitizenConnectionState)=>void){
@@ -175,7 +175,7 @@ export class CitizenWorldClient {
   private onVisibility=()=>{
     if(!this.active||document.hidden)return;
     if(this.socket?.readyState===WebSocket.OPEN)this.sendHeartbeat();
-    else this.scheduleReconnect(0);
+    else this.scheduleReconnect(this.generation);
   };
 
   private clearTimers(){
