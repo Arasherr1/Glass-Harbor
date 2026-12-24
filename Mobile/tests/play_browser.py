@@ -26,6 +26,7 @@ def run(pw, args):
         kwargs["args"] = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
     browser = getattr(pw, args.engine).launch(**kwargs)
     errors = []
+    expected_offline = {"active": False}
     root = Path(args.screens)
     root.mkdir(parents=True, exist_ok=True)
     width, height = (915, 412) if android else (844, 390)
@@ -34,7 +35,17 @@ def run(pw, args):
     page = ctx.new_page()
     page.set_default_timeout(90000)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
+    def on_console(message):
+        if message.type != "error":
+            return
+        # Chromium reports the deliberate offline reload's failed API fetch as
+        # a console resource error. That is the outage being tested, not an
+        # application/runtime error.
+        if expected_offline["active"] and "ERR_INTERNET_DISCONNECTED" in message.text:
+            return
+        errors.append(message.text[:300])
+
+    page.on("console", on_console)
 
     def view(w, h):
         page.set_viewport_size({"width": w, "height": h})
@@ -95,6 +106,9 @@ def run(pw, args):
         tap("start")
         scene("play")
         page.locator('#clip:text-is("12")').wait_for()
+        # The static asset fixture has no Worker session. This proves that the
+        # client reports that state without starting a local AI simulation.
+        observe('document.querySelector("#toast").textContent.includes("no local AI fallback")')
         # GH-UI-002: new profiles start with the Large control preset.
         assert box("move")['width'] == 128 and box("fire")['height'] == 72
         shot("lantern")
@@ -208,6 +222,7 @@ def run(pw, args):
         touch("menu")
         if args.offline:
             observe("navigator.serviceWorker.controller !== null")
+            expected_offline["active"] = True
             ctx.set_offline(True)
             page.reload()
             scene("title")
@@ -215,6 +230,7 @@ def run(pw, args):
             scene("play")
             observe('document.querySelector("#objective").textContent.includes("lift")')
             ctx.set_offline(False)
+            expected_offline["active"] = False
             print("Offline relaunch passed", flush=True)
         assert not errors, errors
         print(args.engine, "passed", flush=True)
