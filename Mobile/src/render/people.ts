@@ -158,8 +158,9 @@ export class People{
   pools:Pool[]=[]
   chest:Pool[];heads:Pool[];legs:Pool;arms:Pool;shadows:Pool;tracers:Pool;distant:Pool
   shins:Pool;boots:Pool;gloves:Pool;distantLegs:Pool
-  crowd=new Crowd()
-  constructor(scene:T.Scene){
+  crowd:Crowd
+  constructor(scene:T.Scene,crowd=new Crowd()){
+    this.crowd=crowd
     const make=(src:Batch|T.BufferGeometry,mat?:T.Material,n?:number)=>{
       const pool=new Pool(scene,src,mat,n);this.pools.push(pool);return pool
     }

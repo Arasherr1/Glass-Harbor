@@ -1,7 +1,7 @@
 import {blocked,dist} from '../sim/layout.ts'
 import type {Point} from '../sim/layout.ts'
 import type {Game} from '../sim/game.ts'
-import {citizenWorld,type CitizenSnapshot} from '../net/citizen-world.ts'
+import {citizenWorld,type CitizenSnapshot,type CitizenWorldClient} from '../net/citizen-world.ts'
 
 const jacket=['#cb4653','#c39236','#6e9ab1','#53afa2','#ab657c','#c65329','#80a4d9','#9bab87']
 // This class is a presentation cache only. Citizen decisions, movement and
@@ -14,9 +14,13 @@ const closestFirst=(a:Walker,b:Walker)=>a.distance-b.distance||a.id-b.id
 export class Crowd{
   people:Walker[]=[]
   visible:Walker[]=[]
-  place(g:Game,low:boolean){
+  private readonly feed:Pick<CitizenWorldClient,'sample'|'simulationTime'>
+  constructor(feed:Pick<CitizenWorldClient,'sample'|'simulationTime'>=citizenWorld){
+    this.feed=feed
+  }
+  place(g:Game,low:boolean,now=performance.now()){
     const s=g.s
-    const snapshots=citizenWorld.sample()
+    const snapshots=this.feed.sample(now)
     if(snapshots.length===40){
       if(this.people.length!==40){
         this.people=snapshots.map(c=>({
@@ -34,7 +38,7 @@ export class Crowd{
       }
     }
     this.visible.length=0
-    const worldTime=citizenWorld.simulationTime
+    const worldTime=this.feed.simulationTime
     for(const p of this.people){
       p.afraid=p.goal==='flee'||p.afraidUntil>worldTime?worldTime+1:0
       if(p.alarm){p.threat.x=p.alarm.x;p.threat.z=p.alarm.z}
