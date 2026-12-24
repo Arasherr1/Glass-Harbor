@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CitizenRuntime } from './citizen-runtime.mjs';
+import { COGNITION_MODEL, COGNITION_TOOL, COGNITION_DAILY_LIMIT, COGNITION_MIN_INTERVAL_MS, COGNITION_JOB_LEASE_MS, COGNITION_MAX_ATTEMPTS, buildCognitionMessages, cognitionJobId, parseCognitionToolResponse } from './citizen-cognition.mjs';
 import {
   WORLD_ID, WORLD_PROTOCOL_VERSION, WORLD_SESSION_COOKIE, WORLD_SESSION_TTL_MS,
   WORLD_WEBSOCKET_PROTOCOL, MAX_WORLD_MESSAGES_PER_WINDOW, WORLD_MESSAGE_WINDOW_MS,
@@ -30,6 +31,8 @@ const foundationStatus = (districtId, serverTime = Date.now()) => ({
 export class CitizenDistrict extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.env = env;
+    this.cognitionBusy = false;
     this.sql = ctx.storage.sql;
     this.ensureSchema();
     this.citizens = new CitizenRuntime(this.sql, this.ctx.storage, Date.now());
@@ -78,6 +81,10 @@ export class CitizenDistrict extends DurableObject {
         attempts INTEGER NOT NULL DEFAULT 0, context_hash TEXT NOT NULL, created_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS reasoning_jobs_due_idx ON reasoning_jobs(status, due_at, priority DESC);
+      CREATE TABLE IF NOT EXISTS citizen_cognition(
+        citizen_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, source_event_id TEXT NOT NULL,
+        revision INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      );
     `);
     const now = Date.now();
     this.sql.exec('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, ?)', now);
